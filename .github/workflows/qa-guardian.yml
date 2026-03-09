@@ -1,0 +1,23 @@
+name: QA Guardian (Claude)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  qa-guardian:
+    uses: stabem/code-guardian/.github/workflows/reusable-qa-claude.yml@master
+    with:
+      install_command: npm ci
+      test_command: npm test
+      # No dedicated e2e script yet in newsintel-api package.json
+      e2e_test_command: ""
+      claude_model: claude-sonnet-4-6
+      max_turns: "10"
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
