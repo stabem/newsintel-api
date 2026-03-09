@@ -45,15 +45,14 @@ jobs:
           prompt: |
             You are QA Guardian for this PR.
 
-            Goal:
-            - review changed feature behavior,
-            - validate current tests,
-            - add/update integration or E2E-style tests when feature coverage is missing,
-            - rerun tests,
-            - post concise QA findings on this PR.
+            Task:
+            1) Review changed feature behavior and regression risk.
+            2) Run `npm test`.
+            3) If tests are missing for changed behavior, suggest exact tests in PR comment.
+            4) Post concise QA summary on this PR.
 
-            Command to execute:
-            - npm test
+            Keep execution objective and short.
           claude_args: |
             --model claude-sonnet-4-6
-            --max-turns 8
+            --max-turns 12
+            --dangerously-skip-permissions
