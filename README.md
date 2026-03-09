@@ -223,3 +223,8 @@ npm run build
 - Source registry is currently file-based (`src/config/sources.json`) rather than fully DB-managed.
 - `news_items` persistence is write-through/best-effort and not yet optimized for bulk inserts.
 - API pagination and richer query semantics are limited in current routes.
+
+## QA Guardian Smoke Marker
+
+- Added on 2026-03-09 to verify Claude QA workflow execution after bootstrap merge.
+
