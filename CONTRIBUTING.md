@@ -24,8 +24,9 @@ npm run build
 ## Pull request rules
 
 - Keep PRs focused and small.
-- Add/adjust tests when behavior changes.
-- Document API or env var changes in `README.md`.
+- Every feature change must include tests.
+- User-facing/API changes must be documented in `README.md` in the same PR.
+- For endpoint/features, prefer E2E coverage (`src/app.test.ts`) covering happy path + key negative paths.
 - For DB changes, include migration files in `migrations/`.
 
 ## Commit style

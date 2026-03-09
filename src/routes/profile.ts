@@ -13,11 +13,15 @@ import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
 import { getProfile, syncProfile } from '../services/profileProvider';
 
 export async function profileRoutes(app: FastifyInstance) {
-  app.post('/profile/sync', { preHandler: bearerAuth }, async (request) => {
+  app.post('/profile/sync', { preHandler: bearerAuth }, async (request, reply) => {
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
     const body = (request.body || {}) as Record<string, string | undefined>;
     const mode = body.mode || 'manual';
+
+    if (mode !== 'manual' && mode !== 'x-browser') {
+      return reply.code(400).send({ success: false, error: 'invalid_mode' });
+    }
 
     const profile = await syncProfile(userKey, {
       mode,

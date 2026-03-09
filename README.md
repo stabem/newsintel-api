@@ -129,7 +129,7 @@ Public:
 Authenticated (Bearer token required):
 
 - `GET /profile` - current normalized profile
-- `POST /profile/sync` - sync profile and enqueue async refresh job
+- `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual` or `x-browser`)
 - `GET /profile/sync` - list recent profile sync jobs
 - `GET /profile/sync/:syncJobId` - fetch one sync job status
 - `GET /sources` - list source registry used by providers
@@ -148,6 +148,17 @@ Useful query parameters:
 
 - `/briefing`, `/news/search`: `country`, `topics`, `bias`, `since_hours`, `limit`, `lang`
 - `/briefing`: `format=digest`, `for_agent=1`
+
+Current limit bounds (runtime behavior):
+
+- `/news/search?limit=` -> min `5`, max `50`
+- `/briefing?limit=` and `/briefing/agent?limit=` -> min `5`, max `30`
+
+Profile sync job scope behavior:
+
+- `POST /profile/sync` returns `400 invalid_mode` when `mode` is not `manual` or `x-browser`.
+- `GET /profile/sync/:syncJobId` returns `403 forbidden_job_scope` when the job belongs to a different derived user/workspace scope.
+- Returns `404 sync_job_not_found` for unknown IDs.
 
 ## Docker Usage
 
@@ -179,6 +190,7 @@ docker run --rm -p 8090:8090 --env-file .env newsintel-api
 ## Testing, Linting, and Build
 
 ```bash
+npm run typecheck
 npm test
 npm run build
 ```
@@ -221,11 +233,12 @@ npm run build
 ```
 
 4. Ensure migrations are added for schema changes.
-5. Open a PR with a clear summary, API impact, and any operational notes.
+5. For every new/changed endpoint, include E2E coverage and keep docs in sync in the same PR.
+6. Open a PR with a clear summary, API impact, and any operational notes.
 
 ## Roadmap / Known Limitations
 
-- No dedicated lint/format scripts or CI checks are defined yet.
+- No dedicated lint/format script is configured yet (CI currently runs typecheck/test/build).
 - Source registry is currently file-based (`src/config/sources.json`) rather than fully DB-managed.
 - `news_items` persistence is write-through/best-effort and not yet optimized for bulk inserts.
 - API pagination and richer query semantics are limited in current routes.

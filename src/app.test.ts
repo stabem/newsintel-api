@@ -2,158 +2,287 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from './app';
 
-test('GET /healthz returns ok', async () => {
-  const app = buildApp();
-  const res = await app.inject({ method: 'GET', url: '/healthz' });
-  assert.equal(res.statusCode, 200);
-  const body = res.json();
-  assert.equal(body.success, true);
-  await app.close();
-});
+type Req = {
+  method: 'GET' | 'POST';
+  url: string;
+  payload?: Record<string, unknown>;
+};
 
-test('GET /briefing requires auth', async () => {
-  const app = buildApp();
-  const res = await app.inject({ method: 'GET', url: '/briefing' });
-  assert.equal(res.statusCode, 401);
-  await app.close();
-});
+const VALID_TOKEN = 'test-newsintel-key';
+const WORKSPACE_ONLY_TOKEN = 'workspace-only-key';
+const INVALID_TOKEN = 'invalid-newsintel-key';
 
-test('GET /briefing digest works with auth', async () => {
+async function request(req: Req, token?: string, workspaceId?: string) {
   const app = buildApp();
+  const headers: Record<string, string> = {};
+
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (workspaceId) headers['x-workspace-id'] = workspaceId;
+
   const res = await app.inject({
-    method: 'GET',
-    url: '/briefing?format=digest&limit=5',
-    headers: { authorization: 'Bearer test-newsintel-key' },
+    method: req.method,
+    url: req.url,
+    payload: req.payload,
+    headers,
   });
+
+  await app.close();
+  return res;
+}
+
+test('GET /healthz returns service status', async () => {
+  const res = await request({ method: 'GET', url: '/healthz' });
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.success, true);
-  assert.equal(typeof body.digest_markdown, 'string');
-  await app.close();
+  assert.equal(body.data.status, 'ok');
+  assert.equal(body.data.service, 'newsintel-api');
 });
 
-test('GET /sources works with auth', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'GET',
-    url: '/sources',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-  });
-  assert.equal(res.statusCode, 200);
-  const body = res.json();
-  assert.equal(body.success, true);
-  assert.equal(Array.isArray(body.sources), true);
-  await app.close();
-});
-
-test('GET /news/search returns filtered items with auth', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'GET',
-    url: '/news/search?topics=ai&limit=10',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-  });
-  assert.equal(res.statusCode, 200);
-  const body = res.json();
-  assert.equal(body.success, true);
-  assert.equal(Array.isArray(body.items), true);
-  await app.close();
-});
-
-test('GET /openapi.json returns schema', async () => {
-  const app = buildApp();
-  const res = await app.inject({ method: 'GET', url: '/openapi.json' });
+test('GET /openapi.json returns documented schema with expected paths', async () => {
+  const res = await request({ method: 'GET', url: '/openapi.json' });
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.openapi, '3.0.3');
-  await app.close();
+
+  const expectedPaths = [
+    '/healthz',
+    '/profile',
+    '/profile/sync',
+    '/profile/sync/{syncJobId}',
+    '/sources',
+    '/news/search',
+    '/briefing',
+    '/briefing/agent',
+    '/briefing/feedback',
+    '/ops/status',
+  ];
+
+  for (const p of expectedPaths) {
+    assert.equal(Boolean(body.paths[p]), true, `missing OpenAPI path: ${p}`);
+  }
 });
 
-test('POST /briefing/feedback accepts payload (or degrades to async accepted=false)', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'POST',
-    url: '/briefing/feedback',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-    payload: { item_id: 'test-item', signal: 'like' },
-  });
-  assert.ok(res.statusCode === 200 || res.statusCode === 202);
+test('protected endpoints return 401 without bearer token', async () => {
+  const protectedEndpoints: Req[] = [
+    { method: 'GET', url: '/profile' },
+    { method: 'POST', url: '/profile/sync', payload: { mode: 'manual' } },
+    { method: 'GET', url: '/profile/sync' },
+    { method: 'GET', url: '/profile/sync/any-job-id' },
+    { method: 'GET', url: '/sources' },
+    { method: 'GET', url: '/news/search' },
+    { method: 'GET', url: '/briefing' },
+    { method: 'GET', url: '/briefing/agent' },
+    { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'id-1', signal: 'like' } },
+    { method: 'GET', url: '/ops/status' },
+  ];
+
+  for (const req of protectedEndpoints) {
+    const res = await request(req);
+    assert.equal(res.statusCode, 401, `${req.method} ${req.url} should reject missing token`);
+    assert.equal(res.json().error, 'unauthorized');
+  }
+});
+
+test('protected endpoints return 401 with invalid bearer token', async () => {
+  const protectedEndpoints: Req[] = [
+    { method: 'GET', url: '/profile' },
+    { method: 'POST', url: '/profile/sync', payload: { mode: 'manual' } },
+    { method: 'GET', url: '/profile/sync' },
+    { method: 'GET', url: '/profile/sync/any-job-id' },
+    { method: 'GET', url: '/sources' },
+    { method: 'GET', url: '/news/search' },
+    { method: 'GET', url: '/briefing' },
+    { method: 'GET', url: '/briefing/agent' },
+    { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'id-1', signal: 'like' } },
+    { method: 'GET', url: '/ops/status' },
+  ];
+
+  for (const req of protectedEndpoints) {
+    const res = await request(req, INVALID_TOKEN);
+    assert.equal(res.statusCode, 401, `${req.method} ${req.url} should reject invalid token`);
+    assert.equal(res.json().error, 'unauthorized');
+  }
+});
+
+test('workspace-scoped API key works only for its configured workspace', async () => {
+  const allowed = await request({ method: 'GET', url: '/profile' }, WORKSPACE_ONLY_TOKEN, 'workspace-only');
+  assert.equal(allowed.statusCode, 200);
+  assert.equal(allowed.json().success, true);
+  assert.equal(allowed.json().workspace_id, 'workspace-only');
+
+  const denied = await request({ method: 'GET', url: '/profile' }, WORKSPACE_ONLY_TOKEN, 'default');
+  assert.equal(denied.statusCode, 401);
+  assert.equal(denied.json().error, 'unauthorized');
+});
+
+test('GET /profile returns normalized profile with valid auth', async () => {
+  const res = await request({ method: 'GET', url: '/profile' }, VALID_TOKEN);
+  assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.success, true);
-  await app.close();
+  assert.equal(typeof body.workspace_id, 'string');
+  assert.equal(typeof body.profile, 'object');
 });
 
-test('POST /profile/sync supports x-browser mode', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'POST',
-    url: '/profile/sync',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-    payload: {
-      mode: 'x-browser',
-      x_username: 'gabriel_stl',
-      free_text: 'AI crypto macro markets software API',
+test('POST /profile/sync (manual) returns accepted sync response', async () => {
+  const res = await request(
+    {
+      method: 'POST',
+      url: '/profile/sync',
+      payload: { mode: 'manual', free_text: 'AI crypto macro' },
     },
-  });
+    VALID_TOKEN,
+  );
+
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.success, true);
+  assert.equal(body.accepted, true);
+  assert.equal(typeof body.sync_job_id, 'string');
+});
+
+test('POST /profile/sync (x-browser) supports expected mode', async () => {
+  const res = await request(
+    {
+      method: 'POST',
+      url: '/profile/sync',
+      payload: {
+        mode: 'x-browser',
+        x_username: 'gabriel_stl',
+        free_text: 'AI crypto macro markets software API',
+      },
+    },
+    VALID_TOKEN,
+  );
 
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.success, true);
   assert.equal(body.profile.profile_provider, 'x-browser');
-  await app.close();
 });
 
-test('GET /briefing for_agent returns digest + contract', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'GET',
-    url: '/briefing?for_agent=1&limit=6',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-  });
-  assert.equal(res.statusCode, 200);
-  const body = res.json();
-  assert.equal(typeof body.digest_markdown, 'string');
-  assert.equal(body.agent_contract?.name, 'secretaria.newsintel');
-  await app.close();
+test('POST /profile/sync rejects invalid mode', async () => {
+  const res = await request(
+    {
+      method: 'POST',
+      url: '/profile/sync',
+      payload: { mode: 'invalid-mode' },
+    },
+    VALID_TOKEN,
+  );
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().error, 'invalid_mode');
 });
 
-test('GET /briefing/agent works', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'GET',
-    url: '/briefing/agent?limit=6',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-  });
-  assert.equal(res.statusCode, 200);
-  const body = res.json();
-  assert.equal(typeof body.digest_markdown, 'string');
-  await app.close();
-});
+test('GET /profile/sync returns recent jobs list (with limit)', async () => {
+  await request({ method: 'POST', url: '/profile/sync', payload: { mode: 'manual' } }, VALID_TOKEN);
 
-test('GET /profile/sync list endpoint works', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'GET',
-    url: '/profile/sync?limit=5',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-  });
+  const res = await request({ method: 'GET', url: '/profile/sync?limit=3' }, VALID_TOKEN);
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.success, true);
   assert.equal(Array.isArray(body.jobs), true);
-  await app.close();
+  assert.ok(body.jobs.length <= 3);
 });
 
-test('GET /ops/status works with auth', async () => {
-  const app = buildApp();
-  const res = await app.inject({
-    method: 'GET',
-    url: '/ops/status',
-    headers: { authorization: 'Bearer test-newsintel-key' },
-  });
+test('GET /profile/sync/:syncJobId returns job details and 404 for unknown ids', async () => {
+  const create = await request(
+    { method: 'POST', url: '/profile/sync', payload: { mode: 'manual' } },
+    VALID_TOKEN,
+  );
+
+  const syncJobId = create.json().sync_job_id as string;
+  const found = await request({ method: 'GET', url: `/profile/sync/${syncJobId}` }, VALID_TOKEN);
+  assert.equal(found.statusCode, 200);
+  assert.equal(found.json().success, true);
+
+  const missing = await request({ method: 'GET', url: '/profile/sync/non-existent-sync-job' }, VALID_TOKEN);
+  assert.equal(missing.statusCode, 404);
+  assert.equal(missing.json().error, 'sync_job_not_found');
+});
+
+test('profile sync job enforces workspace isolation (forbidden across workspaces)', async () => {
+  const created = await request(
+    { method: 'POST', url: '/profile/sync', payload: { mode: 'manual' } },
+    VALID_TOKEN,
+    'workspace-a',
+  );
+  assert.equal(created.statusCode, 200);
+  const syncJobId = created.json().sync_job_id as string;
+
+  const forbidden = await request(
+    { method: 'GET', url: `/profile/sync/${syncJobId}` },
+    VALID_TOKEN,
+    'workspace-b',
+  );
+
+  assert.equal(forbidden.statusCode, 403);
+  assert.equal(forbidden.json().error, 'forbidden_job_scope');
+});
+
+test('GET /sources returns source registry with valid auth', async () => {
+  const res = await request({ method: 'GET', url: '/sources' }, VALID_TOKEN);
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.success, true);
+  assert.equal(Array.isArray(body.sources), true);
+});
+
+test('GET /news/search respects limit bounds and returns deterministic fallback data', async () => {
+  const low = await request({ method: 'GET', url: '/news/search?topics=ai&limit=1' }, VALID_TOKEN);
+  assert.equal(low.statusCode, 200);
+  assert.equal(low.json().success, true);
+  assert.ok(low.json().items.length >= 1);
+  assert.ok(low.json().items.length <= 5, 'limit should clamp to minimum of 5');
+
+  const high = await request({ method: 'GET', url: '/news/search?topics=ai&limit=999' }, VALID_TOKEN);
+  assert.equal(high.statusCode, 200);
+  assert.ok(high.json().items.length <= 50, 'limit should clamp to maximum of 50');
+});
+
+test('GET /briefing returns digest payload and supports for_agent mode', async () => {
+  const digest = await request({ method: 'GET', url: '/briefing?format=digest&limit=6' }, VALID_TOKEN);
+  assert.equal(digest.statusCode, 200);
+  assert.equal(typeof digest.json().digest_markdown, 'string');
+
+  const forAgent = await request({ method: 'GET', url: '/briefing?for_agent=1&limit=6' }, VALID_TOKEN);
+  assert.equal(forAgent.statusCode, 200);
+  assert.equal(forAgent.json().agent_contract?.name, 'secretaria.newsintel');
+  assert.equal(typeof forAgent.json().digest_markdown, 'string');
+});
+
+test('GET /briefing/agent returns contract-ready digest', async () => {
+  const res = await request({ method: 'GET', url: '/briefing/agent?limit=6' }, VALID_TOKEN);
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(typeof body.digest_markdown, 'string');
+  assert.equal(body.agent_contract?.ready, true);
+});
+
+test('POST /briefing/feedback validates payload and supports graceful degradation', async () => {
+  const invalid = await request(
+    { method: 'POST', url: '/briefing/feedback', payload: { item_id: '', signal: '' } },
+    VALID_TOKEN,
+  );
+  assert.equal(invalid.statusCode, 400);
+  assert.equal(invalid.json().error, 'item_id and signal are required');
+
+  const valid = await request(
+    { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'item-123', signal: 'like' } },
+    VALID_TOKEN,
+  );
+  assert.ok(valid.statusCode === 200 || valid.statusCode === 202);
+  assert.equal(valid.json().success, true);
+});
+
+test('GET /ops/status returns service health in test mode', async () => {
+  const res = await request({ method: 'GET', url: '/ops/status' }, VALID_TOKEN);
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.success, true);
   assert.equal(typeof body.services, 'object');
-  await app.close();
+  assert.equal(typeof body.providers, 'object');
+  assert.equal(body.note, 'test_mode');
 });
