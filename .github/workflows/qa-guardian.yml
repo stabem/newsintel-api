@@ -41,7 +41,6 @@ jobs:
       - name: Claude Code QA review
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             You are QA Guardian for this PR.
@@ -49,19 +48,12 @@ jobs:
             Goal:
             - review changed feature behavior,
             - validate current tests,
-            - create/update E2E or integration tests when feature coverage is missing,
-            - run tests again after your changes,
-            - post concise QA summary on the PR.
+            - add/update integration or E2E-style tests when feature coverage is missing,
+            - rerun tests,
+            - post concise QA findings on this PR.
 
-            Mandatory QA checks:
-            1) Happy path + error path coverage for changed API behavior.
-            2) Regression tests for bug-risky code paths.
-            3) Avoid brittle test assertions.
-
-            Commands to run:
+            Command to execute:
             - npm test
-
-            If you create/update tests, commit and push them to this PR branch.
           claude_args: |
             --model claude-sonnet-4-6
-            --max-turns 10
+            --max-turns 8
