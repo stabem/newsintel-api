@@ -43,16 +43,12 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
-            You are QA Guardian for this PR.
-
-            Task:
-            1) Review changed feature behavior and regression risk.
-            2) Run `npm test`.
-            3) If tests are missing for changed behavior, suggest exact tests in PR comment.
-            4) Post concise QA summary on this PR.
-
-            Keep execution objective and short.
+            QA pass for this PR:
+            - Run `npm test`.
+            - Summarize test result and regression risk in a short PR comment.
+            - If coverage is missing for changed behavior, list the exact missing tests.
+            Keep this concise.
           claude_args: |
             --model claude-sonnet-4-6
-            --max-turns 12
+            --max-turns 40
             --dangerously-skip-permissions
