@@ -14,3 +14,6 @@
 ## Skip
 - Formatting-only changes with no runtime impact.
 - Generated artifacts if they are committed by tooling and unchanged logically.
+
+## QA Guard Smoke
+- This line exists only to validate the QA Guardian workflow trigger after setup merge.
