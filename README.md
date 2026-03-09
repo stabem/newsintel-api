@@ -227,4 +227,5 @@ npm run build
 ## QA Guardian Smoke Marker
 
 - Added on 2026-03-09 to verify Claude QA workflow execution after bootstrap merge.
+- Live validation run marker: 2026-03-09T23:55Z.
 
