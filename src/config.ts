@@ -25,15 +25,25 @@ function parseWorkspaceApiKeys(raw: string): Record<string, string[]> {
   return out;
 }
 
+function parseApiKeys(raw: string): string[] {
+  return (raw || '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
 const workspaceApiKeys = parseWorkspaceApiKeys(process.env.WORKSPACE_API_KEYS || '');
+const apiKeys = parseApiKeys(process.env.API_KEYS || process.env.API_KEY || '');
+const isTestMode = process.env.NODE_ENV === 'test' || Boolean(process.env.TAP);
+
+if (!isTestMode && apiKeys.length === 0) {
+  throw new Error('API_KEYS (or API_KEY) must be configured with at least one non-empty value');
+}
 
 export const config = {
   port: Number(process.env.PORT || 8090),
   host: process.env.HOST || '0.0.0.0',
-  apiKeys: (process.env.API_KEYS || process.env.API_KEY || 'dev-newsintel-key')
-    .split(',')
-    .map((k) => k.trim())
-    .filter(Boolean),
+  apiKeys,
   defaultWorkspaceId: (process.env.DEFAULT_WORKSPACE_ID || 'default').trim().toLowerCase(),
   workspaceApiKeys,
   briefingSize: Number(process.env.NEWS_BRIEFING_SIZE || 15),

@@ -93,7 +93,7 @@ Based on `.env.example`:
 |---|---|---|---|
 | `PORT` | No | `8090` | HTTP server port |
 | `HOST` | No | `0.0.0.0` | HTTP bind host |
-| `API_KEYS` | Yes | `dev-newsintel-key` | Comma-separated global API keys |
+| `API_KEYS` | Yes | _(none)_ | Comma-separated global API keys (required in non-test env) |
 | `WORKSPACE_API_KEYS` | No | _(empty)_ | Per-workspace keys in format `workspace:key1|key2,workspace2:key3` |
 | `DEFAULT_WORKSPACE_ID` | No | `default` | Workspace used when `x-workspace-id` header is absent |
 | `NEWS_BRIEFING_SIZE` | No | `15` | Default briefing item limit |
@@ -205,6 +205,12 @@ Linting:
 
 ## Contributing
 
+Please read:
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md)
+- [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
+- [`SECURITY.md`](./SECURITY.md)
+
+Quick flow:
 1. Fork and create a feature branch.
 2. Keep changes scoped and include/update tests when behavior changes.
 3. Run:

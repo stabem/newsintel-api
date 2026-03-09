@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { config } from '../config';
 
 export function workspaceIdFromHeaders(headers?: Record<string, any>) {
@@ -6,7 +7,8 @@ export function workspaceIdFromHeaders(headers?: Record<string, any>) {
 }
 
 export function userKeyFromAuth(authHeader?: string, workspaceId?: string) {
-  const raw = authHeader || 'anonymous';
+  const token = String(authHeader || 'anonymous').trim();
   const ws = (workspaceId || config.defaultWorkspaceId).toLowerCase();
-  return `u_${ws}_${raw.slice(-12)}`;
+  const digest = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
+  return `u_${ws}_${digest}`;
 }

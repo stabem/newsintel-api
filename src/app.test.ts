@@ -23,7 +23,7 @@ test('GET /briefing digest works with auth', async () => {
   const res = await app.inject({
     method: 'GET',
     url: '/briefing?format=digest&limit=5',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
   });
   assert.equal(res.statusCode, 200);
   const body = res.json();
@@ -37,7 +37,7 @@ test('GET /sources works with auth', async () => {
   const res = await app.inject({
     method: 'GET',
     url: '/sources',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
   });
   assert.equal(res.statusCode, 200);
   const body = res.json();
@@ -51,7 +51,7 @@ test('GET /news/search returns filtered items with auth', async () => {
   const res = await app.inject({
     method: 'GET',
     url: '/news/search?topics=ai&limit=10',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
   });
   assert.equal(res.statusCode, 200);
   const body = res.json();
@@ -74,7 +74,7 @@ test('POST /briefing/feedback accepts payload (or degrades to async accepted=fal
   const res = await app.inject({
     method: 'POST',
     url: '/briefing/feedback',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
     payload: { item_id: 'test-item', signal: 'like' },
   });
   assert.ok(res.statusCode === 200 || res.statusCode === 202);
@@ -88,7 +88,7 @@ test('POST /profile/sync supports x-browser mode', async () => {
   const res = await app.inject({
     method: 'POST',
     url: '/profile/sync',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
     payload: {
       mode: 'x-browser',
       x_username: 'gabriel_stl',
@@ -108,7 +108,7 @@ test('GET /briefing for_agent returns digest + contract', async () => {
   const res = await app.inject({
     method: 'GET',
     url: '/briefing?for_agent=1&limit=6',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
   });
   assert.equal(res.statusCode, 200);
   const body = res.json();
@@ -122,7 +122,7 @@ test('GET /briefing/agent works', async () => {
   const res = await app.inject({
     method: 'GET',
     url: '/briefing/agent?limit=6',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
   });
   assert.equal(res.statusCode, 200);
   const body = res.json();
@@ -135,7 +135,7 @@ test('GET /profile/sync list endpoint works', async () => {
   const res = await app.inject({
     method: 'GET',
     url: '/profile/sync?limit=5',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
   });
   assert.equal(res.statusCode, 200);
   const body = res.json();
@@ -149,7 +149,7 @@ test('GET /ops/status works with auth', async () => {
   const res = await app.inject({
     method: 'GET',
     url: '/ops/status',
-    headers: { authorization: 'Bearer dev-newsintel-key' },
+    headers: { authorization: 'Bearer test-newsintel-key' },
   });
   assert.equal(res.statusCode, 200);
   const body = res.json();

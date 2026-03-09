@@ -11,7 +11,7 @@ export async function bearerAuth(request: FastifyRequest, reply: FastifyReply) {
   const globalAllowed = config.apiKeys.includes(token);
   const workspaceAllowed = workspaceKeys.length > 0 && workspaceKeys.includes(token);
 
-  const authorized = Boolean(token) && (globalAllowed || workspaceAllowed || config.disableRemoteFetch);
+  const authorized = Boolean(token) && (globalAllowed || workspaceAllowed);
 
   if (!authorized) {
     return reply.code(401).send({ success: false, error: 'unauthorized', workspace_id: workspaceId });

@@ -1,0 +1,23 @@
+# Security Policy
+
+## Supported versions
+
+This project is pre-1.0 and only the latest `main` is supported.
+
+## Reporting a vulnerability
+
+Please do **not** open a public issue for security vulnerabilities.
+
+Report privately to project maintainers with:
+- vulnerability description
+- reproduction steps
+- potential impact
+- suggested fix (if available)
+
+We will acknowledge receipt as soon as possible and aim to provide a remediation timeline after triage.
+
+## Security baseline
+
+- API keys are required in non-test environments.
+- Authentication never bypasses due to `NEWSINTEL_DISABLE_REMOTE_FETCH`.
+- Use strong random keys and rotate secrets regularly.
