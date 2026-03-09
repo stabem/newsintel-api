@@ -102,3 +102,30 @@ test('POST /profile/sync supports x-browser mode', async () => {
   assert.equal(body.profile.profile_provider, 'x-browser');
   await app.close();
 });
+
+test('GET /briefing for_agent returns digest + contract', async () => {
+  const app = buildApp();
+  const res = await app.inject({
+    method: 'GET',
+    url: '/briefing?for_agent=1&limit=6',
+    headers: { authorization: 'Bearer dev-newsintel-key' },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(typeof body.digest_markdown, 'string');
+  assert.equal(body.agent_contract?.name, 'secretaria.newsintel');
+  await app.close();
+});
+
+test('GET /briefing/agent works', async () => {
+  const app = buildApp();
+  const res = await app.inject({
+    method: 'GET',
+    url: '/briefing/agent?limit=6',
+    headers: { authorization: 'Bearer dev-newsintel-key' },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(typeof body.digest_markdown, 'string');
+  await app.close();
+});

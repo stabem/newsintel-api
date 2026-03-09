@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import Parser from 'rss-parser';
+import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { splitCsv } from '../lib/newsUtils';
 import { NormalizedProfile } from '../types/profile';
@@ -41,6 +43,28 @@ function inferTopicsFromText(raw: string): { label: string; confidence: number }
 
   if (out.length === 0) return [{ label: 'world', confidence: 0.5 }];
   return out.sort((a, b) => b.confidence - a.confidence).slice(0, 6);
+}
+
+const rssParser = new Parser();
+
+async function fetchTimelineTextFromNitter(xUsername: string): Promise<string> {
+  if (!xUsername || config.disableRemoteFetch) return '';
+
+  for (const base of config.nitterBaseUrls) {
+    try {
+      const feedUrl = `${base.replace(/\/$/, '')}/${xUsername}/rss`;
+      const feed = await rssParser.parseURL(feedUrl);
+      const text = (feed.items || [])
+        .slice(0, 30)
+        .map((it) => `${it.title || ''} ${it.contentSnippet || ''}`.trim())
+        .join(' ')
+        .trim();
+      if (text.length > 20) return text;
+    } catch {
+      // try next mirror
+    }
+  }
+  return '';
 }
 
 async function upsertProfile(profile: NormalizedProfile): Promise<void> {
@@ -138,7 +162,10 @@ export async function syncProfile(userKey: string, opts?: { mode?: string; x_use
   let profile = defaultProfile(userKey);
 
   if (mode === 'x-browser') {
-    const text = opts?.free_text || '';
+    let text = opts?.free_text || '';
+    if (!text && opts?.x_username) {
+      text = await fetchTimelineTextFromNitter(opts.x_username);
+    }
     profile = {
       ...profile,
       x_username: opts?.x_username || null,

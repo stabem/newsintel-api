@@ -3,11 +3,19 @@ import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { generateBriefing } from '../services/briefingEngine';
 import { getDbPool } from '../lib/db';
+import { userKeyFromAuth } from '../lib/userKey';
 
 export async function briefingRoutes(app: FastifyInstance) {
   app.get('/briefing', { preHandler: bearerAuth }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
-    return generateBriefing(query);
+    const userKey = userKeyFromAuth(request.headers.authorization);
+    return generateBriefing(query, { userKey, forceAgentFormat: query.for_agent === '1' });
+  });
+
+  app.get('/briefing/agent', { preHandler: bearerAuth }, async (request) => {
+    const query = request.query as Record<string, string | undefined>;
+    const userKey = userKeyFromAuth(request.headers.authorization);
+    return generateBriefing({ ...query, for_agent: '1', format: 'digest' }, { userKey, forceAgentFormat: true });
   });
 
   app.post('/briefing/feedback', { preHandler: bearerAuth }, async (request, reply) => {
@@ -19,8 +27,7 @@ export async function briefingRoutes(app: FastifyInstance) {
       return reply.code(400).send({ success: false, error: 'item_id and signal are required' });
     }
 
-    const auth = request.headers.authorization || 'anonymous';
-    const userKey = `u_${auth.slice(-12)}`;
+    const userKey = userKeyFromAuth(request.headers.authorization);
 
     try {
       const db = getDbPool();

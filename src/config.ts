@@ -13,6 +13,10 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL || '',
   redisUrl: process.env.REDIS_URL || '',
   guardianApiKey: process.env.GUARDIAN_API_KEY || '',
+  nitterBaseUrls: (process.env.NITTER_BASE_URLS || 'https://nitter.net,https://nitter.poast.org')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   briefingCacheTtlSec: Number(process.env.BRIEFING_CACHE_TTL_SEC || 3600),
   disableRemoteFetch:
     process.env.NEWSINTEL_DISABLE_REMOTE_FETCH === 'true' ||

@@ -48,6 +48,7 @@ export type BriefingEnvelope = {
     total_articles_considered: number;
     diversity_score: number;
     stale_reason: string | null;
+    personalization_applied?: boolean;
   };
   sections: {
     breaking: NewsItem[];
@@ -56,4 +57,9 @@ export type BriefingEnvelope = {
     topics: NewsItem[];
   };
   digest_markdown?: string;
+  agent_contract?: {
+    name: string;
+    version: string;
+    ready: boolean;
+  };
 };

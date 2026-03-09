@@ -34,7 +34,22 @@ export async function openapiRoutes(app: FastifyInstance) {
         },
         '/sources': { get: { summary: 'List current source registry' } },
         '/news/search': { get: { summary: 'Search news with filters' } },
-        '/briefing': { get: { summary: 'Generate briefing payload/digest' } },
+        '/briefing': {
+          get: {
+            summary: 'Generate briefing payload/digest',
+            parameters: [
+              { name: 'country', in: 'query', schema: { type: 'string' } },
+              { name: 'topics', in: 'query', schema: { type: 'string' } },
+              { name: 'bias', in: 'query', schema: { type: 'string' } },
+              { name: 'since_hours', in: 'query', schema: { type: 'number' } },
+              { name: 'limit', in: 'query', schema: { type: 'number' } },
+              { name: 'lang', in: 'query', schema: { type: 'string' } },
+              { name: 'for_agent', in: 'query', schema: { type: 'string', enum: ['1'] } },
+              { name: 'format', in: 'query', schema: { type: 'string', enum: ['json', 'digest'] } },
+            ],
+          },
+        },
+        '/briefing/agent': { get: { summary: 'Agent-optimized digest (Secretaria contract)' } },
         '/briefing/feedback': { post: { summary: 'Store user feedback for ranking loop' } },
       },
       components: {

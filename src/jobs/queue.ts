@@ -13,8 +13,17 @@ export async function getBoss() {
   return boss;
 }
 
-export async function enqueueProfileSync(userKey: string) {
+export async function enqueueProfileSync(
+  userKey: string,
+  payload?: { mode?: string; x_username?: string; free_text?: string },
+) {
   const b = await getBoss();
   if (!b) return null;
-  return b.send('profile.sync', { userKey, ts: new Date().toISOString() });
+  return b.send('profile.sync', {
+    userKey,
+    mode: payload?.mode || 'manual',
+    x_username: payload?.x_username,
+    free_text: payload?.free_text,
+    ts: new Date().toISOString(),
+  });
 }

@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
 import { persistNewsItems } from '../lib/newsStore';
+import { getFeedbackBoost } from '../lib/feedbackModel';
 import {
   applyBasicFilters,
   dedupByUrl,
@@ -63,6 +64,19 @@ function parseFilters(query: Record<string, string | undefined>): BriefingFilter
   };
 }
 
+function applyFeedbackBoost(
+  items: NewsItem[],
+  boosts: { sourceBoost: Record<string, number>; topicBoost: Record<string, number> },
+): NewsItem[] {
+  return items.map((i) => {
+    const sourceDelta = boosts.sourceBoost[i.source_id] || 0;
+    const topicDelta = i.topics.reduce((acc, t) => acc + (boosts.topicBoost[t] || 0), 0);
+    const delta = sourceDelta + topicDelta;
+    const score = Math.max(0, Math.min(1.8, i.relevance_score + delta));
+    return { ...i, relevance_score: Number(score.toFixed(4)) };
+  });
+}
+
 async function getCached(key: string): Promise<BriefingEnvelope | null> {
   try {
     const redis = getRedis();
@@ -89,9 +103,12 @@ async function setCached(key: string, payload: BriefingEnvelope): Promise<void> 
 
 export async function generateBriefing(
   query: Record<string, string | undefined>,
+  opts?: { userKey?: string; forceAgentFormat?: boolean },
 ): Promise<BriefingEnvelope> {
   const filters = parseFilters(query);
-  const cacheKey = `briefing:v1:${JSON.stringify(filters)}`;
+  const userKey = opts?.userKey || 'u_anonymous';
+  const forAgent = opts?.forceAgentFormat || query.for_agent === '1';
+  const cacheKey = `briefing:v1:${userKey}:${JSON.stringify(filters)}:${forAgent ? 'agent' : 'default'}`;
 
   if (!config.disableRemoteFetch) {
     const fromCache = await getCached(cacheKey);
@@ -138,8 +155,12 @@ export async function generateBriefing(
     items = baseItems;
   }
 
-  items = dedupByUrl(items)
-    .map((i) => classifySection(i, filters.country, filters.topics))
+  const feedbackBoost = await getFeedbackBoost(userKey);
+
+  items = applyFeedbackBoost(
+    dedupByUrl(items).map((i) => classifySection(i, filters.country, filters.topics)),
+    feedbackBoost,
+  )
     .sort((a, b) => b.relevance_score - a.relevance_score)
     .slice(0, filters.limit);
 
@@ -167,6 +188,9 @@ export async function generateBriefing(
       total_articles_considered: rawItems.length,
       diversity_score: diversityScore(items),
       stale_reason: items.length === 0 ? 'no_items_after_filters' : null,
+      personalization_applied:
+        Object.keys(feedbackBoost.sourceBoost).length > 0 ||
+        Object.keys(feedbackBoost.topicBoost).length > 0,
     },
     sections: {
       breaking,
@@ -176,8 +200,16 @@ export async function generateBriefing(
     },
   };
 
-  if ((query.format || '').toLowerCase() === 'digest') {
+  if (forAgent || (query.format || '').toLowerCase() === 'digest') {
     envelope.digest_markdown = buildDigest(envelope);
+  }
+
+  if (forAgent) {
+    envelope.agent_contract = {
+      name: 'secretaria.newsintel',
+      version: '1.0',
+      ready: true,
+    };
   }
 
   if (!config.disableRemoteFetch) {

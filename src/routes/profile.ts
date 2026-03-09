@@ -1,16 +1,12 @@
 import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { config } from '../config';
+import { userKeyFromAuth } from '../lib/userKey';
 import { getProfile, syncProfile } from '../services/profileProvider';
-
-function extractUserKey(authHeader?: string) {
-  const h = authHeader || 'anonymous';
-  return `u_${h.slice(-12)}`;
-}
 
 export async function profileRoutes(app: FastifyInstance) {
   app.post('/profile/sync', { preHandler: bearerAuth }, async (request) => {
-    const userKey = extractUserKey(request.headers.authorization);
+    const userKey = userKeyFromAuth(request.headers.authorization);
     const body = (request.body || {}) as Record<string, string | undefined>;
 
     const profile = await syncProfile(userKey, {
@@ -21,7 +17,11 @@ export async function profileRoutes(app: FastifyInstance) {
 
     try {
       const { enqueueProfileSync } = await import('../jobs/queue');
-      const jobId = await enqueueProfileSync(userKey);
+      const jobId = await enqueueProfileSync(userKey, {
+        mode: body.mode || 'manual',
+        x_username: body.x_username,
+        free_text: body.free_text,
+      });
       return { success: true, accepted: true, job_id: jobId || null, profile };
     } catch {
       return { success: true, accepted: true, job_id: null, note: 'queue_unavailable', profile };
@@ -29,7 +29,7 @@ export async function profileRoutes(app: FastifyInstance) {
   });
 
   app.get('/profile', { preHandler: bearerAuth }, async (request) => {
-    const userKey = extractUserKey(request.headers.authorization);
+    const userKey = userKeyFromAuth(request.headers.authorization);
     const profile = await getProfile(userKey);
 
     return {
