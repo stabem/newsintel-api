@@ -8,6 +8,10 @@ Permitir que a Secretaria consuma briefing diário com mínimo acoplamento.
 
 (atalho equivalente: `GET /briefing?format=digest&for_agent=1`)
 
+Headers recomendados:
+- `Authorization: Bearer <API_KEY>`
+- `x-workspace-id: secretaria` (ou outro tenant/workspace)
+
 ## Contrato de resposta (v1)
 ```json
 {

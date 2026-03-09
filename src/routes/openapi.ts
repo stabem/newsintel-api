@@ -7,7 +7,8 @@ export async function openapiRoutes(app: FastifyInstance) {
       info: {
         title: 'NewsIntel API',
         version: '1.0.0',
-        description: 'Free-first personalized news briefing API',
+        description:
+          'Free-first personalized news briefing API. Multi-workspace via header x-workspace-id.',
       },
       servers: [{ url: '/' }],
       paths: {
@@ -66,6 +67,15 @@ export async function openapiRoutes(app: FastifyInstance) {
             type: 'http',
             scheme: 'bearer',
             bearerFormat: 'API key',
+          },
+        },
+        parameters: {
+          workspaceId: {
+            name: 'x-workspace-id',
+            in: 'header',
+            required: false,
+            schema: { type: 'string' },
+            description: 'Workspace/Tenant identifier (ex.: secretaria)',
           },
         },
       },

@@ -103,12 +103,13 @@ async function setCached(key: string, payload: BriefingEnvelope): Promise<void> 
 
 export async function generateBriefing(
   query: Record<string, string | undefined>,
-  opts?: { userKey?: string; forceAgentFormat?: boolean },
+  opts?: { userKey?: string; workspaceId?: string; forceAgentFormat?: boolean },
 ): Promise<BriefingEnvelope> {
   const filters = parseFilters(query);
   const userKey = opts?.userKey || 'u_anonymous';
+  const workspaceId = opts?.workspaceId || 'default';
   const forAgent = opts?.forceAgentFormat || query.for_agent === '1';
-  const cacheKey = `briefing:v1:${userKey}:${JSON.stringify(filters)}:${forAgent ? 'agent' : 'default'}`;
+  const cacheKey = `briefing:v1:${workspaceId}:${userKey}:${JSON.stringify(filters)}:${forAgent ? 'agent' : 'default'}`;
 
   if (!config.disableRemoteFetch) {
     const fromCache = await getCached(cacheKey);
@@ -177,6 +178,7 @@ export async function generateBriefing(
     cache_hit: false,
     meta: {
       items: items.length,
+      workspace_id: workspaceId,
       filters: {
         country: query.country || null,
         topics: query.topics || null,
@@ -209,6 +211,7 @@ export async function generateBriefing(
       name: 'secretaria.newsintel',
       version: '1.0',
       ready: true,
+      workspace_id: workspaceId,
     };
   }
 

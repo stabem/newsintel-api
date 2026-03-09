@@ -9,12 +9,13 @@ import {
   markProfileSyncJobQueued,
   reconcileProfileSyncJobsFromQueue,
 } from '../lib/profileSyncJobs';
-import { userKeyFromAuth } from '../lib/userKey';
+import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
 import { getProfile, syncProfile } from '../services/profileProvider';
 
 export async function profileRoutes(app: FastifyInstance) {
   app.post('/profile/sync', { preHandler: bearerAuth }, async (request) => {
-    const userKey = userKeyFromAuth(request.headers.authorization);
+    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
+    const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
     const body = (request.body || {}) as Record<string, string | undefined>;
     const mode = body.mode || 'manual';
 
@@ -34,6 +35,7 @@ export async function profileRoutes(app: FastifyInstance) {
       return {
         success: true,
         accepted: true,
+        workspace_id: workspaceId,
         job_id: null,
         sync_job_id: syncJobId,
         note: 'queue_disabled_test_mode',
@@ -53,6 +55,7 @@ export async function profileRoutes(app: FastifyInstance) {
       return {
         success: true,
         accepted: true,
+        workspace_id: workspaceId,
         job_id: queueJobId || null,
         sync_job_id: syncJobId,
         profile,
@@ -62,6 +65,7 @@ export async function profileRoutes(app: FastifyInstance) {
       return {
         success: true,
         accepted: true,
+        workspace_id: workspaceId,
         job_id: null,
         sync_job_id: syncJobId,
         note: 'queue_unavailable',
@@ -72,30 +76,41 @@ export async function profileRoutes(app: FastifyInstance) {
 
   app.get('/profile/sync/:syncJobId', { preHandler: bearerAuth }, async (request, reply) => {
     await reconcileProfileSyncJobsFromQueue();
+    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
+    const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
+
     const params = request.params as { syncJobId: string };
     const job = await getProfileSyncJob(params.syncJobId);
     if (!job) {
       return reply.code(404).send({ success: false, error: 'sync_job_not_found' });
     }
-    return { success: true, job };
+
+    if (job.user_key !== userKey) {
+      return reply.code(403).send({ success: false, error: 'forbidden_job_scope' });
+    }
+
+    return { success: true, workspace_id: workspaceId, job };
   });
 
   app.get('/profile/sync', { preHandler: bearerAuth }, async (request) => {
     await reconcileProfileSyncJobsFromQueue();
-    const userKey = userKeyFromAuth(request.headers.authorization);
+    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
+    const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
     const query = request.query as Record<string, string | undefined>;
     const limit = Number(query.limit || 20);
     const jobs = await listProfileSyncJobs(userKey, limit);
-    return { success: true, count: jobs.length, jobs };
+    return { success: true, workspace_id: workspaceId, count: jobs.length, jobs };
   });
 
   app.get('/profile', { preHandler: bearerAuth }, async (request) => {
-    const userKey = userKeyFromAuth(request.headers.authorization);
+    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
+    const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
     const profile = await getProfile(userKey);
 
     return {
       success: true,
       schema_version: config.schemaVersion,
+      workspace_id: workspaceId,
       profile,
     };
   });

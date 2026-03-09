@@ -37,6 +37,7 @@ export type BriefingEnvelope = {
   cache_hit: boolean;
   meta: {
     items: number;
+    workspace_id?: string;
     filters: {
       country: string | null;
       topics: string | null;
@@ -61,5 +62,6 @@ export type BriefingEnvelope = {
     name: string;
     version: string;
     ready: boolean;
+    workspace_id?: string;
   };
 };

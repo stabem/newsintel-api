@@ -17,7 +17,10 @@ function makeItem(args: {
   topics?: string[];
   imageUrl?: string;
 }): NewsItem {
-  const publishedAt = args.publishedAt || new Date().toISOString();
+  const rawPublishedAt = args.publishedAt || '';
+  const parsed = Date.parse(rawPublishedAt);
+  const publishedAt = Number.isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
+
   const reliability = Number(args.source.reliability_score || 0.75);
   const score = 0.6 * reliability + 0.4 * recencyScore(publishedAt, 24);
 
@@ -33,7 +36,7 @@ function makeItem(args: {
     reliability_score: reliability,
     topics: args.topics || args.source.tags || [],
     section: 'world',
-    published_at: new Date(publishedAt).toISOString(),
+    published_at: publishedAt,
     fetched_at: new Date().toISOString(),
     relevance_score: Number(score.toFixed(4)),
     image_url: args.imageUrl,
