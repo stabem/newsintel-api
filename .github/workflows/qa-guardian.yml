@@ -22,11 +22,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      - name: Validate Anthropic secret
+      - name: Validate Claude auth secret
         run: |
-          if [ -z "${{ secrets.ANTHROPIC_API_KEY }}" ]; then
-            echo "::error::Missing required secret ANTHROPIC_API_KEY"
-            echo "Add it in: Settings → Secrets and variables → Actions"
+          if [ -z "${{ secrets.ANTHROPIC_API_KEY }}" ] && [ -z "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}" ]; then
+            echo "::error::Missing auth secret: ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN"
+            echo "Add one in: Settings → Secrets and variables → Actions"
             exit 1
           fi
 
@@ -41,6 +41,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             You are QA Guardian for this PR.
 
