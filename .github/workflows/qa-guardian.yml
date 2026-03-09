@@ -41,6 +41,7 @@ jobs:
       - name: Claude Code QA review
         uses: anthropics/claude-code-action@v1
         with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             You are QA Guardian for this PR.
@@ -56,4 +57,4 @@ jobs:
             - npm test
           claude_args: |
             --model claude-sonnet-4-6
-            --max-turns 8
+            --max-turns 25
