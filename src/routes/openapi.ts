@@ -13,7 +13,25 @@ export async function openapiRoutes(app: FastifyInstance) {
       paths: {
         '/healthz': { get: { summary: 'Health check' } },
         '/profile': { get: { summary: 'Get normalized user profile' } },
-        '/profile/sync': { post: { summary: 'Enqueue profile sync' } },
+        '/profile/sync': {
+          post: {
+            summary: 'Sync profile (manual/x-browser) and enqueue refresh job',
+            requestBody: {
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      mode: { type: 'string', enum: ['manual', 'x-browser'] },
+                      x_username: { type: 'string' },
+                      free_text: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         '/sources': { get: { summary: 'List current source registry' } },
         '/news/search': { get: { summary: 'Search news with filters' } },
         '/briefing': { get: { summary: 'Generate briefing payload/digest' } },

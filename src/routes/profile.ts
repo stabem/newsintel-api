@@ -1,37 +1,41 @@
 import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { config } from '../config';
+import { getProfile, syncProfile } from '../services/profileProvider';
+
+function extractUserKey(authHeader?: string) {
+  const h = authHeader || 'anonymous';
+  return `u_${h.slice(-12)}`;
+}
 
 export async function profileRoutes(app: FastifyInstance) {
-
   app.post('/profile/sync', { preHandler: bearerAuth }, async (request) => {
-    const userKey = (request.headers.authorization || 'anonymous').slice(-12) || 'anonymous';
+    const userKey = extractUserKey(request.headers.authorization);
+    const body = (request.body || {}) as Record<string, string | undefined>;
+
+    const profile = await syncProfile(userKey, {
+      mode: body.mode || 'manual',
+      x_username: body.x_username,
+      free_text: body.free_text,
+    });
+
     try {
       const { enqueueProfileSync } = await import('../jobs/queue');
       const jobId = await enqueueProfileSync(userKey);
-      return { success: true, accepted: true, job_id: jobId || null };
+      return { success: true, accepted: true, job_id: jobId || null, profile };
     } catch {
-      return { success: true, accepted: true, job_id: null, note: 'queue_unavailable' };
+      return { success: true, accepted: true, job_id: null, note: 'queue_unavailable', profile };
     }
   });
 
-  app.get('/profile', { preHandler: bearerAuth }, async () => {
+  app.get('/profile', { preHandler: bearerAuth }, async (request) => {
+    const userKey = extractUserKey(request.headers.authorization);
+    const profile = await getProfile(userKey);
+
     return {
       success: true,
       schema_version: config.schemaVersion,
-      profile: {
-        x_username: null,
-        country_code: 'BR',
-        languages: ['pt', 'en'],
-        topics: [
-          { label: 'ai', confidence: 0.9 },
-          { label: 'crypto', confidence: 0.8 },
-          { label: 'macro', confidence: 0.7 },
-        ],
-        bias_spectrum: { left: 0.3, center: 0.4, right: 0.3 },
-        profile_provider: 'manual',
-        last_synced_at: null,
-      },
+      profile,
     };
   });
 }

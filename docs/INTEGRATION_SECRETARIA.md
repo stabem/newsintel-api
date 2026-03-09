@@ -41,5 +41,9 @@ Permitir que a Secretaria consuma briefing diário com mínimo acoplamento.
 - `limit=15`
 - `lang=pt,en`
 
+## Já disponível na v1
+- `POST /profile/sync` com `mode=manual|x-browser` para atualizar interesses do usuário
+- `POST /briefing/feedback` para feedback (`signal`: like|skip|save|irrelevant)
+
 ## Futuro
-- endpoint `/briefing/actions` para Secretaria mandar feedback estruturado (`save|skip|like`).
+- endpoint `/briefing/actions` para Secretaria mandar ações em lote.

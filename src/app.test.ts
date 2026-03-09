@@ -82,3 +82,23 @@ test('POST /briefing/feedback accepts payload (or degrades to async accepted=fal
   assert.equal(body.success, true);
   await app.close();
 });
+
+test('POST /profile/sync supports x-browser mode', async () => {
+  const app = buildApp();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/profile/sync',
+    headers: { authorization: 'Bearer dev-newsintel-key' },
+    payload: {
+      mode: 'x-browser',
+      x_username: 'gabriel_stl',
+      free_text: 'AI crypto macro markets software API',
+    },
+  });
+
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.success, true);
+  assert.equal(body.profile.profile_provider, 'x-browser');
+  await app.close();
+});
