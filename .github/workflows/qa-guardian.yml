@@ -3,6 +3,7 @@ name: QA Guardian (Claude)
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -11,13 +12,54 @@ permissions:
 
 jobs:
   qa-guardian:
-    uses: stabem/code-guardian/.github/workflows/reusable-qa-claude.yml@master
-    with:
-      install_command: npm ci
-      test_command: npm test
-      # No dedicated e2e script yet in newsintel-api package.json
-      e2e_test_command: ""
-      claude_model: claude-sonnet-4-6
-      max_turns: "10"
-    secrets:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Validate Anthropic secret
+        run: |
+          if [ -z "${{ secrets.ANTHROPIC_API_KEY }}" ]; then
+            echo "::error::Missing required secret ANTHROPIC_API_KEY"
+            echo "Add it in: Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Baseline tests
+        run: npm test
+        continue-on-error: true
+
+      - name: Claude Code QA review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            You are QA Guardian for this PR.
+
+            Goal:
+            - review changed feature behavior,
+            - validate current tests,
+            - create/update E2E or integration tests when feature coverage is missing,
+            - run tests again after your changes,
+            - post concise QA summary on the PR.
+
+            Mandatory QA checks:
+            1) Happy path + error path coverage for changed API behavior.
+            2) Regression tests for bug-risky code paths.
+            3) Avoid brittle test assertions.
+
+            Commands to run:
+            - npm test
+
+            If you create/update tests, commit and push them to this PR branch.
+          claude_args: |
+            --model claude-sonnet-4-6
+            --max-turns 10
