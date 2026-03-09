@@ -193,6 +193,29 @@ docker build -t newsintel-api .
 docker run --rm -p 8090:8090 --env-file .env newsintel-api
 ```
 
+### Container Hardening Baseline
+
+The runtime image runs as a non-root user (`node`) by default.
+
+Practical baseline for deployment:
+
+- Keep `NODE_ENV=production` and avoid mounting the source tree as writable in production.
+- Run with a read-only root filesystem when possible and mount only required writable paths.
+- Drop Linux capabilities and set `no-new-privileges`.
+- Keep secrets in environment/secret managers, never hardcoded in image layers.
+
+Example hardened run:
+
+```bash
+docker run --rm -p 8090:8090 \
+  --env-file .env \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+  --cap-drop ALL \
+  --security-opt no-new-privileges:true \
+  newsintel-api
+```
+
 ## Testing, Linting, and Build
 
 ```bash
