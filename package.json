@@ -7,7 +7,7 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "API_KEYS=test-newsintel-key WORKSPACE_API_KEYS=workspace-only:workspace-only-key NEWSINTEL_DISABLE_REMOTE_FETCH=true tsx --test src/**/*.test.ts",
+    "test": "API_KEYS=test-newsintel-key WORKSPACE_API_KEYS=workspace-only:workspace-only-key OPS_ADMIN_KEY=test-ops-admin-key NEWSINTEL_DISABLE_REMOTE_FETCH=true tsx --test src/**/*.test.ts",
     "dev": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -62,4 +62,5 @@ export const config = {
     process.env.NODE_ENV === 'test' ||
     Boolean(process.env.TAP),
   schemaVersion: '1.0',
+  opsAdminKey: (process.env.OPS_ADMIN_KEY || '').trim(),
 };

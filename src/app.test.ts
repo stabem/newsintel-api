@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from './app';
+import { config } from './config';
 
 type Req = {
   method: 'GET' | 'POST';
@@ -12,12 +13,13 @@ const VALID_TOKEN = 'test-newsintel-key';
 const WORKSPACE_ONLY_TOKEN = 'workspace-only-key';
 const INVALID_TOKEN = 'invalid-newsintel-key';
 
-async function request(req: Req, token?: string, workspaceId?: string) {
+async function request(req: Req, token?: string, workspaceId?: string, opsAdminKey?: string) {
   const app = buildApp();
   const headers: Record<string, string> = {};
 
   if (token) headers.authorization = `Bearer ${token}`;
   if (workspaceId) headers['x-workspace-id'] = workspaceId;
+  if (opsAdminKey) headers['x-ops-admin-key'] = opsAdminKey;
 
   const res = await app.inject({
     method: req.method,
@@ -277,8 +279,33 @@ test('POST /briefing/feedback validates payload and supports graceful degradatio
   assert.equal(valid.json().success, true);
 });
 
-test('GET /ops/status returns service health in test mode', async () => {
+test('GET /ops/status returns 403 without ops admin key', async () => {
   const res = await request({ method: 'GET', url: '/ops/status' }, VALID_TOKEN);
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.json().error, 'forbidden_ops_admin_key_required');
+});
+
+test('GET /ops/status returns 403 with invalid ops admin key', async () => {
+  const res = await request({ method: 'GET', url: '/ops/status' }, VALID_TOKEN, undefined, 'invalid-ops-admin-key');
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.json().error, 'forbidden_ops_admin_key_invalid');
+});
+
+test('GET /ops/status returns explicit deny when OPS_ADMIN_KEY is not configured', async () => {
+  const original = config.opsAdminKey;
+  (config as { opsAdminKey: string }).opsAdminKey = '';
+
+  try {
+    const res = await request({ method: 'GET', url: '/ops/status' }, VALID_TOKEN, undefined, 'any-key');
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.json().error, 'ops_admin_key_not_configured');
+  } finally {
+    (config as { opsAdminKey: string }).opsAdminKey = original;
+  }
+});
+
+test('GET /ops/status returns service health in test mode with valid ops admin key', async () => {
+  const res = await request({ method: 'GET', url: '/ops/status' }, VALID_TOKEN, undefined, 'test-ops-admin-key');
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.success, true);

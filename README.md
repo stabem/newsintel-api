@@ -105,6 +105,7 @@ Based on `.env.example`:
 | `GUARDIAN_API_KEY` | No | _(empty)_ | Enables Guardian provider when set |
 | `NITTER_BASE_URLS` | No | `https://nitter.net,https://nitter.poast.org` | Nitter mirrors for `x-browser` profile sync |
 | `NEWSINTEL_DISABLE_REMOTE_FETCH` | No | `false` | If `true`, uses deterministic mock/news fallback and bypasses remote fetch |
+| `OPS_ADMIN_KEY` | Yes (for `/ops/status`) | _(empty)_ | Dedicated admin secret required by `x-ops-admin-key` header for `/ops/status` |
 
 ## Run Scripts
 
@@ -137,12 +138,16 @@ Authenticated (Bearer token required):
 - `GET /briefing` - main briefing endpoint
 - `GET /briefing/agent` - agent-optimized digest/contract response
 - `POST /briefing/feedback` - store interaction feedback signal
-- `GET /ops/status` - DB/Redis/queue/provider operational status
+- `GET /ops/status` - DB/Redis/queue/provider operational status (requires bearer token + `x-ops-admin-key`)
 
 Common headers:
 
 - `Authorization: Bearer <api_key>`
 - `x-workspace-id: <workspace>` (optional, falls back to `DEFAULT_WORKSPACE_ID`)
+
+Additional header for ops endpoint:
+
+- `x-ops-admin-key: <ops_admin_secret>` (required on `GET /ops/status`)
 
 Useful query parameters:
 
@@ -204,6 +209,9 @@ Linting:
 - `401 unauthorized` on protected endpoints:
   - Verify `Authorization: Bearer <key>` is present.
   - If using `x-workspace-id`, ensure key exists in `WORKSPACE_API_KEYS` for that workspace.
+- `403` on `GET /ops/status`:
+  - Ensure `OPS_ADMIN_KEY` is configured in server env.
+  - Send `x-ops-admin-key` header matching `OPS_ADMIN_KEY`.
 - `DATABASE_URL is not configured` / persistence disabled:
   - Set `DATABASE_URL` and run `npm run migrate:up`.
 - `REDIS_URL is not configured` / cache unavailable:

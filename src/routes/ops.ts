@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { getRedis } from '../lib/cache';
 import { config } from '../config';
@@ -6,8 +6,25 @@ import { getDbPool } from '../lib/db';
 import { getBoss } from '../jobs/queue';
 import { getProviderMetrics } from '../lib/providerMetrics';
 
+async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
+  if (!config.opsAdminKey) {
+    return reply.code(403).send({ success: false, error: 'ops_admin_key_not_configured' });
+  }
+
+  const adminKeyHeader = request.headers['x-ops-admin-key'];
+  const adminKey = typeof adminKeyHeader === 'string' ? adminKeyHeader.trim() : '';
+
+  if (!adminKey) {
+    return reply.code(403).send({ success: false, error: 'forbidden_ops_admin_key_required' });
+  }
+
+  if (adminKey !== config.opsAdminKey) {
+    return reply.code(403).send({ success: false, error: 'forbidden_ops_admin_key_invalid' });
+  }
+}
+
 export async function opsRoutes(app: FastifyInstance) {
-  app.get('/ops/status', { preHandler: bearerAuth }, async () => {
+  app.get('/ops/status', { preHandler: [bearerAuth, opsAdminAuth] }, async () => {
     const now = new Date().toISOString();
 
     if (config.disableRemoteFetch) {
