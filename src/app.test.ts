@@ -130,6 +130,10 @@ test('GET /openapi.json returns documented schema with expected paths', async ()
   for (const p of expectedPaths) {
     assert.equal(Boolean(body.paths[p]), true, `missing OpenAPI path: ${p}`);
   }
+
+  const sourcesSchema = body.paths['/sources']?.get?.responses?.['200']?.content?.['application/json']?.schema;
+  assert.equal(typeof sourcesSchema, 'object');
+  assert.deepEqual(sourcesSchema.required, ['success', 'count', 'sources']);
 });
 
 test('protected endpoints return 401 without bearer token', async () => {
@@ -291,12 +295,26 @@ test('profile sync job enforces workspace isolation (forbidden across workspaces
   assert.equal(forbidden.json().error, 'forbidden_job_scope');
 });
 
-test('GET /sources returns source registry with valid auth', async () => {
+test('GET /sources returns source registry contract with valid auth', async () => {
   const res = await request({ method: 'GET', url: '/sources' }, VALID_TOKEN);
   assert.equal(res.statusCode, 200);
   const body = res.json();
+
   assert.equal(body.success, true);
+  assert.equal(typeof body.count, 'number');
   assert.equal(Array.isArray(body.sources), true);
+  assert.equal(body.count, body.sources.length);
+
+  assert.ok(body.sources.length > 0, 'expected at least one source');
+  const first = body.sources[0] as Record<string, unknown>;
+
+  assert.equal(typeof first.id, 'string');
+  assert.equal(typeof first.name, 'string');
+  assert.equal(typeof first.bias_label, 'string');
+  assert.ok(['left', 'center', 'right', 'unknown'].includes(first.bias_label as string));
+  assert.equal(typeof first.reliability_score, 'number');
+  assert.equal(typeof first.enabled, 'boolean');
+  assert.equal(Array.isArray(first.tags), true);
 });
 
 test('GET /news/search respects limit bounds and returns deterministic fallback data', async () => {

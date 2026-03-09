@@ -41,7 +41,52 @@ export async function openapiRoutes(app: FastifyInstance) {
             parameters: [{ name: 'syncJobId', in: 'path', required: true, schema: { type: 'string' } }],
           },
         },
-        '/sources': { get: { summary: 'List current source registry' } },
+        '/sources': {
+          get: {
+            summary: 'List current source registry',
+            responses: {
+              '200': {
+                description: 'Source registry payload',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'count', 'sources'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        count: { type: 'number' },
+                        sources: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            required: ['id', 'name', 'bias_label', 'reliability_score', 'enabled', 'tags'],
+                            properties: {
+                              id: { type: 'string' },
+                              name: { type: 'string' },
+                              homepage_url: { type: 'string' },
+                              rss_url: { type: 'string' },
+                              country_code: { type: 'string' },
+                              language: { type: 'string' },
+                              bias_label: { type: 'string', enum: ['left', 'center', 'right', 'unknown'] },
+                              reliability_score: { type: 'number' },
+                              enabled: { type: 'boolean' },
+                              tags: {
+                                type: 'array',
+                                items: { type: 'string' },
+                              },
+                            },
+                            additionalProperties: true,
+                          },
+                        },
+                      },
+                      additionalProperties: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         '/news/search': { get: { summary: 'Search news with filters' } },
         '/briefing': {
           get: {

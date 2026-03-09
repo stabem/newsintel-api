@@ -134,7 +134,7 @@ Authenticated (Bearer token required):
 - `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual` or `x-browser`)
 - `GET /profile/sync` - list recent profile sync jobs
 - `GET /profile/sync/:syncJobId` - fetch one sync job status
-- `GET /sources` - list source registry used by providers
+- `GET /sources` - list source registry used by providers. Response contract: `{ success: true, count: number, sources: Source[] }` where each source includes at least `id`, `name`, `bias_label`, `reliability_score`, `enabled`, `tags`.
 - `GET /news/search` - search/aggregate news
 - `GET /briefing` - main briefing endpoint
 - `GET /briefing/agent` - agent-optimized digest/contract response
