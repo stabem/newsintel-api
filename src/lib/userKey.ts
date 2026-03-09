@@ -12,3 +12,9 @@ export function userKeyFromAuth(authHeader?: string, workspaceId?: string) {
   const digest = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
   return `u_${ws}_${digest}`;
 }
+
+export function userKeyFromRequest(request: { headers?: Record<string, any> }) {
+  const workspaceId = workspaceIdFromHeaders(request.headers);
+  const authHeader = String(request.headers?.authorization || '');
+  return userKeyFromAuth(authHeader, workspaceId);
+}

@@ -40,6 +40,10 @@ if (!isTestMode && apiKeys.length === 0) {
   throw new Error('API_KEYS (or API_KEY) must be configured with at least one non-empty value');
 }
 
+if (!isTestMode && !(process.env.TOKEN_ENCRYPTION_SECRET || '').trim()) {
+  throw new Error('TOKEN_ENCRYPTION_SECRET must be configured in non-test environments');
+}
+
 export const config = {
   port: Number(process.env.PORT || 8090),
   host: process.env.HOST || '0.0.0.0',
@@ -63,4 +67,15 @@ export const config = {
     Boolean(process.env.TAP),
   schemaVersion: '1.0',
   opsAdminKey: (process.env.OPS_ADMIN_KEY || '').trim(),
+  tokenEncryptionSecret: (process.env.TOKEN_ENCRYPTION_SECRET || '').trim(),
+  xOAuthClientId: (process.env.X_OAUTH_CLIENT_ID || '').trim(),
+  xOAuthClientSecret: (process.env.X_OAUTH_CLIENT_SECRET || '').trim(),
+  xOAuthAuthorizeUrl: (process.env.X_OAUTH_AUTHORIZE_URL || 'https://x.com/i/oauth2/authorize').trim(),
+  xOAuthTokenUrl: (process.env.X_OAUTH_TOKEN_URL || 'https://api.x.com/2/oauth2/token').trim(),
+  xOAuthRedirectUri: (process.env.X_OAUTH_REDIRECT_URI || '').trim(),
+  xOAuthScopes: (process.env.X_OAUTH_SCOPES || 'tweet.read users.read offline.access')
+    .split(/\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean),
+  oauthStateTtlSec: Number(process.env.X_OAUTH_STATE_TTL_SEC || 600),
 };

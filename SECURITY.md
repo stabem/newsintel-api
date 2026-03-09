@@ -20,6 +20,9 @@ We will acknowledge receipt as soon as possible and aim to provide a remediation
 
 - Runtime container runs as non-root user (`node`) by default.
 - API keys are required in non-test environments.
+- `TOKEN_ENCRYPTION_SECRET` is required in non-test environments (fail-closed startup).
+- X.com OAuth access/refresh tokens are encrypted at rest using AES-256-GCM-derived key material.
+- OAuth callback enforces `state` validation (anti-CSRF) and short-lived pending state TTL.
 - `GET /ops/status` requires both bearer auth and `x-ops-admin-key` matching `OPS_ADMIN_KEY`.
 - If `OPS_ADMIN_KEY` is not configured, `/ops/status` is fail-closed (explicitly denied).
 - Authentication never bypasses due to `NEWSINTEL_DISABLE_REMOTE_FETCH`.

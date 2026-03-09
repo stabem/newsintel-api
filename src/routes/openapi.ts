@@ -159,6 +159,44 @@ export async function openapiRoutes(app: FastifyInstance) {
           },
         },
         '/ops/status': { get: { summary: 'Operational status of db/redis/queue/providers' } },
+        '/oauth/x/start': {
+          post: {
+            summary: 'Start X.com OAuth2 PKCE flow and return authorize URL',
+            requestBody: {
+              required: false,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      redirect_uri: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': { description: 'OAuth flow started' },
+              '400': { description: 'Missing redirect URI' },
+              '401': { description: 'Missing/invalid bearer token' },
+              '503': { description: 'OAuth client not configured' },
+            },
+          },
+        },
+        '/oauth/x/callback': {
+          get: {
+            summary: 'Handle X.com OAuth2 callback, validate state and persist encrypted tokens',
+            parameters: [
+              { name: 'state', in: 'query', required: true, schema: { type: 'string' } },
+              { name: 'code', in: 'query', required: true, schema: { type: 'string' } },
+            ],
+            responses: {
+              '200': { description: 'Token persisted' },
+              '400': { description: 'Missing/invalid state or code' },
+              '502': { description: 'Token exchange failed' },
+            },
+          },
+        },
       },
       components: {
         securitySchemes: {

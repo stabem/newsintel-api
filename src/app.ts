@@ -8,6 +8,7 @@ import { sourceRoutes } from './routes/sources';
 import { newsRoutes } from './routes/news';
 import { openapiRoutes } from './routes/openapi';
 import { opsRoutes } from './routes/ops';
+import { oauthRoutes } from './routes/oauth';
 
 export function buildApp() {
   const app = Fastify({ logger: true });
@@ -25,6 +26,7 @@ export function buildApp() {
   app.register(newsRoutes);
   app.register(openapiRoutes);
   app.register(opsRoutes);
+  app.register(oauthRoutes);
 
   return app;
 }

@@ -106,6 +106,14 @@ Based on `.env.example`:
 | `NITTER_BASE_URLS` | No | `https://nitter.net,https://nitter.poast.org` | Nitter mirrors for `x-browser` profile sync |
 | `NEWSINTEL_DISABLE_REMOTE_FETCH` | No | `false` | If `true`, uses deterministic mock/news fallback and bypasses remote fetch |
 | `OPS_ADMIN_KEY` | Yes (for `/ops/status`) | _(empty)_ | Dedicated admin secret required by `x-ops-admin-key` header for `/ops/status` |
+| `TOKEN_ENCRYPTION_SECRET` | Yes (non-test) | _(empty)_ | Secret used to derive AES-256-GCM key for encrypting OAuth tokens at rest |
+| `X_OAUTH_CLIENT_ID` | Yes (for OAuth flow) | _(empty)_ | X.com OAuth2 client id |
+| `X_OAUTH_CLIENT_SECRET` | Optional | _(empty)_ | X.com OAuth2 client secret (if confidential client) |
+| `X_OAUTH_REDIRECT_URI` | Recommended | _(empty)_ | Default callback URI when not provided in `/oauth/x/start` body |
+| `X_OAUTH_AUTHORIZE_URL` | No | `https://x.com/i/oauth2/authorize` | Authorization endpoint |
+| `X_OAUTH_TOKEN_URL` | No | `https://api.x.com/2/oauth2/token` | Token endpoint |
+| `X_OAUTH_SCOPES` | No | `tweet.read users.read offline.access` | Space-separated OAuth scopes |
+| `X_OAUTH_STATE_TTL_SEC` | No | `600` | Pending OAuth state TTL (anti-CSRF window) |
 
 ## Run Scripts
 
@@ -140,6 +148,8 @@ Authenticated (Bearer token required):
 - `GET /briefing/agent` - agent-optimized digest/contract response
 - `POST /briefing/feedback` - store interaction feedback signal (`item_id` non-empty + `signal` in `like|skip|save|irrelevant`). Returns `200 { success: true, accepted: true }` when persisted, or `202 { success: true, accepted: false, note: "db_unavailable" }` in degraded mode.
 - `GET /ops/status` - DB/Redis/queue/provider operational status (requires bearer token + `x-ops-admin-key`)
+- `POST /oauth/x/start` - inicia OAuth2 PKCE da X.com (gera `state` + `code_verifier/challenge` e URL de autorização)
+- `GET /oauth/x/callback` - valida `state`, troca `code` por token e persiste tokens criptografados
 
 Common headers:
 
