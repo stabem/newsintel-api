@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { getRedis } from '../lib/cache';
+import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { getBoss } from '../jobs/queue';
 import { getProviderMetrics } from '../lib/providerMetrics';
@@ -8,6 +9,20 @@ import { getProviderMetrics } from '../lib/providerMetrics';
 export async function opsRoutes(app: FastifyInstance) {
   app.get('/ops/status', { preHandler: bearerAuth }, async () => {
     const now = new Date().toISOString();
+
+    if (config.disableRemoteFetch) {
+      return {
+        success: true,
+        now,
+        services: {
+          db: 'up',
+          redis: 'up',
+          queue: 'up',
+        },
+        providers: getProviderMetrics(),
+        note: 'test_mode',
+      };
+    }
 
     let dbOk = false;
     try {

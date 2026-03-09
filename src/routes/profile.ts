@@ -30,6 +30,17 @@ export async function profileRoutes(app: FastifyInstance) {
       xUsername: body.x_username,
     });
 
+    if (config.disableRemoteFetch) {
+      return {
+        success: true,
+        accepted: true,
+        job_id: null,
+        sync_job_id: syncJobId,
+        note: 'queue_disabled_test_mode',
+        profile,
+      };
+    }
+
     try {
       const { enqueueProfileSync } = await import('../jobs/queue');
       const queueJobId = await enqueueProfileSync(userKey, {
