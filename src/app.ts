@@ -4,6 +4,7 @@ import { profileRoutes } from './routes/profile';
 import { briefingRoutes } from './routes/briefing';
 import { sourceRoutes } from './routes/sources';
 import { newsRoutes } from './routes/news';
+import { openapiRoutes } from './routes/openapi';
 
 export function buildApp() {
   const app = Fastify({ logger: true });
@@ -13,6 +14,7 @@ export function buildApp() {
   app.register(briefingRoutes);
   app.register(sourceRoutes);
   app.register(newsRoutes);
+  app.register(openapiRoutes);
 
   return app;
 }

@@ -59,3 +59,26 @@ test('GET /news/search returns filtered items with auth', async () => {
   assert.equal(Array.isArray(body.items), true);
   await app.close();
 });
+
+test('GET /openapi.json returns schema', async () => {
+  const app = buildApp();
+  const res = await app.inject({ method: 'GET', url: '/openapi.json' });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.openapi, '3.0.3');
+  await app.close();
+});
+
+test('POST /briefing/feedback accepts payload (or degrades to async accepted=false)', async () => {
+  const app = buildApp();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/briefing/feedback',
+    headers: { authorization: 'Bearer dev-newsintel-key' },
+    payload: { item_id: 'test-item', signal: 'like' },
+  });
+  assert.ok(res.statusCode === 200 || res.statusCode === 202);
+  const body = res.json();
+  assert.equal(body.success, true);
+  await app.close();
+});

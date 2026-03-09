@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { fetchNewsBatch } from '../services/newsProviders';
 import { applyBasicFilters, dedupByUrl, splitCsv } from '../lib/newsUtils';
+import { persistNewsItems } from '../lib/newsStore';
 
 export async function newsRoutes(app: FastifyInstance) {
   app.get('/news/search', { preHandler: bearerAuth }, async (request) => {
@@ -22,6 +23,8 @@ export async function newsRoutes(app: FastifyInstance) {
       lang: filters.lang,
       limit,
     });
+
+    await persistNewsItems(rawItems);
 
     const baseItems = rawItems.filter((i) => i.reliability_score >= 0.7);
 

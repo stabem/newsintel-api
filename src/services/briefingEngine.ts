@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
+import { persistNewsItems } from '../lib/newsStore';
 import {
   applyBasicFilters,
   dedupByUrl,
@@ -108,6 +109,8 @@ export async function generateBriefing(
     lang: filters.lang,
     limit: filters.limit,
   });
+
+  await persistNewsItems(rawItems);
 
   const baseItems = rawItems.filter((i) => i.reliability_score >= 0.7);
 

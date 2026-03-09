@@ -24,8 +24,8 @@
 - [x] Endpoint `/news/search` com filtros principais
 - [x] Briefing real com dedup + score + fallback anti-vazio
 - [x] Modo `format=digest` para integração de agente
-- [ ] Persistência de artigos ingeridos (tabela `news_items`)
-- [ ] OpenAPI v1 inicial
+- [x] Persistência de artigos ingeridos (tabela `news_items`)
+- [x] OpenAPI v1 inicial
 
 ### Verification Gates
 - [x] Build local passa
