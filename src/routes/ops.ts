@@ -36,7 +36,13 @@ export async function opsRoutes(app: FastifyInstance) {
     let redisOk = false;
     try {
       const redis = getRedis();
-      await redis.connect();
+      try {
+        if ((redis as any).status === 'wait') {
+          await redis.connect();
+        }
+      } catch {
+        // ignore connect race/already-open errors
+      }
       const pong = await redis.ping();
       redisOk = pong === 'PONG';
     } catch {
