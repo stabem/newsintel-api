@@ -1,0 +1,32 @@
+services:
+  newsintel-api:
+    build: .
+    container_name: newsintel-api
+    env_file:
+      - .env
+    ports:
+      - "8090:8090"
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: postgres:16
+    container_name: newsintel-postgres
+    environment:
+      POSTGRES_DB: newsintel
+      POSTGRES_USER: newsintel
+      POSTGRES_PASSWORD: newsintel
+    ports:
+      - "5436:5432"
+    volumes:
+      - newsintel_pg:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: newsintel-redis
+    ports:
+      - "6386:6379"
+
+volumes:
+  newsintel_pg:

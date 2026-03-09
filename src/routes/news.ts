@@ -1,0 +1,61 @@
+import { FastifyInstance } from 'fastify';
+import { bearerAuth } from '../lib/auth';
+import { fetchNewsBatch } from '../services/newsProviders';
+import { applyBasicFilters, dedupByUrl, splitCsv } from '../lib/newsUtils';
+
+export async function newsRoutes(app: FastifyInstance) {
+  app.get('/news/search', { preHandler: bearerAuth }, async (request) => {
+    const query = request.query as Record<string, string | undefined>;
+    const limit = Math.max(5, Math.min(50, Number(query.limit || 20)));
+
+    const filters = {
+      country: query.country?.toUpperCase(),
+      topics: splitCsv(query.topics),
+      bias: splitCsv(query.bias),
+      sinceHours: query.since_hours ? Number(query.since_hours) : undefined,
+      lang: splitCsv(query.lang),
+    };
+
+    const { items: rawItems, sourcesQueried } = await fetchNewsBatch({
+      country: filters.country,
+      topics: filters.topics,
+      lang: filters.lang,
+      limit,
+    });
+
+    const baseItems = rawItems.filter((i) => i.reliability_score >= 0.7);
+
+    let filtered = applyBasicFilters(baseItems, {
+      country: filters.country,
+      topics: filters.topics,
+      bias: filters.bias,
+      sinceHours: filters.sinceHours,
+      lang: filters.lang,
+    });
+
+    if (filtered.length === 0 && filters.topics.length > 0) {
+      filtered = applyBasicFilters(baseItems, {
+        country: filters.country,
+        topics: [],
+        bias: filters.bias,
+        sinceHours: filters.sinceHours,
+        lang: filters.lang,
+      });
+    }
+
+    if (filtered.length === 0) {
+      filtered = baseItems;
+    }
+
+    const items = dedupByUrl(filtered)
+      .sort((a, b) => b.relevance_score - a.relevance_score)
+      .slice(0, limit);
+
+    return {
+      success: true,
+      count: items.length,
+      total_sources_queried: sourcesQueried,
+      items,
+    };
+  });
+}
