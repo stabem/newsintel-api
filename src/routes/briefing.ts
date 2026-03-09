@@ -5,6 +5,48 @@ import { generateBriefing } from '../services/briefingEngine';
 import { getDbPool } from '../lib/db';
 import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
 
+const briefingFeedbackSchema = {
+  body: {
+    type: 'object',
+    required: ['item_id', 'signal'],
+    additionalProperties: false,
+    properties: {
+      item_id: { type: 'string', minLength: 1 },
+      signal: { type: 'string', enum: ['like', 'skip', 'save', 'irrelevant'] },
+    },
+  },
+  response: {
+    200: {
+      type: 'object',
+      required: ['success', 'accepted'],
+      properties: {
+        success: { type: 'boolean', const: true },
+        accepted: { type: 'boolean', const: true },
+      },
+    },
+    202: {
+      type: 'object',
+      required: ['success', 'accepted', 'note'],
+      properties: {
+        success: { type: 'boolean', const: true },
+        accepted: { type: 'boolean', const: false },
+        note: { type: 'string', const: 'db_unavailable' },
+      },
+    },
+    400: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        error: { type: 'string' },
+        message: { type: 'string' },
+        code: { type: 'string' },
+        statusCode: { type: 'number' },
+      },
+      additionalProperties: true,
+    },
+  },
+} as const;
+
 export async function briefingRoutes(app: FastifyInstance) {
   app.get('/briefing', { preHandler: bearerAuth }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
@@ -27,14 +69,13 @@ export async function briefingRoutes(app: FastifyInstance) {
     );
   });
 
-  app.post('/briefing/feedback', { preHandler: bearerAuth }, async (request, reply) => {
-    const body = (request.body || {}) as Record<string, string | undefined>;
-    const itemId = body.item_id || '';
-    const signal = body.signal || '';
-
-    if (!itemId || !signal) {
-      return reply.code(400).send({ success: false, error: 'item_id and signal are required' });
-    }
+  app.post(
+    '/briefing/feedback',
+    { preHandler: bearerAuth, schema: briefingFeedbackSchema },
+    async (request, reply) => {
+    const body = request.body as { item_id: string; signal: 'like' | 'skip' | 'save' | 'irrelevant' };
+    const itemId = body.item_id;
+    const signal = body.signal;
 
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);

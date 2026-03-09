@@ -330,20 +330,40 @@ test('GET /briefing/agent returns contract-ready digest', async () => {
   assert.equal(body.agent_contract?.ready, true);
 });
 
-test('POST /briefing/feedback validates payload and supports graceful degradation', async () => {
-  const invalid = await request(
-    { method: 'POST', url: '/briefing/feedback', payload: { item_id: '', signal: '' } },
-    VALID_TOKEN,
-  );
-  assert.equal(invalid.statusCode, 400);
-  assert.equal(invalid.json().error, 'item_id and signal are required');
+test('POST /briefing/feedback validates schema and enforces response contract', async () => {
+  const invalidCases: Array<Record<string, unknown>> = [
+    { item_id: 'item-123' },
+    { item_id: '', signal: 'like' },
+    { item_id: 'item-123', signal: 'unknown' },
+  ];
+
+  for (const payload of invalidCases) {
+    const invalid = await request({ method: 'POST', url: '/briefing/feedback', payload }, VALID_TOKEN);
+    assert.equal(invalid.statusCode, 400);
+    const invalidBody = invalid.json();
+    assert.equal(typeof invalidBody.code, 'string');
+    assert.equal(typeof invalidBody.message, 'string');
+    assert.equal(invalidBody.error, 'Bad Request');
+  }
 
   const valid = await request(
     { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'item-123', signal: 'like' } },
     VALID_TOKEN,
   );
   assert.ok(valid.statusCode === 200 || valid.statusCode === 202);
-  assert.equal(valid.json().success, true);
+
+  const body = valid.json();
+  assert.equal(body.success, true);
+  assert.equal(typeof body.accepted, 'boolean');
+
+  if (valid.statusCode === 200) {
+    assert.equal(body.accepted, true);
+    assert.equal(body.note, undefined);
+  } else {
+    assert.equal(valid.statusCode, 202);
+    assert.equal(body.accepted, false);
+    assert.equal(body.note, 'db_unavailable');
+  }
 });
 
 test('GET /ops/status returns 403 without ops admin key', async () => {

@@ -138,7 +138,7 @@ Authenticated (Bearer token required):
 - `GET /news/search` - search/aggregate news
 - `GET /briefing` - main briefing endpoint
 - `GET /briefing/agent` - agent-optimized digest/contract response
-- `POST /briefing/feedback` - store interaction feedback signal
+- `POST /briefing/feedback` - store interaction feedback signal (`item_id` non-empty + `signal` in `like|skip|save|irrelevant`). Returns `200 { success: true, accepted: true }` when persisted, or `202 { success: true, accepted: false, note: "db_unavailable" }` in degraded mode.
 - `GET /ops/status` - DB/Redis/queue/provider operational status (requires bearer token + `x-ops-admin-key`)
 
 Common headers:

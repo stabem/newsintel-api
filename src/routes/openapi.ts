@@ -59,7 +59,60 @@ export async function openapiRoutes(app: FastifyInstance) {
           },
         },
         '/briefing/agent': { get: { summary: 'Agent-optimized digest (Secretaria contract)' } },
-        '/briefing/feedback': { post: { summary: 'Store user feedback for ranking loop' } },
+        '/briefing/feedback': {
+          post: {
+            summary: 'Store user feedback for ranking loop',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['item_id', 'signal'],
+                    additionalProperties: false,
+                    properties: {
+                      item_id: { type: 'string', minLength: 1 },
+                      signal: { type: 'string', enum: ['like', 'skip', 'save', 'irrelevant'] },
+                    },
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'Feedback persisted',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'accepted'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        accepted: { type: 'boolean', enum: [true] },
+                      },
+                    },
+                  },
+                },
+              },
+              '202': {
+                description: 'Accepted with degraded async path',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'accepted', 'note'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        accepted: { type: 'boolean', enum: [false] },
+                        note: { type: 'string', enum: ['db_unavailable'] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         '/ops/status': { get: { summary: 'Operational status of db/redis/queue/providers' } },
       },
       components: {
