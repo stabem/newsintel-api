@@ -36,6 +36,13 @@
 - [x] Feedback endpoint (`/briefing/feedback`) para loop de ranking
 - [x] Personalização por feedback (boost de fonte/tópico)
 
+### Sprint 4 — Job Tracking + Hardening
+- [x] Persistência e consulta de jobs de profile sync (`profile_sync_jobs`)
+- [x] Feedback scoring com recência (decay) e pesos mais fortes
+- [x] Retry/timeout de providers remotos (GDELT/Guardian)
+- [x] Rate limit global de API
+- [x] Endpoint operacional `/ops/status`
+
 ### Verification Gates
 - [x] Build local passa
 - [x] Containers sobem
@@ -44,6 +51,8 @@
 - [x] `/news/search` retornando itens reais
 - [x] `/briefing?format=digest` retornando digest real
 - [x] `/briefing/agent` retornando `digest_markdown` + `agent_contract`
+- [x] `/profile/sync` retornando `sync_job_id` + consulta de status
+- [x] `/ops/status` retornando health de db/redis/queue/providers
 
 ## Notes
 - Seguir estritamente Software Factory (INVESTIGATE -> PLAN -> EXECUTE -> VERIFY -> PR)

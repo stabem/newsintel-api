@@ -18,6 +18,8 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   briefingCacheTtlSec: Number(process.env.BRIEFING_CACHE_TTL_SEC || 3600),
+  rateLimitMax: Number(process.env.RATE_LIMIT_MAX || 120),
+  rateLimitWindowSec: Number(process.env.RATE_LIMIT_WINDOW_SEC || 60),
   disableRemoteFetch:
     process.env.NEWSINTEL_DISABLE_REMOTE_FETCH === 'true' ||
     process.env.NODE_ENV === 'test' ||

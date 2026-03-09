@@ -1,5 +1,7 @@
 import Parser from 'rss-parser';
 import { config } from '../config';
+import { fetchJsonWithRetry } from '../lib/http';
+import { markProviderResult } from '../lib/providerMetrics';
 import { loadSourceRegistry, SourceEntry } from '../lib/sourceRegistry';
 import { itemIdFromUrl, recencyScore, splitCsv } from '../lib/newsUtils';
 import { NewsItem } from '../types/news';
@@ -41,126 +43,143 @@ function makeItem(args: {
 
 async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): Promise<NewsItem[]> {
   if (!source.rss_url) return [];
-  try {
-    const feed = await rssParser.parseURL(source.rss_url);
-    const items = (feed.items || []).slice(0, perSourceLimit);
-    return items
-      .filter((it) => Boolean(it.link) && Boolean(it.title))
-      .map((it) =>
-        makeItem({
-          title: it.title || 'Untitled',
-          summary: (it.contentSnippet || it.content || '').replace(/<[^>]+>/g, ' '),
-          url: it.link!,
-          source,
-          publishedAt: it.isoDate || it.pubDate,
-          topics: source.tags,
-          imageUrl: (it as any).enclosure?.url,
-        }),
-      );
-  } catch {
-    return [];
+
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const feed = await rssParser.parseURL(source.rss_url);
+      const items = (feed.items || []).slice(0, perSourceLimit);
+      const mapped = items
+        .filter((it) => Boolean(it.link) && Boolean(it.title))
+        .map((it) =>
+          makeItem({
+            title: it.title || 'Untitled',
+            summary: (it.contentSnippet || it.content || '').replace(/<[^>]+>/g, ' '),
+            url: it.link!,
+            source,
+            publishedAt: it.isoDate || it.pubDate,
+            topics: source.tags,
+            imageUrl: (it as any).enclosure?.url,
+          }),
+        );
+      markProviderResult(`rss:${source.id}`, true);
+      return mapped;
+    } catch (err) {
+      lastErr = err;
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
   }
+
+  markProviderResult(`rss:${source.id}`, false, lastErr);
+  return [];
 }
 
 async function fetchGdelt(country?: string, topics?: string[], limit = 20): Promise<NewsItem[]> {
-  try {
-    const qParts: string[] = [];
-    if (topics && topics.length > 0) {
-      qParts.push(`(${topics.map((t) => `\"${t}\"`).join(' OR ')})`);
-    } else {
-      qParts.push('(technology OR economy OR geopolitics OR ai OR crypto)');
-    }
-    if (country) {
-      qParts.push(`sourcecountry:${country.toUpperCase()}`);
-    }
-    const query = qParts.join(' ');
-    const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=ArtList&maxrecords=${Math.max(
-      5,
-      Math.min(50, limit),
-    )}&format=json&sort=datedesc`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'newsintel-api/0.1' } });
-    if (!res.ok) return [];
-    const json: any = await res.json();
-    const rows: any[] = Array.isArray(json?.articles) ? json.articles : [];
+  const qParts: string[] = [];
+  if (topics && topics.length > 0) {
+    qParts.push(`(${topics.map((t) => `\"${t}\"`).join(' OR ')})`);
+  } else {
+    qParts.push('(technology OR economy OR geopolitics OR ai OR crypto)');
+  }
+  if (country) {
+    qParts.push(`sourcecountry:${country.toUpperCase()}`);
+  }
+  const query = qParts.join(' ');
+  const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=ArtList&maxrecords=${Math.max(
+    5,
+    Math.min(50, limit),
+  )}&format=json&sort=datedesc`;
 
-    const sourceTemplate: SourceEntry = {
-      id: 'gdelt',
-      name: 'GDELT',
-      homepage_url: 'https://www.gdeltproject.org',
-      bias_label: 'unknown',
-      reliability_score: 0.75,
-      enabled: true,
-      tags: topics || [],
-      country_code: country?.toUpperCase() || 'UN',
-      language: 'en',
-    };
-
-    return rows
-      .filter((r) => r?.url && r?.title)
-      .map((r) => {
-        const domain = typeof r.domain === 'string' ? r.domain : 'gdelt';
-        const source: SourceEntry = {
-          ...sourceTemplate,
-          id: `gdelt:${domain}`,
-          name: domain,
-          country_code: (r.sourcecountry || country || 'UN').toUpperCase(),
-          language: r.language || 'en',
-        };
-        return makeItem({
-          title: r.title,
-          summary: r.seendate ? `Seen at ${r.seendate}` : 'GDELT article',
-          url: r.url,
-          source,
-          publishedAt: r.seendate,
-          topics: topics || [],
-          imageUrl: r.socialimage || undefined,
-        });
-      });
-  } catch {
+  const json = await fetchJsonWithRetry<any>(url, { retries: 2, timeoutMs: 9000 });
+  if (!json) {
+    markProviderResult('gdelt', false, 'fetch_failed');
     return [];
   }
+
+  const rows: any[] = Array.isArray(json?.articles) ? json.articles : [];
+
+  const sourceTemplate: SourceEntry = {
+    id: 'gdelt',
+    name: 'GDELT',
+    homepage_url: 'https://www.gdeltproject.org',
+    bias_label: 'unknown',
+    reliability_score: 0.75,
+    enabled: true,
+    tags: topics || [],
+    country_code: country?.toUpperCase() || 'UN',
+    language: 'en',
+  };
+
+  const mapped = rows
+    .filter((r) => r?.url && r?.title)
+    .map((r) => {
+      const domain = typeof r.domain === 'string' ? r.domain : 'gdelt';
+      const source: SourceEntry = {
+        ...sourceTemplate,
+        id: `gdelt:${domain}`,
+        name: domain,
+        country_code: (r.sourcecountry || country || 'UN').toUpperCase(),
+        language: r.language || 'en',
+      };
+      return makeItem({
+        title: r.title,
+        summary: r.seendate ? `Seen at ${r.seendate}` : 'GDELT article',
+        url: r.url,
+        source,
+        publishedAt: r.seendate,
+        topics: topics || [],
+        imageUrl: r.socialimage || undefined,
+      });
+    });
+
+  markProviderResult('gdelt', true);
+  return mapped;
 }
 
 async function fetchGuardian(topics?: string[], limit = 20): Promise<NewsItem[]> {
   if (!config.guardianApiKey) return [];
-  try {
-    const q = topics && topics.length > 0 ? topics.join(' OR ') : 'world';
-    const url = `https://content.guardianapis.com/search?api-key=${encodeURIComponent(
-      config.guardianApiKey,
-    )}&page-size=${Math.max(5, Math.min(50, limit))}&order-by=newest&show-fields=trailText,thumbnail&q=${encodeURIComponent(
-      q,
-    )}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'newsintel-api/0.1' } });
-    if (!res.ok) return [];
-    const json: any = await res.json();
-    const rows: any[] = Array.isArray(json?.response?.results) ? json.response.results : [];
 
-    return rows
-      .filter((r) => r?.webUrl && r?.webTitle)
-      .map((r) =>
-        makeItem({
-          title: r.webTitle,
-          summary: r.fields?.trailText || '',
-          url: r.webUrl,
-          source: {
-            id: 'guardian',
-            name: 'The Guardian',
-            homepage_url: 'https://www.theguardian.com',
-            country_code: 'GB',
-            language: 'en',
-            bias_label: 'left',
-            reliability_score: 0.85,
-            enabled: true,
-            tags: topics || [],
-          },
-          publishedAt: r.webPublicationDate,
-          topics: topics || [],
-          imageUrl: r.fields?.thumbnail,
-        }),
-      );
-  } catch {
+  const q = topics && topics.length > 0 ? topics.join(' OR ') : 'world';
+  const url = `https://content.guardianapis.com/search?api-key=${encodeURIComponent(
+    config.guardianApiKey,
+  )}&page-size=${Math.max(5, Math.min(50, limit))}&order-by=newest&show-fields=trailText,thumbnail&q=${encodeURIComponent(
+    q,
+  )}`;
+
+  const json = await fetchJsonWithRetry<any>(url, { retries: 2, timeoutMs: 9000 });
+  if (!json) {
+    markProviderResult('guardian', false, 'fetch_failed');
     return [];
   }
+
+  const rows: any[] = Array.isArray(json?.response?.results) ? json.response.results : [];
+
+  const mapped = rows
+    .filter((r) => r?.webUrl && r?.webTitle)
+    .map((r) =>
+      makeItem({
+        title: r.webTitle,
+        summary: r.fields?.trailText || '',
+        url: r.webUrl,
+        source: {
+          id: 'guardian',
+          name: 'The Guardian',
+          homepage_url: 'https://www.theguardian.com',
+          country_code: 'GB',
+          language: 'en',
+          bias_label: 'left',
+          reliability_score: 0.85,
+          enabled: true,
+          tags: topics || [],
+        },
+        publishedAt: r.webPublicationDate,
+        topics: topics || [],
+        imageUrl: r.fields?.thumbnail,
+      }),
+    );
+
+  markProviderResult('guardian', true);
+  return mapped;
 }
 
 function mockItems(limit: number): NewsItem[] {

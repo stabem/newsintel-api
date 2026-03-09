@@ -1,13 +1,22 @@
 import Fastify from 'fastify';
+import rateLimit from '@fastify/rate-limit';
+import { config } from './config';
 import { healthzRoutes } from './routes/healthz';
 import { profileRoutes } from './routes/profile';
 import { briefingRoutes } from './routes/briefing';
 import { sourceRoutes } from './routes/sources';
 import { newsRoutes } from './routes/news';
 import { openapiRoutes } from './routes/openapi';
+import { opsRoutes } from './routes/ops';
 
 export function buildApp() {
   const app = Fastify({ logger: true });
+
+  app.register(rateLimit, {
+    max: config.rateLimitMax,
+    timeWindow: `${config.rateLimitWindowSec} seconds`,
+    skipOnError: true,
+  });
 
   app.register(healthzRoutes);
   app.register(profileRoutes);
@@ -15,6 +24,7 @@ export function buildApp() {
   app.register(sourceRoutes);
   app.register(newsRoutes);
   app.register(openapiRoutes);
+  app.register(opsRoutes);
 
   return app;
 }

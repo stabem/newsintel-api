@@ -14,6 +14,7 @@ export async function openapiRoutes(app: FastifyInstance) {
         '/healthz': { get: { summary: 'Health check' } },
         '/profile': { get: { summary: 'Get normalized user profile' } },
         '/profile/sync': {
+          get: { summary: 'List recent profile sync jobs for current user' },
           post: {
             summary: 'Sync profile (manual/x-browser) and enqueue refresh job',
             requestBody: {
@@ -30,6 +31,12 @@ export async function openapiRoutes(app: FastifyInstance) {
                 },
               },
             },
+          },
+        },
+        '/profile/sync/{syncJobId}': {
+          get: {
+            summary: 'Get one profile sync job status',
+            parameters: [{ name: 'syncJobId', in: 'path', required: true, schema: { type: 'string' } }],
           },
         },
         '/sources': { get: { summary: 'List current source registry' } },
@@ -51,6 +58,7 @@ export async function openapiRoutes(app: FastifyInstance) {
         },
         '/briefing/agent': { get: { summary: 'Agent-optimized digest (Secretaria contract)' } },
         '/briefing/feedback': { post: { summary: 'Store user feedback for ranking loop' } },
+        '/ops/status': { get: { summary: 'Operational status of db/redis/queue/providers' } },
       },
       components: {
         securitySchemes: {

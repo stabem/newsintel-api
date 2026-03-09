@@ -129,3 +129,31 @@ test('GET /briefing/agent works', async () => {
   assert.equal(typeof body.digest_markdown, 'string');
   await app.close();
 });
+
+test('GET /profile/sync list endpoint works', async () => {
+  const app = buildApp();
+  const res = await app.inject({
+    method: 'GET',
+    url: '/profile/sync?limit=5',
+    headers: { authorization: 'Bearer dev-newsintel-key' },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.success, true);
+  assert.equal(Array.isArray(body.jobs), true);
+  await app.close();
+});
+
+test('GET /ops/status works with auth', async () => {
+  const app = buildApp();
+  const res = await app.inject({
+    method: 'GET',
+    url: '/ops/status',
+    headers: { authorization: 'Bearer dev-newsintel-key' },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.success, true);
+  assert.equal(typeof body.services, 'object');
+  await app.close();
+});

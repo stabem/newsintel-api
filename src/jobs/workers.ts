@@ -1,4 +1,9 @@
 import { getBoss } from './queue';
+import {
+  markProfileSyncJobCompleted,
+  markProfileSyncJobFailed,
+  markProfileSyncJobRunning,
+} from '../lib/profileSyncJobs';
 import { syncProfile } from '../services/profileProvider';
 
 let started = false;
@@ -19,16 +24,37 @@ export async function startQueueWorkers() {
         mode?: string;
         x_username?: string;
         free_text?: string;
+        sync_job_id?: string;
       };
 
       const userKey = data.userKey || 'u_system_job';
-      await syncProfile(userKey, {
-        mode: data.mode || 'manual',
-        x_username: data.x_username,
-        free_text: data.free_text,
-      });
+      const syncJobId = data.sync_job_id;
 
-      return { ok: true, userKey };
+      if (syncJobId) {
+        await markProfileSyncJobRunning(syncJobId);
+      }
+
+      try {
+        const profile = await syncProfile(userKey, {
+          mode: data.mode || 'manual',
+          x_username: data.x_username,
+          free_text: data.free_text,
+        });
+
+        if (syncJobId) {
+          await markProfileSyncJobCompleted(syncJobId, {
+            profileProvider: profile.profile_provider,
+            topics: profile.topics,
+          });
+        }
+
+        return { ok: true, userKey, sync_job_id: syncJobId || null };
+      } catch (err) {
+        if (syncJobId) {
+          await markProfileSyncJobFailed(syncJobId, err instanceof Error ? err.message : String(err));
+        }
+        throw err;
+      }
     });
 
     // eslint-disable-next-line no-console
