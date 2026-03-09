@@ -1,0 +1,225 @@
+# NewsIntel API
+
+Personalized, multi-workspace news intelligence API built with Fastify, TypeScript, PostgreSQL, Redis, and pg-boss.
+
+It aggregates news from RSS/GDELT/Guardian, normalizes and filters results, generates briefing payloads (including agent-friendly digest output), and supports lightweight profile sync and feedback-driven ranking.
+
+## Core Features
+
+- Multi-workspace API key auth (`Authorization: Bearer ...` + optional `x-workspace-id`)
+- Personalized briefings with topic/country/bias/language filters
+- Agent-oriented output via `/briefing/agent` or `for_agent=1`
+- News aggregation from:
+  - Configured RSS sources (`src/config/sources.json`)
+  - GDELT API
+  - Guardian API (optional API key)
+- Profile sync workflows (`manual` and `x-browser`) with async queue jobs
+- Feedback loop (`/briefing/feedback`) to influence ranking over time
+- Operational visibility endpoint (`/ops/status`) for DB/Redis/queue/provider health
+- Graceful degradation when DB/Redis/remote providers are unavailable
+
+## Architecture Summary
+
+Runtime components:
+
+- API server: Fastify app in `src/app.ts`
+- Routes: `src/routes/*` (`/briefing`, `/news/search`, `/profile`, `/ops/status`, etc.)
+- News providers: RSS + GDELT + Guardian in `src/services/newsProviders.ts`
+- Briefing engine: ranking, filtering, caching, digest formatting in `src/services/briefingEngine.ts`
+- Persistence:
+  - PostgreSQL for profiles, news items, feedback, job tracking
+  - Redis for briefing cache
+- Queue + workers:
+  - pg-boss queue (`profile.sync`) in `src/jobs/queue.ts`
+  - worker processor in `src/jobs/workers.ts`
+- Scheduler:
+  - Daily profile refresh cron at `07:00 UTC` in `src/jobs/scheduler.ts`
+
+Data model migrations are in `migrations/*.sql` and applied with `npm run migrate:up`.
+
+## Prerequisites
+
+- Node.js 22+ (Node 22 used in Docker image)
+- npm 10+
+- PostgreSQL 16+
+- Redis 7+
+
+Optional:
+
+- Guardian Open Platform API key (`GUARDIAN_API_KEY`)
+
+## Local Setup
+
+1. Install dependencies:
+
+```bash
+npm ci
+```
+
+2. Create local environment file:
+
+```bash
+cp .env.example .env
+```
+
+3. Start PostgreSQL and Redis (choose one):
+
+- Option A: local services already running
+- Option B: Docker Compose:
+
+```bash
+docker compose up -d postgres redis
+```
+
+4. Run database migrations:
+
+```bash
+npm run migrate:up
+```
+
+5. Start development server:
+
+```bash
+npm run dev
+```
+
+Server defaults to `http://0.0.0.0:8090`.
+
+## Environment Variables
+
+Based on `.env.example`:
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `PORT` | No | `8090` | HTTP server port |
+| `HOST` | No | `0.0.0.0` | HTTP bind host |
+| `API_KEYS` | Yes | `dev-newsintel-key` | Comma-separated global API keys |
+| `WORKSPACE_API_KEYS` | No | _(empty)_ | Per-workspace keys in format `workspace:key1|key2,workspace2:key3` |
+| `DEFAULT_WORKSPACE_ID` | No | `default` | Workspace used when `x-workspace-id` header is absent |
+| `NEWS_BRIEFING_SIZE` | No | `15` | Default briefing item limit |
+| `BRIEFING_CACHE_TTL_SEC` | No | `3600` | Redis cache TTL for briefing payloads |
+| `RATE_LIMIT_MAX` | No | `120` | Max requests in rate-limit window |
+| `RATE_LIMIT_WINDOW_SEC` | No | `60` | Rate-limit window in seconds |
+| `DATABASE_URL` | Yes (for persistence/queue) | _(empty)_ | PostgreSQL connection string |
+| `REDIS_URL` | Yes (for caching) | _(empty)_ | Redis connection string |
+| `GUARDIAN_API_KEY` | No | _(empty)_ | Enables Guardian provider when set |
+| `NITTER_BASE_URLS` | No | `https://nitter.net,https://nitter.poast.org` | Nitter mirrors for `x-browser` profile sync |
+| `NEWSINTEL_DISABLE_REMOTE_FETCH` | No | `false` | If `true`, uses deterministic mock/news fallback and bypasses remote fetch |
+
+## Run Scripts
+
+From `package.json`:
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start API in dev mode with `tsx` |
+| `npm run build` | Compile TypeScript to `dist/` |
+| `npm start` | Run compiled API from `dist/index.js` |
+| `npm test` | Run Node test suite (`src/**/*.test.ts`) |
+| `npm run migrate:up` | Apply SQL migrations from `migrations/` |
+| `npm run migrate:status` | Print applied migrations |
+
+## API Endpoints Overview
+
+Public:
+
+- `GET /healthz` - health check
+- `GET /openapi.json` - OpenAPI 3.0.3 schema
+
+Authenticated (Bearer token required):
+
+- `GET /profile` - current normalized profile
+- `POST /profile/sync` - sync profile and enqueue async refresh job
+- `GET /profile/sync` - list recent profile sync jobs
+- `GET /profile/sync/:syncJobId` - fetch one sync job status
+- `GET /sources` - list source registry used by providers
+- `GET /news/search` - search/aggregate news
+- `GET /briefing` - main briefing endpoint
+- `GET /briefing/agent` - agent-optimized digest/contract response
+- `POST /briefing/feedback` - store interaction feedback signal
+- `GET /ops/status` - DB/Redis/queue/provider operational status
+
+Common headers:
+
+- `Authorization: Bearer <api_key>`
+- `x-workspace-id: <workspace>` (optional, falls back to `DEFAULT_WORKSPACE_ID`)
+
+Useful query parameters:
+
+- `/briefing`, `/news/search`: `country`, `topics`, `bias`, `since_hours`, `limit`, `lang`
+- `/briefing`: `format=digest`, `for_agent=1`
+
+## Docker Usage
+
+### Run Full Stack
+
+```bash
+docker compose up --build
+```
+
+Services:
+
+- API: `http://localhost:8090`
+- Postgres: `localhost:5436` (container `5432`)
+- Redis: `localhost:6386` (container `6379`)
+
+### Apply Migrations in Compose
+
+```bash
+docker compose exec newsintel-api npm run migrate:up
+```
+
+### Build/Run Image Manually
+
+```bash
+docker build -t newsintel-api .
+docker run --rm -p 8090:8090 --env-file .env newsintel-api
+```
+
+## Testing, Linting, and Build
+
+```bash
+npm test
+npm run build
+```
+
+Linting:
+
+- There is currently no lint script configured in `package.json`.
+
+## Troubleshooting
+
+- `401 unauthorized` on protected endpoints:
+  - Verify `Authorization: Bearer <key>` is present.
+  - If using `x-workspace-id`, ensure key exists in `WORKSPACE_API_KEYS` for that workspace.
+- `DATABASE_URL is not configured` / persistence disabled:
+  - Set `DATABASE_URL` and run `npm run migrate:up`.
+- `REDIS_URL is not configured` / cache unavailable:
+  - Set `REDIS_URL`; API still works with best-effort cache fallback.
+- No external news fetched in local/test runs:
+  - Check `NEWSINTEL_DISABLE_REMOTE_FETCH` (tests intentionally force this to `true`).
+- Queue appears inactive:
+  - Ensure Postgres is reachable; queue uses pg-boss on PostgreSQL.
+- Guardian results missing:
+  - Set `GUARDIAN_API_KEY`.
+
+## Contributing
+
+1. Fork and create a feature branch.
+2. Keep changes scoped and include/update tests when behavior changes.
+3. Run:
+
+```bash
+npm test
+npm run build
+```
+
+4. Ensure migrations are added for schema changes.
+5. Open a PR with a clear summary, API impact, and any operational notes.
+
+## Roadmap / Known Limitations
+
+- No dedicated lint/format scripts or CI checks are defined yet.
+- Source registry is currently file-based (`src/config/sources.json`) rather than fully DB-managed.
+- `news_items` persistence is write-through/best-effort and not yet optimized for bulk inserts.
+- API pagination and richer query semantics are limited in current routes.
