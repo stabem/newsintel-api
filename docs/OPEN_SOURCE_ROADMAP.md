@@ -22,7 +22,7 @@ Make `newsintel-api` easy to adopt, easy to contribute, and reliable for communi
 - [ ] Add contract tests for key routes
 
 ## Milestone 4 — Operational Hardening
-- [ ] Add `/readyz` readiness endpoint
+- [x] Add `/readyz` readiness endpoint
 - [ ] Add graceful shutdown (`SIGTERM`/`SIGINT`)
 - [ ] Restrict `/ops/status` to admin scope or internal mode
 - [ ] Run runtime container as non-root user
@@ -30,7 +30,7 @@ Make `newsintel-api` easy to adopt, easy to contribute, and reliable for communi
 ## Candidate `good first issue` list
 1. Add route schema for `GET /sources`
 2. Add route schema for `POST /briefing/feedback`
-3. Add `/readyz` endpoint with DB/Redis checks
+3. Add route schema for `GET /news/search`
 4. Add docs page for workspace auth examples
 5. Improve test naming/reporting for endpoint matrix
 

@@ -69,7 +69,8 @@ curl -X POST -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/j
 - `GET /profile/sync` para listar jobs recentes de sync do usuário
 - `GET /profile/sync/{syncJobId}` para consultar status do job
 - `POST /briefing/feedback` para feedback (`signal`: like|skip|save|irrelevant)
-- `GET /ops/status` para health operacional (db/redis/queue/providers)
+- `GET /readyz` para readiness operacional (db/redis/queue; 200 pronto, 503 não pronto)
+- `GET /ops/status` para status operacional detalhado (db/redis/queue/providers)
 
 ## Futuro
 - endpoint `/briefing/actions` para Secretaria mandar ações em lote.

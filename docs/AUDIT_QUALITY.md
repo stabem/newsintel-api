@@ -12,6 +12,7 @@ Remaining quality debt is mostly **medium/low**: limited request schema validati
 All README-documented endpoints are covered in `src/app.test.ts`:
 
 - `GET /healthz`
+- `GET /readyz`
 - `GET /openapi.json`
 - `GET /profile`
 - `POST /profile/sync`

@@ -124,7 +124,8 @@ From `package.json`:
 
 Public:
 
-- `GET /healthz` - health check
+- `GET /healthz` - liveness check (process is up)
+- `GET /readyz` - readiness check (DB/Redis/queue). Returns `200` when ready (`mode: strict`) or deterministic degraded test mode (`mode: degraded_test`), and `503` when not ready in strict mode.
 - `GET /openapi.json` - OpenAPI 3.0.3 schema
 
 Authenticated (Bearer token required):

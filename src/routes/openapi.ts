@@ -12,7 +12,8 @@ export async function openapiRoutes(app: FastifyInstance) {
       },
       servers: [{ url: '/' }],
       paths: {
-        '/healthz': { get: { summary: 'Health check' } },
+        '/healthz': { get: { summary: 'Liveness health check' } },
+        '/readyz': { get: { summary: 'Readiness check for db/redis/queue dependencies' } },
         '/profile': { get: { summary: 'Get normalized user profile' } },
         '/profile/sync': {
           get: { summary: 'List recent profile sync jobs for current user' },

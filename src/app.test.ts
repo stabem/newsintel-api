@@ -41,6 +41,72 @@ test('GET /healthz returns service status', async () => {
   assert.equal(body.data.service, 'newsintel-api');
 });
 
+test('GET /readyz returns deterministic readiness success in test/degraded mode', async () => {
+  const res = await request({ method: 'GET', url: '/readyz' });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+
+  assert.equal(body.success, true);
+  assert.equal(body.data.status, 'ready');
+  assert.equal(body.data.mode, 'degraded_test');
+  assert.equal(typeof body.data.timestamp, 'string');
+
+  assert.equal(body.data.checks.db.status, 'skipped');
+  assert.equal(body.data.checks.redis.status, 'skipped');
+  assert.equal(body.data.checks.queue.status, 'skipped');
+});
+
+test('GET /readyz returns structured payload with component statuses', async () => {
+  const res = await request({ method: 'GET', url: '/readyz' });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+
+  assert.equal(typeof body.data.checks, 'object');
+  for (const component of ['db', 'redis', 'queue'] as const) {
+    assert.equal(typeof body.data.checks[component], 'object');
+    assert.equal(typeof body.data.checks[component].status, 'string');
+    assert.equal(typeof body.data.checks[component].latency_ms, 'number');
+  }
+});
+
+test('GET /readyz returns 503 with strict mode when dependencies are unavailable', async () => {
+  const originalDisableRemoteFetch = config.disableRemoteFetch;
+  const originalDatabaseUrl = config.databaseUrl;
+  const originalRedisUrl = config.redisUrl;
+
+  (config as { disableRemoteFetch: boolean }).disableRemoteFetch = false;
+  (config as { databaseUrl: string }).databaseUrl = '';
+  (config as { redisUrl: string }).redisUrl = '';
+
+  try {
+    const startedAt = Date.now();
+    const res = await request({ method: 'GET', url: '/readyz' });
+    const elapsedMs = Date.now() - startedAt;
+
+    assert.equal(res.statusCode, 503);
+
+    const body = res.json();
+    assert.equal(body.success, false);
+    assert.equal(body.data.status, 'not_ready');
+    assert.equal(body.data.mode, 'strict');
+
+    assert.equal(body.data.checks.db.status, 'down');
+    assert.equal(body.data.checks.redis.status, 'down');
+    assert.equal(body.data.checks.queue.status, 'down');
+
+    assert.equal(typeof body.data.checks.db.detail, 'string');
+    assert.equal(typeof body.data.checks.redis.detail, 'string');
+    assert.equal(typeof body.data.checks.queue.detail, 'string');
+
+    // Ensure readiness checks are bounded and do not hang indefinitely.
+    assert.ok(elapsedMs < 2500, `readyz check took too long: ${elapsedMs}ms`);
+  } finally {
+    (config as { disableRemoteFetch: boolean }).disableRemoteFetch = originalDisableRemoteFetch;
+    (config as { databaseUrl: string }).databaseUrl = originalDatabaseUrl;
+    (config as { redisUrl: string }).redisUrl = originalRedisUrl;
+  }
+});
+
 test('GET /openapi.json returns documented schema with expected paths', async () => {
   const res = await request({ method: 'GET', url: '/openapi.json' });
   assert.equal(res.statusCode, 200);
@@ -49,6 +115,7 @@ test('GET /openapi.json returns documented schema with expected paths', async ()
 
   const expectedPaths = [
     '/healthz',
+    '/readyz',
     '/profile',
     '/profile/sync',
     '/profile/sync/{syncJobId}',
