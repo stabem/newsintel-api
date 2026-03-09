@@ -14,7 +14,7 @@
 ### Sprint 1 — Execution Packet P1
 - [x] Scaffold Fastify + TypeScript + lint/test + docker
 - [x] Migrações iniciais Postgres
-- [x] Redis cache + pg-boss jobs (skeleton)
+- [x] Redis cache + pg-boss jobs (worker ativo para `profile.sync`)
 - [x] Auth API key
 - [x] `/healthz` + `/profile` stub + `/briefing` stub
 - [x] `/sources` endpoint + source registry inicial

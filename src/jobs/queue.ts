@@ -1,3 +1,4 @@
+import * as PgBossModule from 'pg-boss';
 import { config } from '../config';
 
 let boss: any = null;
@@ -5,9 +6,13 @@ let boss: any = null;
 export async function getBoss() {
   if (!config.databaseUrl) return null;
   if (!boss) {
-    const mod: any = await import('pg-boss');
-    const PgBossCtor = mod.default || mod;
+    const PgBossCtor: any =
+      (PgBossModule as any).PgBoss || (PgBossModule as any).default || PgBossModule;
     boss = new PgBossCtor({ connectionString: config.databaseUrl });
+    boss.on('error', (err: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error('[queue] pg-boss error', err);
+    });
     await boss.start();
   }
   return boss;

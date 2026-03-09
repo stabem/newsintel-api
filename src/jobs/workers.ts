@@ -11,6 +11,8 @@ export async function startQueueWorkers() {
     const boss = await getBoss();
     if (!boss) return;
 
+    await boss.createQueue('profile.sync');
+
     await boss.work('profile.sync', async (job: any) => {
       const data = (job?.data || {}) as {
         userKey?: string;
