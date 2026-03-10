@@ -1,0 +1,36 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: [self-hosted, newsintel]
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Pull latest
+        run: |
+          cd ~/clawd/projects/newsintel-api
+          git fetch origin main
+          git reset --hard origin/main
+
+      - name: Build and restart
+        run: |
+          cd ~/clawd/projects/newsintel-api
+          docker compose build --no-cache newsintel-api
+          docker compose up -d newsintel-api
+
+      - name: Health check
+        run: |
+          sleep 8
+          curl -sf http://localhost:8090/healthz || { echo "Health check failed!"; exit 1; }
+          echo "Deploy OK"
