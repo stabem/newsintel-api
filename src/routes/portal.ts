@@ -55,6 +55,7 @@ const html = `<!doctype html>
       border: 1px solid transparent;
       cursor: pointer;
       text-align: left;
+      text-decoration: none;
       background: transparent;
       font: inherit;
       width: 100%;
@@ -425,6 +426,9 @@ const html = `<!doctype html>
         <button class="nav-item" data-view="apikey">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 14 3-3 7-7a2.1 2.1 0 0 1 3 3l-7 7-3 3-5 1z"/></svg><span class="label">API Key</span>
         </button>
+        <a class="nav-item" href="/docs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5V4.5A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="label">Docs</span>
+        </a>
         <button class="nav-item" data-view="settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="M3 12h2m14 0h2M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M18.4 5.6 17 7m-10 10-1.4 1.4"/></svg><span class="label">Settings</span>
         </button>

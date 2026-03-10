@@ -47,7 +47,7 @@ const termsHtml = page(
   <h2>Termination</h2>
   <p>We may suspend or revoke access for misuse, abuse, or policy violations.</p>
   <h2>Contact</h2>
-  <p>Website: <a href="https://newsintelapi.com">https://newsintelapi.com</a></p>
+  <p>Website: <a href="https://newsintelapi.com">https://newsintelapi.com</a><br/>Docs: <a href="https://newsintelapi.com/docs">https://newsintelapi.com/docs</a></p>
 `
 );
 
@@ -74,7 +74,7 @@ const privacyHtml = page(
   <h2>Your Controls</h2>
   <p>You may revoke API keys and disconnect third-party access. Contact us for data-related requests.</p>
   <h2>Contact</h2>
-  <p>Website: <a href="https://newsintelapi.com">https://newsintelapi.com</a></p>
+  <p>Website: <a href="https://newsintelapi.com">https://newsintelapi.com</a><br/>Docs: <a href="https://newsintelapi.com/docs">https://newsintelapi.com/docs</a></p>
 `
 );
 
