@@ -8,74 +8,114 @@ const html = `<!doctype html>
   <title>NewsIntel Portal</title>
   <style>
     :root {
-      --bg: #000;
-      --panel: #0f0f10;
-      --panel-2: #161618;
-      --line: #26272b;
-      --text: #f5f5f6;
-      --muted: #a1a1aa;
+      --bg: #07080a;
+      --panel: #101216;
+      --panel-2: #161a20;
+      --line: #252b35;
+      --text: #f5f7fa;
+      --muted: #9aa3b2;
       --focus: #1d9bf0;
+      --ok: #22c55e;
+      --warn: #f59e0b;
       --radius: 18px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: var(--bg);
+      background: radial-gradient(circle at top, #10151d 0%, var(--bg) 46%);
       color: var(--text);
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
       line-height: 1.35;
     }
-    a { color: inherit; }
+    a { color: inherit; text-decoration: none; }
     .app {
-      max-width: 1360px;
+      max-width: 1400px;
       margin: 0 auto;
       min-height: 100vh;
       display: grid;
-      grid-template-columns: 260px minmax(0, 1fr) 320px;
-      gap: 16px;
-      padding: 16px;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
     }
-    .col {
-      background: var(--panel);
+    .shell {
+      background: color-mix(in oklab, var(--panel) 90%, #000 10%);
       border: 1px solid var(--line);
       border-radius: 24px;
-      min-height: calc(100vh - 32px);
+      min-height: calc(100vh - 28px);
     }
-    .left { padding: 18px 12px; }
-    .brand { display:flex; align-items:center; gap:10px; font-weight:700; margin: 2px 8px 14px; }
+    .left { padding: 16px 10px; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:700; margin: 2px 10px 16px; }
     .brand svg { width:22px; height:22px; }
     .nav { display:grid; gap:6px; }
     .nav-item {
       display:flex; align-items:center; gap:12px;
-      padding: 10px 12px; border-radius: 14px; color: #ddd;
+      padding: 11px 12px;
+      border-radius: 14px;
+      color: #d4dae3;
       border: 1px solid transparent;
+      cursor: pointer;
+      text-align: left;
+      background: transparent;
+      font: inherit;
+      width: 100%;
     }
-    .nav-item.active { background:#17181b; border-color:#2a2b31; color:#fff; }
-    .nav-item svg { width:18px; height:18px; opacity: .92; }
+    .nav-item:hover { background: #141924; }
+    .nav-item.active { background:#171f2d; border-color:#2e3a52; color:#fff; }
+    .nav-item svg { width:18px; height:18px; opacity: .95; }
 
-    .center { padding: 22px; }
-    .hero { border:1px solid var(--line); background:var(--panel-2); border-radius:22px; padding:24px; }
+    .main { padding: 18px; }
+    .topbar {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .title { font-size: 24px; font-weight: 750; letter-spacing: -0.01em; }
+    .quick {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      background: #0d1118;
+      border-radius: 999px;
+      padding: 7px 12px;
+      color: #d7deea;
+      font-size: 13px;
+    }
+    .status-dot { display:inline-block; width:9px; height:9px; border-radius:999px; background:#6b7280; }
+    .status-dot.ok { background: var(--ok); }
+
+    .btn {
+      border: 1px solid #2d3748;
+      border-radius: 999px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #111827;
+      color: #f8fafc;
+      cursor: pointer;
+    }
+    .btn.primary { background: #fff; color: #111; border-color: transparent; }
+    .btn.ghost { background: transparent; }
+    .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel-2);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
     h1 { margin:0 0 8px; font-size: 30px; letter-spacing: -0.01em; }
     .muted { color: var(--muted); font-size: 14px; }
 
-    .cta {
-      margin-top: 16px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      border: none;
-      border-radius: 999px;
-      padding: 12px 22px;
-      font-size: 15px;
-      font-weight: 700;
-      background: #fff;
-      color: #000;
-      cursor: pointer;
-    }
-    .cta:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
     .mini {
-      margin-top: 18px;
+      margin-top: 16px;
       display: grid;
       gap: 10px;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -84,116 +124,259 @@ const html = `<!doctype html>
       border: 1px solid var(--line);
       border-radius: 14px;
       padding: 12px;
-      background: #111214;
+      background: #11151d;
       font-size: 13px;
-      color: #d4d4d8;
+      color: #d4d9e2;
     }
 
     .console {
-      margin-top: 14px;
+      margin-top: 12px;
       border: 1px solid var(--line);
       border-radius: 14px;
-      background: #090909;
+      background: #0a0d12;
       padding: 12px;
-      min-height: 80px;
+      min-height: 74px;
       color: #d4d4d8;
       white-space: pre-wrap;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12px;
     }
 
-    .right { padding: 16px; display:grid; gap:12px; }
-    .card {
-      background: #121316;
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 14px;
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 10px;
+      grid-auto-rows: 78px;
     }
-    .card h3 { margin:0 0 6px; font-size: 14px; }
-    .card p { margin:0; color:var(--muted); font-size:13px; }
-    .status-dot { display:inline-block; width:9px; height:9px; border-radius:999px; margin-right:8px; background:#737373; }
-    .status-dot.ok { background:#22c55e; }
+    .news-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      border-radius: 16px;
+      border: 1px solid #293141;
+      background: #121722;
+      overflow: hidden;
+      min-height: 120px;
+    }
+    .news-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(5,8,12,0.05) 0%, rgba(5,8,12,0.86) 74%, rgba(5,8,12,0.97) 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+    .news-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: saturate(0.92) contrast(1.05);
+    }
+    .news-fallback {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #7f8ca3;
+      font-size: 12px;
+      background: radial-gradient(circle at 20% 10%, #20304a 0%, #151a22 42%, #0f1319 100%);
+    }
+    .news-content {
+      position: relative;
+      z-index: 2;
+      padding: 12px;
+      display: grid;
+      gap: 6px;
+    }
+    .news-title {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .news-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: #b7c0d1;
+      font-size: 12px;
+    }
+    .pill {
+      border: 1px solid #31405a;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      color: #d9e2f1;
+      background: rgba(18,24,36,.55);
+      backdrop-filter: blur(4px);
+    }
+    .span-a { grid-column: span 3; grid-row: span 2; }
+    .span-b { grid-column: span 6; grid-row: span 3; }
+    .span-c { grid-column: span 4; grid-row: span 2; }
+    .span-d { grid-column: span 8; grid-row: span 4; }
 
-    @media (max-width: 1100px) {
+    .empty {
+      border: 1px dashed #334155;
+      border-radius: 16px;
+      padding: 22px;
+      color: var(--muted);
+      text-align: center;
+      background: #0f141d;
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      background: #0f141d;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 1180px) {
       .app { grid-template-columns: 88px minmax(0, 1fr); }
-      .right { grid-column: 1 / -1; min-height: auto; }
       .left .label, .brand span { display:none; }
       .nav-item { justify-content:center; }
+      .dashboard-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+      .span-b { grid-column: span 4; }
+      .span-c { grid-column: span 4; }
+      .span-d { grid-column: span 8; }
     }
 
     @media (max-width: 760px) {
       .app { grid-template-columns: 1fr; padding: 10px; }
-      .col { min-height: auto; }
+      .shell { min-height: auto; }
       .left { display:none; }
-      .center, .right { padding: 14px; }
-      h1 { font-size: 26px; }
+      .main { padding: 14px; }
+      .title { font-size: 20px; }
+      h1 { font-size: 24px; }
       .mini { grid-template-columns: 1fr; }
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+        grid-auto-rows: auto;
+      }
+      .news-card,
+      .span-a,
+      .span-b,
+      .span-c,
+      .span-d {
+        grid-column: span 1;
+        grid-row: auto;
+        min-height: 220px;
+      }
+      .topbar { flex-wrap: wrap; }
     }
   </style>
 </head>
 <body>
   <div class="app">
-    <aside class="col left" aria-label="Navigation">
+    <aside class="shell left" aria-label="Navigation">
       <div class="brand">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M12 4v16"/></svg>
         <span>NewsIntel</span>
       </div>
       <nav class="nav">
-        <div class="nav-item active">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg><span class="label">Portal</span>
-        </div>
-        <div class="nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span class="label">Overview</span>
-        </div>
-        <div class="nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg><span class="label">Access</span>
-        </div>
+        <button class="nav-item active" data-view="connect">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l4 4L20 4"/></svg><span class="label">Connect</span>
+        </button>
+        <button class="nav-item" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span class="label">Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="apikey">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 14 3-3 7-7a2.1 2.1 0 0 1 3 3l-7 7-3 3-5 1z"/></svg><span class="label">API Key</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="M3 12h2m14 0h2M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M18.4 5.6 17 7m-10 10-1.4 1.4"/></svg><span class="label">Settings</span>
+        </button>
       </nav>
     </aside>
 
-    <main class="col center">
-      <section class="hero">
-        <h1>Connect with X</h1>
-        <p class="muted">One click: authorize your X account and receive your API key once. No bootstrap bearer required.</p>
-        <button id="connectX" class="cta" aria-label="Connect with X">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2h3l-7.5 8.5L22 22h-6l-4.7-6.2L5.8 22H2l8.1-9.2L2.2 2h6.1l4.2 5.5z"/></svg>
-          Connect with X
-        </button>
-        <div class="mini">
-          <div class="mini-card">1) Click connect</div>
-          <div class="mini-card">2) Authorize on X</div>
-          <div class="mini-card">3) Copy your API key</div>
-          <div class="mini-card">4) Use Bearer key in requests</div>
+    <main class="shell main">
+      <header class="topbar">
+        <div>
+          <div class="title">Portal v2 Dashboard</div>
+          <div class="muted">Cards ponderados por focus_score com prioridade para sinais mais fortes.</div>
         </div>
-        <div id="cachedKeyCard" class="mini-card" style="margin-top:12px; display:none;">
-          <div style="font-weight:600; margin-bottom:8px;">Your cached API key (this browser only)</div>
-          <div id="cachedKey" style="word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;"></div>
-          <div style="margin-top:10px; display:flex; gap:8px;">
-            <button id="copyCachedKey" class="cta" style="padding:8px 14px; font-size:13px;">Copy key</button>
-            <button id="clearCachedKey" class="cta" style="padding:8px 14px; font-size:13px; background:#27272a; color:#fff;">Clear</button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <div class="quick"><span id="healthDot" class="status-dot"></span><span id="healthText">Checking service...</span></div>
+          <button id="refreshBtn" class="btn">Refresh</button>
+        </div>
+      </header>
+
+      <section id="view-connect" class="view active">
+        <div class="panel">
+          <h1>Connect with X</h1>
+          <p class="muted">Fluxo self-serve em 1 clique: autorize no X e cache local da API key neste navegador.</p>
+          <button id="connectX" class="btn primary" aria-label="Connect with X" style="margin-top:10px;">
+            Connect with X
+          </button>
+          <div class="mini">
+            <div class="mini-card">1) Click connect</div>
+            <div class="mini-card">2) Authorize on X</div>
+            <div class="mini-card">3) Copy your API key</div>
+            <div class="mini-card">4) Explore dashboard / API</div>
           </div>
         </div>
-        <div id="console" class="console" aria-live="polite">Ready.</div>
       </section>
-    </main>
 
-    <aside class="col right">
-      <section class="card">
-        <h3>Service status</h3>
-        <p><span id="healthDot" class="status-dot"></span><span id="healthText">Checking...</span></p>
+      <section id="view-dashboard" class="view">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <strong>News Feed</strong>
+            <span id="feedMeta" class="muted">No data loaded yet</span>
+          </div>
+          <div id="dashboardGrid" class="dashboard-grid" aria-live="polite"></div>
+        </div>
       </section>
-      <section class="card">
-        <h3>Sync behavior</h3>
-        <p>After connect, your identity is stable and a single active key is maintained per account.</p>
+
+      <section id="view-apikey" class="view">
+        <div class="panel">
+          <strong>Cached API key (local only)</strong>
+          <div id="cachedKeyCard" class="mini-card" style="margin-top:10px; display:none;">
+            <div id="cachedKey" style="word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;"></div>
+            <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="copyCachedKey" class="btn">Copy key</button>
+              <button id="clearCachedKey" class="btn ghost">Clear</button>
+            </div>
+          </div>
+          <p id="noKeyHint" class="muted" style="margin-top:10px;">No local key yet. Use Connect first.</p>
+        </div>
       </section>
-      <section class="card">
-        <h3>Briefing API</h3>
-        <p>Use your key with endpoints like <code>/briefing</code>, <code>/news/search</code>, and <code>/profile</code>.</p>
+
+      <section id="view-settings" class="view">
+        <div class="panel">
+          <strong>Settings</strong>
+          <div class="setting-row">
+            <div>
+              <div>Auto-refresh dashboard</div>
+              <div class="muted" style="font-size:12px;">When enabled, refreshes every 2 minutes</div>
+            </div>
+            <label><input id="autoRefresh" type="checkbox" /></label>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div>Preferred source endpoint</div>
+              <div class="muted" style="font-size:12px;">Briefing sections first, /news/search fallback</div>
+            </div>
+            <span class="pill">Auto</span>
+          </div>
+        </div>
       </section>
-    </aside>
+
+      <div id="console" class="console" aria-live="polite">Ready.</div>
+    </main>
   </div>
 
-  <script src="/portal.js?v=20260310c"></script>
+  <script src="/portal.js?v=20260310d"></script>
 </body>
 </html>`;
 
@@ -201,9 +384,31 @@ const js = `(() => {
   const out = document.getElementById('console');
   const healthDot = document.getElementById('healthDot');
   const healthText = document.getElementById('healthText');
+  const dashboardGrid = document.getElementById('dashboardGrid');
+  const feedMeta = document.getElementById('feedMeta');
+  const autoRefresh = document.getElementById('autoRefresh');
+
+  let refreshTimer = null;
 
   function log(message) {
-    out.textContent = String(message || '');
+    if (out) out.textContent = String(message || '');
+  }
+
+  function getApiKey() {
+    try {
+      return localStorage.getItem('newsintel_api_key') || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function setActiveView(view) {
+    document.querySelectorAll('.nav-item').forEach((item) => {
+      item.classList.toggle('active', item.getAttribute('data-view') === view);
+    });
+    document.querySelectorAll('.view').forEach((panel) => panel.classList.remove('active'));
+    const panel = document.getElementById('view-' + view);
+    if (panel) panel.classList.add('active');
   }
 
   async function checkHealth() {
@@ -211,24 +416,145 @@ const js = `(() => {
       const res = await fetch('/healthz');
       const body = await res.json();
       const ok = Boolean(body && body.success);
-      healthDot.classList.toggle('ok', ok);
-      healthText.textContent = ok ? 'Online' : 'Unavailable';
+      if (healthDot) healthDot.classList.toggle('ok', ok);
+      if (healthText) healthText.textContent = ok ? 'Service online' : 'Service unavailable';
     } catch {
-      healthText.textContent = 'Unavailable';
+      if (healthText) healthText.textContent = 'Service unavailable';
     }
   }
 
   function updateCachedKeyUi() {
     const card = document.getElementById('cachedKeyCard');
     const el = document.getElementById('cachedKey');
-    if (!card || !el) return;
-    const k = localStorage.getItem('newsintel_api_key') || '';
-    if (k) {
+    const hint = document.getElementById('noKeyHint');
+    if (!card || !el || !hint) return;
+    const key = getApiKey();
+
+    if (key) {
       card.style.display = 'block';
-      el.textContent = k;
+      el.textContent = key;
+      hint.style.display = 'none';
     } else {
       card.style.display = 'none';
       el.textContent = '';
+      hint.style.display = 'block';
+    }
+  }
+
+  function scoreToSpan(score) {
+    if (score >= 0.82) return 'span-d';
+    if (score >= 0.66) return 'span-b';
+    if (score >= 0.46) return 'span-c';
+    return 'span-a';
+  }
+
+  function escapeHtml(input) {
+    return String(input || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function renderCards(items) {
+    if (!dashboardGrid) return;
+
+    if (!items.length) {
+      dashboardGrid.innerHTML = '<div class="empty" style="grid-column:1/-1">No news yet. Add API key and refresh.</div>';
+      return;
+    }
+
+    dashboardGrid.innerHTML = items
+      .map((item) => {
+        const title = escapeHtml(item.title || 'Untitled');
+        const source = escapeHtml(item.source || 'unknown');
+        const section = escapeHtml(item.section || 'general');
+        const score = Number(item.focus_score || 0);
+        const scoreLabel = (score * 100).toFixed(0) + '% focus';
+        const image = item.image_url || item.thumbnail_url || null;
+        const href = item.url ? String(item.url) : '#';
+        const span = scoreToSpan(score);
+
+        const media = image
+          ? '<img class="news-bg" src="' + escapeHtml(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
+          : '<div class="news-fallback">No image available</div>';
+
+        return (
+          '<article class="news-card ' + span + '">' +
+            media +
+            '<a class="news-content" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' +
+              '<h3 class="news-title">' + title + '</h3>' +
+              '<div class="news-meta">' +
+                '<span class="pill">' + scoreLabel + '</span>' +
+                '<span>' + source + '</span>' +
+                '<span>' + section + '</span>' +
+              '</div>' +
+            '</a>' +
+          '</article>'
+        );
+      })
+      .join('');
+  }
+
+  async function loadFromBriefing(headers) {
+    const res = await fetch('/briefing?limit=24', { headers });
+    if (!res.ok) throw new Error('briefing_failed_' + res.status);
+    const body = await res.json();
+
+    const sections = body && body.sections ? body.sections : {};
+    const merged = [];
+    ['breaking', 'local', 'world', 'topics'].forEach((key) => {
+      const arr = sections[key];
+      if (Array.isArray(arr)) merged.push(...arr);
+    });
+
+    return merged;
+  }
+
+  async function loadFromNews(headers) {
+    const res = await fetch('/news/search?limit=24', { headers });
+    if (!res.ok) throw new Error('news_failed_' + res.status);
+    const body = await res.json();
+    return Array.isArray(body && body.items) ? body.items : [];
+  }
+
+  async function refreshDashboard() {
+    const key = getApiKey();
+    if (!key) {
+      renderCards([]);
+      if (feedMeta) feedMeta.textContent = 'Connect first to load personalized feed';
+      log('No API key found in local cache. Connect with X first.');
+      return;
+    }
+
+    const headers = {
+      Authorization: 'Bearer ' + key,
+    };
+
+    try {
+      let items = [];
+      try {
+        items = await loadFromBriefing(headers);
+      } catch {
+        items = await loadFromNews(headers);
+      }
+
+      const sorted = (Array.isArray(items) ? items : [])
+        .filter(Boolean)
+        .sort((a, b) => Number(b.focus_score || 0) - Number(a.focus_score || 0));
+
+      renderCards(sorted);
+
+      if (feedMeta) {
+        const now = new Date();
+        feedMeta.textContent = sorted.length + ' cards • updated ' + now.toLocaleTimeString();
+      }
+
+      log('Dashboard refreshed with data-weighted cards.');
+    } catch (error) {
+      renderCards([]);
+      log('Could not load dashboard data. Check API key or service status.\n\n' + String((error && error.message) || error));
     }
   }
 
@@ -254,14 +580,41 @@ const js = `(() => {
     window.location.href = body.authorize_url;
   }
 
-  document.getElementById('connectX').addEventListener('click', () => {
-    startConnect().catch((err) => {
-      log('Failed to start OAuth. Please try again.\\n\\n' + String((err && err.message) || err));
+  function syncAutoRefresh() {
+    if (refreshTimer) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+    }
+
+    if (autoRefresh && autoRefresh.checked) {
+      refreshTimer = setInterval(() => {
+        refreshDashboard().catch(() => {});
+      }, 120000);
+    }
+  }
+
+  document.querySelectorAll('.nav-item').forEach((item) => {
+    item.addEventListener('click', () => {
+      const view = item.getAttribute('data-view');
+      if (!view) return;
+      setActiveView(view);
+      if (view === 'dashboard') refreshDashboard().catch(() => {});
     });
   });
 
+  document.getElementById('connectX')?.addEventListener('click', () => {
+    startConnect().catch((err) => {
+      log('Failed to start OAuth. Please try again.\n\n' + String((err && err.message) || err));
+    });
+  });
+
+  document.getElementById('refreshBtn')?.addEventListener('click', () => {
+    refreshDashboard().catch(() => {});
+    checkHealth().catch(() => {});
+  });
+
   document.getElementById('copyCachedKey')?.addEventListener('click', async () => {
-    const key = localStorage.getItem('newsintel_api_key') || '';
+    const key = getApiKey();
     if (!key) return;
     try {
       await navigator.clipboard.writeText(key);
@@ -272,13 +625,21 @@ const js = `(() => {
   });
 
   document.getElementById('clearCachedKey')?.addEventListener('click', () => {
-    localStorage.removeItem('newsintel_api_key');
+    try { localStorage.removeItem('newsintel_api_key'); } catch {}
     updateCachedKeyUi();
+    renderCards([]);
     log('Cached key cleared from this browser.');
+  });
+
+  autoRefresh?.addEventListener('change', () => {
+    syncAutoRefresh();
+    log(autoRefresh.checked ? 'Auto-refresh enabled (2min).' : 'Auto-refresh disabled.');
   });
 
   checkHealth().catch(() => {});
   updateCachedKeyUi();
+  refreshDashboard().catch(() => {});
+  syncAutoRefresh();
 })();`;
 
 export async function portalRoutes(app: FastifyInstance) {

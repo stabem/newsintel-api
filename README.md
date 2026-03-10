@@ -103,24 +103,27 @@ npm run dev
 
 ## Web Portal (X-style dark UI)
 
-Portal endpoint:
+Portal endpoints:
 
 - `GET /portal` (HTML)
 - `GET /portal.js` (client script)
 
-The portal is now focused on a single end-user flow:
+### Portal v2 dashboard (issue #37)
+
+The portal keeps the same self-serve onboarding flow and now includes a real dashboard experience:
 
 1. **Connect with X** (public self-serve, no bearer bootstrap)
 2. Authorize on X
 3. Receive API key on callback success page (**shown once**)
+4. Open **Dashboard** and load cards from `/briefing` (fallback to `/news/search`)
 
-UI notes:
-- Dark theme inspired by modern social dashboards (`#000 / #0f0f10`)
-- 3-column desktop layout (left nav, center CTA flow, right status cards)
-- Mobile responsive single-column fallback
-- Rounded compact cards, high contrast, visible focus states
-
-Short visual description: X-like dark shell with minimal left icon nav, central high-emphasis **Connect with X** CTA, and right-side info cards for health/sync/briefing context.
+What changed in v2:
+- Dark modern shell with functional left menu: **Connect**, **Dashboard**, **API Key**, **Settings**
+- Header with quick service status (`/healthz`) and manual **Refresh**
+- Data-weighted, treemap-like card grid sorted by `focus_score` (highest first)
+- Supports `image_url`/`thumbnail_url` when present, with graceful visual fallback when absent
+- Responsive behavior for desktop/tablet/mobile
+- Local API key cache flow remains intact (`newsintel_api_key` in browser localStorage)
 
 Security notes:
 
