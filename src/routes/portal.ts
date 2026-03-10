@@ -554,7 +554,7 @@ const js = `(() => {
       log('Dashboard refreshed with data-weighted cards.');
     } catch (error) {
       renderCards([]);
-      log('Could not load dashboard data. Check API key or service status.\n\n' + String((error && error.message) || error));
+      log('Could not load dashboard data. Check API key or service status.\\n\\n' + String((error && error.message) || error));
     }
   }
 
@@ -604,7 +604,7 @@ const js = `(() => {
 
   document.getElementById('connectX')?.addEventListener('click', () => {
     startConnect().catch((err) => {
-      log('Failed to start OAuth. Please try again.\n\n' + String((err && err.message) || err));
+      log('Failed to start OAuth. Please try again.\\n\\n' + String((err && err.message) || err));
     });
   });
 
@@ -651,5 +651,9 @@ export async function portalRoutes(app: FastifyInstance) {
   app.get('/portal.js', async (_, reply) => {
     reply.header('cache-control', 'no-store');
     return reply.type('application/javascript; charset=utf-8').send(js);
+  });
+
+  app.get('/favicon.ico', async (_, reply) => {
+    return reply.code(204).send();
   });
 }

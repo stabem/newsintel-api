@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { buildApp } from './app';
 import { config } from './config';
 import { resetMetricsForTests } from './lib/metrics';
@@ -43,6 +44,12 @@ test('GET /portal and /portal.js serve one-click self-serve portal assets', asyn
   assert.equal(js.statusCode, 200);
   assert.match(String(js.headers['content-type']), /javascript/);
   assert.match(js.body, /\/oauth\/x\/start/);
+
+  // Guard against shipping malformed client JS (syntax errors in browser console).
+  assert.doesNotThrow(() => new vm.Script(js.body), 'portal.js must be valid JavaScript');
+
+  const favicon = await request({ method: 'GET', url: '/favicon.ico' });
+  assert.equal(favicon.statusCode, 204);
 });
 
 test('GET /healthz returns service status', async () => {
