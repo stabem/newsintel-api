@@ -159,6 +159,56 @@ export async function openapiRoutes(app: FastifyInstance) {
           },
         },
         '/ops/status': { get: { summary: 'Operational status of db/redis/queue/providers' } },
+        '/hooks/trigger-sync': {
+          post: {
+            summary: 'Trigger on-demand profile sync via async queue',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['mode'],
+                    additionalProperties: false,
+                    properties: {
+                      mode: { type: 'string', enum: ['manual', 'x-browser', 'x-api'] },
+                      force: { type: 'boolean' },
+                      reason: { type: 'string', minLength: 1, maxLength: 500 },
+                    },
+                  },
+                },
+              },
+            },
+            responses: {
+              '202': {
+                description: 'Accepted for async processing',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'accepted', 'workspace_id', 'sync_job_id', 'status'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        accepted: { type: 'boolean', enum: [true] },
+                        workspace_id: { type: 'string' },
+                        sync_job_id: { type: 'string' },
+                        job_id: { type: 'string', nullable: true },
+                        status: { type: 'string', enum: ['queued'] },
+                        note: {
+                          type: 'string',
+                          nullable: true,
+                          enum: ['queue_disabled_test_mode', 'queue_unavailable'],
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              '400': { description: 'Invalid payload' },
+              '401': { description: 'Missing/invalid bearer token' },
+            },
+          },
+        },
         '/oauth/x/start': {
           post: {
             summary: 'Start X.com OAuth2 PKCE flow and return authorize URL',

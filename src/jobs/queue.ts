@@ -20,7 +20,14 @@ export async function getBoss() {
 
 export async function enqueueProfileSync(
   userKey: string,
-  payload?: { mode?: string; x_username?: string; free_text?: string; sync_job_id?: string },
+  payload?: {
+    mode?: string;
+    x_username?: string;
+    free_text?: string;
+    force?: boolean;
+    reason?: string;
+    sync_job_id?: string;
+  },
 ) {
   const b = await getBoss();
   if (!b) return null;
@@ -30,6 +37,8 @@ export async function enqueueProfileSync(
     mode: payload?.mode || 'manual',
     x_username: payload?.x_username,
     free_text: payload?.free_text,
+    force: Boolean(payload?.force),
+    reason: payload?.reason,
     sync_job_id: payload?.sync_job_id,
     ts: new Date().toISOString(),
   });

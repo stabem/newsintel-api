@@ -145,6 +145,7 @@ Authenticated (Bearer token required):
 - `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual`, `x-browser`, or `x-api`)
 - `GET /profile/sync` - list recent profile sync jobs
 - `GET /profile/sync/:syncJobId` - fetch one sync job status
+- `POST /hooks/trigger-sync` - trigger on-demand async sync (`mode` required; optional `force` and `reason` de 1 a 500 chars) returning `202 Accepted`
 
 `/profile` now keeps backward-compatible fields (`country_code`, `topics`, `languages`, `bias_spectrum`) and also exposes `profile.normalized` with:
 - `country`
@@ -171,6 +172,15 @@ Additional header for ops endpoint:
 
 - `x-ops-admin-key: <ops_admin_secret>` (required on `GET /ops/status`)
 
+Trigger sync example:
+
+```bash
+curl -X POST http://localhost:8090/hooks/trigger-sync \
+  -H "Authorization: Bearer <api_key>" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"manual","force":true,"reason":"manual refresh"}'
+```
+
 Useful query parameters:
 
 - `/briefing`, `/news/search`: `country`, `topics`, `bias`, `since_hours`, `limit`, `lang`
@@ -186,6 +196,9 @@ Profile sync job scope behavior:
 - `POST /profile/sync` returns `400 invalid_mode` when `mode` is not `manual`, `x-browser`, or `x-api`.
 - `GET /profile/sync/:syncJobId` returns `403 forbidden_job_scope` when the job belongs to a different derived user/workspace scope.
 - Returns `404 sync_job_not_found` for unknown IDs.
+- `POST /hooks/trigger-sync` validates payload schema and returns `202` contract:
+  - request body: `{ "mode": "manual"|"x-browser"|"x-api", "force"?: boolean, "reason"?: string }`
+  - response body: `{ "success": true, "accepted": true, "workspace_id": "...", "sync_job_id": "...", "job_id": "..."|null, "status": "queued" }`
 
 ## Docker Usage
 

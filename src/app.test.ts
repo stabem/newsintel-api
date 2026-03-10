@@ -125,6 +125,7 @@ test('GET /openapi.json returns documented schema with expected paths', async ()
     '/briefing/agent',
     '/briefing/feedback',
     '/ops/status',
+    '/hooks/trigger-sync',
   ];
 
   for (const p of expectedPaths) {
@@ -148,6 +149,7 @@ test('protected endpoints return 401 without bearer token', async () => {
     { method: 'GET', url: '/briefing/agent' },
     { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'id-1', signal: 'like' } },
     { method: 'GET', url: '/ops/status' },
+    { method: 'POST', url: '/hooks/trigger-sync', payload: { mode: 'manual' } },
   ];
 
   for (const req of protectedEndpoints) {
@@ -169,6 +171,7 @@ test('protected endpoints return 401 with invalid bearer token', async () => {
     { method: 'GET', url: '/briefing/agent' },
     { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'id-1', signal: 'like' } },
     { method: 'GET', url: '/ops/status' },
+    { method: 'POST', url: '/hooks/trigger-sync', payload: { mode: 'manual' } },
   ];
 
   for (const req of protectedEndpoints) {
@@ -250,6 +253,50 @@ test('POST /profile/sync rejects invalid mode', async () => {
 
   assert.equal(res.statusCode, 400);
   assert.equal(res.json().error, 'invalid_mode');
+});
+
+test('POST /hooks/trigger-sync returns 202 contract with valid auth', async () => {
+  const res = await request(
+    {
+      method: 'POST',
+      url: '/hooks/trigger-sync',
+      payload: { mode: 'manual', force: true, reason: 'on-demand sync' },
+    },
+    VALID_TOKEN,
+  );
+
+  assert.equal(res.statusCode, 202);
+  const body = res.json();
+  assert.equal(body.success, true);
+  assert.equal(body.accepted, true);
+  assert.equal(body.status, 'queued');
+  assert.equal(typeof body.workspace_id, 'string');
+  assert.equal(typeof body.sync_job_id, 'string');
+  assert.equal(body.job_id, null);
+});
+
+test('POST /hooks/trigger-sync returns 400 for invalid payload', async () => {
+  const invalidMode = await request(
+    {
+      method: 'POST',
+      url: '/hooks/trigger-sync',
+      payload: { mode: 'invalid-mode' },
+    },
+    VALID_TOKEN,
+  );
+
+  assert.equal(invalidMode.statusCode, 400);
+
+  const invalidForce = await request(
+    {
+      method: 'POST',
+      url: '/hooks/trigger-sync',
+      payload: { mode: 'manual', force: 'yes' as unknown as boolean },
+    },
+    VALID_TOKEN,
+  );
+
+  assert.equal(invalidForce.statusCode, 400);
 });
 
 test('GET /profile/sync returns recent jobs list (with limit)', async () => {
