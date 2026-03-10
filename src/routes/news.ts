@@ -35,6 +35,50 @@ function applyFollowingSignalsBoost<T extends { title: string; summary?: string;
   });
 }
 
+function buildStoryBundles<T extends { id: string; title: string; source_id: string; url?: string; published_at?: string }>(items: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = clusterKey(item.title) || item.id;
+    const arr = groups.get(key) || [];
+    arr.push(item);
+    groups.set(key, arr);
+  }
+
+  const index = new Map<string, { story_key: string; related_count: number; source_count: number; related_headlines: string[] }>();
+  for (const [key, arr] of groups.entries()) {
+    const sourceCount = new Set(arr.map((a) => a.source_id)).size;
+    const related = arr
+      .map((a) => a.title)
+      .filter(Boolean)
+      .slice(0, 4);
+
+    for (const item of arr) {
+      index.set(item.id, {
+        story_key: key,
+        related_count: arr.length,
+        source_count: sourceCount,
+        related_headlines: related,
+      });
+    }
+  }
+
+  return index;
+}
+
+function selectStoryLeaders<T extends { id: string; title: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+
+  for (const item of items) {
+    const key = clusterKey(item.title) || item.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+
+  return out;
+}
+
 function applyTrendingBoost<T extends { id: string; title: string; source_id: string; relevance_score: number; published_at?: string }>(items: T[]): T[] {
   const now = Date.now();
   const clusters = new Map<string, { count: number; sources: Set<string>; recentCount: number }>();
@@ -133,14 +177,28 @@ export async function newsRoutes(app: FastifyInstance) {
 
     const personalized = applyFollowingSignalsBoost(filtered, followingSignals.keywords);
     const boosted = applyTrendingBoost(personalized);
+
+    const sortedStories = stableSortByRelevance(dedupNewsItems(boosted));
+    const bundles = buildStoryBundles(sortedStories);
+    const leaders = selectStoryLeaders(sortedStories);
+
     const offset = (page - 1) * limit;
-    const normalizedItems = stableSortByRelevance(dedupNewsItems(boosted))
+    const normalizedItems = leaders
       .slice(offset, offset + limit)
       .map(normalizeNewsItemText)
       .map(normalizeNewsItemFinalPass);
 
     const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
-    const items = enrichedItems.map(withDashboardCardSignals);
+    const items = enrichedItems.map((item) => {
+      const b = bundles.get(item.id);
+      return {
+        ...withDashboardCardSignals(item),
+        story_key: b?.story_key || item.id,
+        related_count: b?.related_count || 1,
+        source_count: b?.source_count || 1,
+        related_headlines: b?.related_headlines || [item.title],
+      } as any;
+    });
 
     return {
       success: true,
