@@ -420,6 +420,49 @@ export async function syncProfile(
   return profile;
 }
 
+export async function getFollowingInterestSignals(userKey: string): Promise<{ keywords: string[]; count: number }> {
+  try {
+    const db = getDbPool();
+    const res = await db.query(
+      `SELECT snapshot
+       FROM x_social_graph_sync_runs
+       WHERE user_key=$1 AND status='completed'
+       ORDER BY completed_at DESC NULLS LAST, created_at DESC
+       LIMIT 1`,
+      [userKey],
+    );
+
+    const snapshot = res.rows?.[0]?.snapshot as { follows?: XFollowUser[] } | undefined;
+    const follows = Array.isArray(snapshot?.follows) ? snapshot!.follows! : [];
+
+    const stop = new Set(['news', 'media', 'official', 'brasil', 'brazil', 'portal', 'oficial']);
+    const bag = new Map<string, number>();
+
+    for (const f of follows.slice(0, 250)) {
+      const txt = `${f.username || ''} ${f.name || ''} ${f.description || ''}`.toLowerCase();
+      const tokens = txt
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 4 && t.length <= 24 && !stop.has(t));
+
+      for (const t of tokens) {
+        bag.set(t, (bag.get(t) || 0) + 1);
+      }
+    }
+
+    const keywords = Array.from(bag.entries())
+      .filter(([, c]) => c >= 2)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 24)
+      .map(([k]) => k);
+
+    return { keywords, count: follows.length };
+  } catch {
+    return { keywords: [], count: 0 };
+  }
+}
+
 export function parseTopicsFromQuery(raw?: string): string[] {
   return splitCsv(raw);
 }

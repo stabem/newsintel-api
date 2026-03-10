@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { userKeyFromRequest } from '../lib/userKey';
 import { fetchNewsBatch } from '../services/newsProviders';
-import { getProfile } from '../services/profileProvider';
+import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
 import { applyBasicFilters, dedupNewsItems, headlineFingerprint, splitCsv, stableSortByRelevance, withDashboardCardSignals } from '../lib/newsUtils';
 import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
@@ -13,6 +13,26 @@ function clusterKey(title: string): string {
   if (!fp) return '';
   const words = fp.split(' ').filter((w) => w.length >= 4).slice(0, 5);
   return words.join(' ');
+}
+
+function applyFollowingSignalsBoost<T extends { title: string; summary?: string; relevance_score: number }>(
+  items: T[],
+  keywords: string[],
+): T[] {
+  if (!keywords.length) return items;
+
+  return items.map((item) => {
+    const text = `${item.title || ''} ${item.summary || ''}`.toLowerCase();
+    let hits = 0;
+    for (const kw of keywords) {
+      if (text.includes(kw)) hits += 1;
+    }
+    const delta = Math.min(0.45, hits * 0.06);
+    return {
+      ...item,
+      relevance_score: Number((item.relevance_score + delta).toFixed(4)),
+    } as T;
+  });
 }
 
 function applyTrendingBoost<T extends { id: string; title: string; source_id: string; relevance_score: number }>(items: T[]): T[] {
@@ -49,6 +69,7 @@ export async function newsRoutes(app: FastifyInstance) {
 
     const userKey = userKeyFromRequest(request as any);
     const profile = await getProfile(userKey);
+    const followingSignals = await getFollowingInterestSignals(userKey);
 
     const requestedTopics = splitCsv(query.topics);
     const profileTopics = (profile.topics || []).map((t) => String(t.label || '').trim()).filter(Boolean).slice(0, 5);
@@ -100,7 +121,8 @@ export async function newsRoutes(app: FastifyInstance) {
       filtered = baseItems;
     }
 
-    const boosted = applyTrendingBoost(filtered);
+    const personalized = applyFollowingSignalsBoost(filtered, followingSignals.keywords);
+    const boosted = applyTrendingBoost(personalized);
     const offset = (page - 1) * limit;
     const normalizedItems = stableSortByRelevance(dedupNewsItems(boosted))
       .slice(offset, offset + limit)
@@ -119,6 +141,10 @@ export async function newsRoutes(app: FastifyInstance) {
         country: filters.country,
         topics: filters.topics,
         lang: filters.lang,
+        x_following_signals: {
+          follows_count: followingSignals.count,
+          keywords_used: followingSignals.keywords.slice(0, 10),
+        },
       },
       items,
     };
