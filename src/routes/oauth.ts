@@ -145,11 +145,11 @@ function portalLikePage(title: string, body: string, actionsHtml: string, extraS
   <style>
     :root {
       color-scheme: dark;
-      --bg-0: #070b13;
-      --bg-1: #0b1019;
-      --bg-2: #121c2c;
-      --surface: #0f1624;
-      --line: #243247;
+      --bg-0: #060a12;
+      --bg-1: #090f18;
+      --bg-2: #0d1522;
+      --surface: #0f141d;
+      --line: #2a3446;
       --text: #e8edf7;
       --muted: #b7c3d9;
       --muted-2: #95a4be;
