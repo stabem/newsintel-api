@@ -6,6 +6,31 @@ import { finalPassPtBrTextCleanup } from './textNormalization';
 
 type Enrichment = { imageUrl: string | null; ogTitle: string | null };
 
+function unwrapKnownRedirectUrl(raw: string): string {
+  const trimmed = raw.trim();
+
+  // Folha RSS redirect wrapper: https://redir.folha.com.br/.../*https://target
+  const starIdx = trimmed.indexOf('*http');
+  if (starIdx >= 0) {
+    const candidate = trimmed.slice(starIdx + 1);
+    if (candidate.startsWith('http://') || candidate.startsWith('https://')) return candidate;
+  }
+
+  try {
+    const u = new URL(trimmed);
+    for (const key of ['url', 'u', 'target', 'redirect', 'dest', 'destination']) {
+      const candidate = u.searchParams.get(key);
+      if (candidate && (candidate.startsWith('http://') || candidate.startsWith('https://'))) {
+        return candidate;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return trimmed;
+}
+
 const memoryCache = new Map<string, { expiresAt: number; value: Enrichment }>();
 
 function cacheKey(url: string): string {
@@ -98,13 +123,14 @@ async function writeRedis(key: string, value: Enrichment): Promise<void> {
 
 async function enrichFromUrl(url: string): Promise<Enrichment> {
   const timeoutMs = Math.max(200, config.imageEnrichmentTimeoutMs);
+  const resolvedUrl = unwrapKnownRedirectUrl(url);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(url, {
+    const res = await fetch(resolvedUrl, {
       method: 'GET',
-      redirect: 'manual',
+      redirect: 'follow',
       signal: controller.signal,
       headers: {
         'user-agent': 'newsintel-api/1.0 (+image-enrichment)',

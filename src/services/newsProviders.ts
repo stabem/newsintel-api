@@ -9,6 +9,31 @@ import { NewsItem } from '../types/news';
 
 const rssParser = new Parser();
 
+function inferSourceMetadata(domainRaw: string): {
+  name?: string;
+  bias_label?: SourceEntry['bias_label'];
+  country_code?: string;
+  language?: string;
+  reliability_score?: number;
+} {
+  const d = String(domainRaw || '').toLowerCase();
+
+  if (d.includes('g1.globo.com') || d.endsWith('.globo.com')) {
+    return { name: 'G1/Globo', bias_label: 'center', country_code: 'BR', language: 'pt', reliability_score: 0.86 };
+  }
+  if (d.includes('uol.com.br')) {
+    return { name: 'UOL', bias_label: 'center', country_code: 'BR', language: 'pt', reliability_score: 0.8 };
+  }
+  if (d.includes('folha.uol.com.br')) {
+    return { name: 'Folha', bias_label: 'center', country_code: 'BR', language: 'pt', reliability_score: 0.84 };
+  }
+  if (d.includes('estadao.com.br')) {
+    return { name: 'Estadão', bias_label: 'center', country_code: 'BR', language: 'pt', reliability_score: 0.84 };
+  }
+
+  return {};
+}
+
 function normalizeImageCandidate(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const raw = value.trim();
@@ -214,12 +239,15 @@ async function fetchGdelt(country?: string, topics?: string[], limit = 20): Prom
     .filter((r) => r?.url && r?.title)
     .map((r) => {
       const domain = typeof r.domain === 'string' ? r.domain : 'gdelt';
+      const inferred = inferSourceMetadata(domain);
       const source: SourceEntry = {
         ...sourceTemplate,
         id: `gdelt:${domain}`,
-        name: domain,
-        country_code: (r.sourcecountry || country || 'UN').toUpperCase(),
-        language: r.language || 'en',
+        name: inferred.name || domain,
+        bias_label: inferred.bias_label || sourceTemplate.bias_label,
+        reliability_score: inferred.reliability_score || sourceTemplate.reliability_score,
+        country_code: (inferred.country_code || r.sourcecountry || country || 'UN').toUpperCase(),
+        language: inferred.language || r.language || 'en',
       };
       return makeItem({
         title: r.title,
