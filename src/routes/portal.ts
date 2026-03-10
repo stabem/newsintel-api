@@ -490,7 +490,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310m"></script>
+  <script src="/portal.js?v=20260310n"></script>
 </body>
 </html>`;
 
@@ -628,6 +628,23 @@ const js = `(() => {
       '</div>';
   }
 
+  function formatPublishedAt(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+
+    try {
+      return new Intl.DateTimeFormat(undefined, {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(d);
+    } catch {
+      return d.toLocaleString();
+    }
+  }
+
   function renderCards(items, append = false, startIndex = 0) {
     if (!dashboardGrid) return;
 
@@ -649,6 +666,7 @@ const js = `(() => {
         const scoreLabel = (score * 100).toFixed(0) + '% focus';
         const image = item.image_url || item.thumbnail_url || null;
         const href = item.url ? String(item.url) : '#';
+        const published = formatPublishedAt(item.published_at || item.created_at || item.fetched_at);
         const globalIndex = startIndex + localIndex;
         const sizeClass = cardSizeClass(score, globalIndex);
 
@@ -666,6 +684,7 @@ const js = `(() => {
                 '<span class="news-source">' + source + '</span>' +
                 '<span class="news-divider">•</span>' +
                 '<span>' + section + '</span>' +
+                (published ? ('<span class="news-divider">•</span><span>' + escapeHtml(published) + '</span>') : '') +
               '</div>' +
             '</a>' +
           '</article>'
