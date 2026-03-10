@@ -19,7 +19,7 @@ export async function profileRoutes(app: FastifyInstance) {
     const body = (request.body || {}) as Record<string, string | undefined>;
     const mode = body.mode || 'manual';
 
-    if (mode !== 'manual' && mode !== 'x-browser') {
+    if (mode !== 'manual' && mode !== 'x-browser' && mode !== 'x-api') {
       return reply.code(400).send({ success: false, error: 'invalid_mode' });
     }
 
@@ -43,6 +43,14 @@ export async function profileRoutes(app: FastifyInstance) {
         job_id: null,
         sync_job_id: syncJobId,
         note: 'queue_disabled_test_mode',
+        execution: {
+          mode,
+          provider: profile.profile_provider,
+          following_count: profile.following_count ?? 0,
+          started_at: new Date().toISOString(),
+          completed_at: new Date().toISOString(),
+          status: 'completed',
+        },
         profile,
       };
     }
@@ -62,6 +70,12 @@ export async function profileRoutes(app: FastifyInstance) {
         workspace_id: workspaceId,
         job_id: queueJobId || null,
         sync_job_id: syncJobId,
+        execution: {
+          mode,
+          provider: profile.profile_provider,
+          following_count: profile.following_count ?? 0,
+          status: 'queued',
+        },
         profile,
       };
     } catch (err) {
@@ -73,6 +87,12 @@ export async function profileRoutes(app: FastifyInstance) {
         job_id: null,
         sync_job_id: syncJobId,
         note: 'queue_unavailable',
+        execution: {
+          mode,
+          provider: profile.profile_provider,
+          following_count: profile.following_count ?? 0,
+          status: 'completed',
+        },
         profile,
       };
     }

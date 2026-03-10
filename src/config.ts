@@ -78,4 +78,7 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   oauthStateTtlSec: Number(process.env.X_OAUTH_STATE_TTL_SEC || 600),
+  xFollowingPageSize: Number(process.env.X_FOLLOWING_PAGE_SIZE || 100),
+  xFollowingMaxPages: Number(process.env.X_FOLLOWING_MAX_PAGES || 5),
+  xFollowingMaxUsers: Number(process.env.X_FOLLOWING_MAX_USERS || 500),
 };

@@ -3,10 +3,11 @@ import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { splitCsv } from '../lib/newsUtils';
-import { NormalizedProfile } from '../types/profile';
+import { NormalizedProfile, TopicSignal } from '../types/profile';
+import { XApiGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
 
 function defaultProfile(userKey: string): NormalizedProfile {
-  return {
+  const profile: NormalizedProfile = {
     user_key: userKey,
     country_code: 'BR',
     languages: ['pt', 'en'],
@@ -20,20 +21,34 @@ function defaultProfile(userKey: string): NormalizedProfile {
     following_count: null,
     last_synced_at: null,
   };
+  return withNormalizedView(profile);
 }
 
-function inferTopicsFromText(raw: string): { label: string; confidence: number }[] {
+function withNormalizedView(profile: NormalizedProfile): NormalizedProfile {
+  return {
+    ...profile,
+    normalized: {
+      country: profile.country_code,
+      topics: profile.topics,
+      languages: profile.languages,
+      biasSpectrum: profile.bias_spectrum,
+    },
+  };
+}
+
+function inferTopicsFromText(raw: string): TopicSignal[] {
   const lowered = raw.toLowerCase();
   const pairs: Array<[string, string[]]> = [
     ['ai', ['ai', 'llm', 'machine learning', 'openai', 'anthropic']],
     ['crypto', ['crypto', 'bitcoin', 'ethereum', 'bybit', 'blockchain']],
-    ['macro', ['macro', 'fed', 'juros', 'inflation', 'inflation', 'fomc']],
+    ['macro', ['macro', 'fed', 'juros', 'inflation', 'fomc']],
     ['dev', ['dev', 'software', 'api', 'backend', 'javascript', 'typescript']],
     ['markets', ['stocks', 'nasdaq', 'sp500', 'equities', 'futures']],
     ['sports', ['football', 'soccer', 'nba', 'sports', 'futebol']],
+    ['politics', ['politics', 'eleições', 'election', 'congress', 'senate', 'governo']],
   ];
 
-  const out: { label: string; confidence: number }[] = [];
+  const out: TopicSignal[] = [];
   for (const [label, keys] of pairs) {
     const hits = keys.filter((k) => lowered.includes(k)).length;
     if (hits > 0) {
@@ -42,7 +57,52 @@ function inferTopicsFromText(raw: string): { label: string; confidence: number }
   }
 
   if (out.length === 0) return [{ label: 'world', confidence: 0.5 }];
-  return out.sort((a, b) => b.confidence - a.confidence).slice(0, 6);
+  return out.sort((a, b) => b.confidence - a.confidence).slice(0, 8);
+}
+
+function inferCountryFromText(raw: string): string {
+  const txt = raw.toLowerCase();
+  if (txt.includes('brasil') || txt.includes('brazil') || txt.includes('são paulo')) return 'BR';
+  if (txt.includes('usa') || txt.includes('united states') || txt.includes('new york')) return 'US';
+  if (txt.includes('argentina') || txt.includes('buenos aires')) return 'AR';
+  if (txt.includes('uk') || txt.includes('london') || txt.includes('united kingdom')) return 'GB';
+  return 'BR';
+}
+
+function inferLanguagesFromText(raw: string): string[] {
+  const txt = raw.toLowerCase();
+  const langs = new Set<string>();
+  if (/[áàâãéêíóôõúç]/.test(txt) || txt.includes(' brasil ') || txt.includes('futebol')) langs.add('pt');
+  if (txt.includes(' the ') || txt.includes(' and ') || txt.includes('market')) langs.add('en');
+  if (txt.includes(' hola ') || txt.includes(' argentina ') || txt.includes('fútbol')) langs.add('es');
+  if (langs.size === 0) {
+    langs.add('pt');
+    langs.add('en');
+  }
+  return Array.from(langs).slice(0, 4);
+}
+
+function inferBiasFromText(raw: string) {
+  const txt = raw.toLowerCase();
+  let left = 0;
+  let center = 0;
+  let right = 0;
+
+  for (const k of ['social', 'worker', 'equality', 'climate', 'public health']) if (txt.includes(k)) left += 1;
+  for (const k of ['market', 'crypto', 'business', 'freedom', 'tax']) if (txt.includes(k)) right += 1;
+  for (const k of ['analysis', 'data', 'facts', 'research']) if (txt.includes(k)) center += 1;
+
+  const total = left + center + right;
+  if (total === 0) return { left: 0.3, center: 0.4, right: 0.3 };
+  const norm = {
+    left: Number((left / total).toFixed(3)),
+    center: Number((center / total).toFixed(3)),
+    right: Number((right / total).toFixed(3)),
+  };
+
+  const drift = Number((1 - (norm.left + norm.center + norm.right)).toFixed(3));
+  if (drift !== 0) norm.center = Number((norm.center + drift).toFixed(3));
+  return norm;
 }
 
 const rssParser = new Parser();
@@ -127,6 +187,133 @@ async function insertSignals(userKey: string, provider: string, profile: Normali
   }
 }
 
+async function getBaselineFollowIds(userKey: string): Promise<string[]> {
+  try {
+    const db = getDbPool();
+    const res = await db.query(
+      `SELECT follow_ids FROM x_social_graph_sync_baseline WHERE user_key=$1 LIMIT 1`,
+      [userKey],
+    );
+    if (res.rows[0]?.follow_ids) return res.rows[0].follow_ids as string[];
+  } catch {
+    // no-op
+  }
+  return [];
+}
+
+async function persistSocialGraphSyncRun(input: {
+  userKey: string;
+  status: 'running' | 'completed' | 'failed';
+  startedAt: string;
+  completedAt?: string | null;
+  follows: XFollowUser[];
+  counts: Record<string, number>;
+  diff: Record<string, number>;
+  errorMessage?: string;
+}) {
+  try {
+    const db = getDbPool();
+    await db.query(
+      `
+      INSERT INTO x_social_graph_sync_runs (
+        id, user_key, status, started_at, completed_at, counts, diff_counts, snapshot, error_message, created_at, updated_at
+      ) VALUES (
+        gen_random_uuid(), $1, $2, $3::timestamptz, $4::timestamptz, $5::jsonb, $6::jsonb, $7::jsonb, $8, now(), now()
+      )
+    `,
+      [
+        input.userKey,
+        input.status,
+        input.startedAt,
+        input.completedAt || null,
+        JSON.stringify(input.counts),
+        JSON.stringify(input.diff),
+        JSON.stringify({ follows: input.follows }),
+        input.errorMessage || null,
+      ],
+    );
+
+    if (input.status === 'completed') {
+      const followIds = input.follows.map((f) => f.id);
+      await db.query(
+        `
+        INSERT INTO x_social_graph_sync_baseline (user_key, follow_ids, updated_at)
+        VALUES ($1, $2::text[], now())
+        ON CONFLICT (user_key) DO UPDATE SET
+          follow_ids = EXCLUDED.follow_ids,
+          updated_at = now()
+      `,
+        [input.userKey, followIds],
+      );
+    }
+  } catch {
+    // best-effort
+  }
+}
+
+async function ingestXFollowingGraph(
+  userKey: string,
+  adapter: XGraphAdapter,
+): Promise<{ follows: XFollowUser[]; counts: Record<string, number>; diff: Record<string, number> }> {
+  const follows: XFollowUser[] = [];
+  let cursor: string | undefined;
+  let pages = 0;
+
+  while (pages < config.xFollowingMaxPages && follows.length < config.xFollowingMaxUsers) {
+    const remaining = config.xFollowingMaxUsers - follows.length;
+    const pageLimit = Math.min(config.xFollowingPageSize, remaining);
+    const page = await adapter.listFollowing(userKey, { cursor, limit: pageLimit });
+    follows.push(...page.users.slice(0, remaining));
+    pages += 1;
+    cursor = page.nextCursor || undefined;
+    if (!cursor || page.users.length === 0) break;
+  }
+
+  const unique = Array.from(new Map(follows.map((u) => [u.id, u])).values());
+  const baseline = await getBaselineFollowIds(userKey);
+  const currentIds = new Set(unique.map((u) => u.id));
+  const baselineIds = new Set(baseline);
+
+  let added = 0;
+  let removed = 0;
+  currentIds.forEach((id) => {
+    if (!baselineIds.has(id)) added += 1;
+  });
+  baselineIds.forEach((id) => {
+    if (!currentIds.has(id)) removed += 1;
+  });
+
+  return {
+    follows: unique,
+    counts: {
+      pages,
+      fetched: follows.length,
+      unique: unique.length,
+    },
+    diff: {
+      baseline: baseline.length,
+      added,
+      removed,
+      unchanged: Math.max(0, unique.length - added),
+    },
+  };
+}
+
+function normalizeFromFollows(userKey: string, follows: XFollowUser[]): NormalizedProfile {
+  const text = follows.map((f) => `${f.name || ''} ${f.description || ''} ${f.location || ''} ${f.lang || ''}`).join(' ');
+  const profile: NormalizedProfile = {
+    ...defaultProfile(userKey),
+    profile_provider: 'x-api',
+    topics: inferTopicsFromText(text),
+    country_code: inferCountryFromText(text),
+    languages: inferLanguagesFromText(text),
+    bias_spectrum: inferBiasFromText(text),
+    following_count: follows.length,
+    last_synced_at: new Date().toISOString(),
+  };
+  return withNormalizedView(profile);
+}
+
 export async function getProfile(userKey: string): Promise<NormalizedProfile> {
   try {
     const db = getDbPool();
@@ -137,7 +324,7 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
     );
     if (res.rowCount && res.rows[0]) {
       const r = res.rows[0] as any;
-      return {
+      return withNormalizedView({
         user_key: r.user_key,
         x_user_id: r.x_user_id,
         x_username: r.x_username,
@@ -148,7 +335,7 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
         profile_provider: (r.profile_provider || 'manual') as any,
         following_count: r.following_count,
         last_synced_at: r.last_synced_at ? new Date(r.last_synced_at).toISOString() : null,
-      };
+      });
     }
   } catch {
     // fallback below
@@ -156,7 +343,15 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
   return defaultProfile(userKey);
 }
 
-export async function syncProfile(userKey: string, opts?: { mode?: string; x_username?: string; free_text?: string }) {
+export async function syncProfile(
+  userKey: string,
+  opts?: {
+    mode?: string;
+    x_username?: string;
+    free_text?: string;
+    xGraphAdapter?: XGraphAdapter;
+  },
+) {
   const mode = (opts?.mode || 'manual').toLowerCase();
 
   let profile = defaultProfile(userKey);
@@ -166,21 +361,57 @@ export async function syncProfile(userKey: string, opts?: { mode?: string; x_use
     if (!text && opts?.x_username) {
       text = await fetchTimelineTextFromNitter(opts.x_username);
     }
-    profile = {
+    profile = withNormalizedView({
       ...profile,
       x_username: opts?.x_username || null,
       profile_provider: 'x-browser',
       topics: inferTopicsFromText(text),
+      country_code: inferCountryFromText(text),
+      languages: inferLanguagesFromText(text),
+      bias_spectrum: inferBiasFromText(text),
       last_synced_at: new Date().toISOString(),
-    };
+    });
+  } else if (mode === 'x-api') {
+    const startedAt = new Date().toISOString();
+    const adapter = opts?.xGraphAdapter || new XApiGraphAdapter();
+
+    try {
+      const ingestion = await ingestXFollowingGraph(userKey, adapter);
+      profile = normalizeFromFollows(userKey, ingestion.follows);
+
+      await persistSocialGraphSyncRun({
+        userKey,
+        status: 'completed',
+        startedAt,
+        completedAt: new Date().toISOString(),
+        follows: ingestion.follows,
+        counts: ingestion.counts,
+        diff: ingestion.diff,
+      });
+    } catch (err) {
+      await persistSocialGraphSyncRun({
+        userKey,
+        status: 'failed',
+        startedAt,
+        completedAt: new Date().toISOString(),
+        follows: [],
+        counts: { pages: 0, fetched: 0, unique: 0 },
+        diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+      throw err;
+    }
   } else if (mode === 'manual') {
     const text = opts?.free_text || '';
-    profile = {
+    profile = withNormalizedView({
       ...profile,
       profile_provider: 'manual',
       topics: text ? inferTopicsFromText(text) : profile.topics,
+      country_code: text ? inferCountryFromText(text) : profile.country_code,
+      languages: text ? inferLanguagesFromText(text) : profile.languages,
+      bias_spectrum: text ? inferBiasFromText(text) : profile.bias_spectrum,
       last_synced_at: new Date().toISOString(),
-    };
+    });
   }
 
   await upsertProfile(profile);

@@ -222,7 +222,13 @@ export async function getProfileSyncJob(syncJobId: string) {
     `,
       [syncJobId],
     );
-    if (res.rows[0]) return res.rows[0];
+    if (res.rows[0]) {
+      const row = res.rows[0] as any;
+      return {
+        ...row,
+        completed_at: row.finished_at || null,
+      };
+    }
   } catch {
     // fallback below
   }
@@ -246,7 +252,12 @@ export async function listProfileSyncJobs(userKey: string, limit = 20) {
     `,
       [userKey, bounded],
     );
-    if (res.rows.length > 0) return res.rows;
+    if (res.rows.length > 0) {
+      return res.rows.map((row: any) => ({
+        ...row,
+        completed_at: row.finished_at || null,
+      }));
+    }
   } catch {
     // fallback below
   }
@@ -266,6 +277,7 @@ export async function listProfileSyncJobs(userKey: string, limit = 20) {
       created_at: job.created_at,
       started_at: job.started_at,
       finished_at: job.finished_at,
+      completed_at: job.finished_at,
       updated_at: job.updated_at,
     }));
 }

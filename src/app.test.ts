@@ -213,6 +213,8 @@ test('POST /profile/sync (manual) returns accepted sync response', async () => {
   assert.equal(body.success, true);
   assert.equal(body.accepted, true);
   assert.equal(typeof body.sync_job_id, 'string');
+  assert.equal(typeof body.execution?.status, 'string');
+  assert.equal(typeof body.profile?.normalized?.country, 'string');
 });
 
 test('POST /profile/sync (x-browser) supports expected mode', async () => {
@@ -233,6 +235,7 @@ test('POST /profile/sync (x-browser) supports expected mode', async () => {
   const body = res.json();
   assert.equal(body.success, true);
   assert.equal(body.profile.profile_provider, 'x-browser');
+  assert.equal(typeof body.profile.normalized.country, 'string');
 });
 
 test('POST /profile/sync rejects invalid mode', async () => {

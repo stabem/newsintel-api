@@ -25,7 +25,7 @@ export async function openapiRoutes(app: FastifyInstance) {
                   schema: {
                     type: 'object',
                     properties: {
-                      mode: { type: 'string', enum: ['manual', 'x-browser'] },
+                      mode: { type: 'string', enum: ['manual', 'x-browser', 'x-api'] },
                       x_username: { type: 'string' },
                       free_text: { type: 'string' },
                     },

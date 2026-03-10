@@ -13,7 +13,7 @@ It aggregates news from RSS/GDELT/Guardian, normalizes and filters results, gene
   - Configured RSS sources (`src/config/sources.json`)
   - GDELT API
   - Guardian API (optional API key)
-- Profile sync workflows (`manual` and `x-browser`) with async queue jobs
+- Profile sync workflows (`manual`, `x-browser`, `x-api`) with async queue jobs
 - Feedback loop (`/briefing/feedback`) to influence ranking over time
 - Operational visibility endpoint (`/ops/status`) for DB/Redis/queue/provider health
 - Graceful degradation when DB/Redis/remote providers are unavailable
@@ -114,6 +114,9 @@ Based on `.env.example`:
 | `X_OAUTH_TOKEN_URL` | No | `https://api.x.com/2/oauth2/token` | Token endpoint |
 | `X_OAUTH_SCOPES` | No | `tweet.read users.read offline.access` | Space-separated OAuth scopes |
 | `X_OAUTH_STATE_TTL_SEC` | No | `600` | Pending OAuth state TTL (anti-CSRF window) |
+| `X_FOLLOWING_PAGE_SIZE` | No | `100` | Max follows fetched per X API page during `x-api` sync |
+| `X_FOLLOWING_MAX_PAGES` | No | `5` | Max pages to fetch per `x-api` sync run |
+| `X_FOLLOWING_MAX_USERS` | No | `500` | Hard cap for follows consumed in one `x-api` sync run |
 
 ## Run Scripts
 
@@ -139,9 +142,17 @@ Public:
 Authenticated (Bearer token required):
 
 - `GET /profile` - current normalized profile
-- `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual` or `x-browser`)
+- `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual`, `x-browser`, or `x-api`)
 - `GET /profile/sync` - list recent profile sync jobs
 - `GET /profile/sync/:syncJobId` - fetch one sync job status
+
+`/profile` now keeps backward-compatible fields (`country_code`, `topics`, `languages`, `bias_spectrum`) and also exposes `profile.normalized` with:
+- `country`
+- `topics[]`
+- `languages[]`
+- `biasSpectrum`
+
+`POST /profile/sync` includes `execution` metadata (`status`, timestamps when sync runs inline, provider, following_count) and X graph sync runs persist snapshot/counts/diff baseline in DB (`x_social_graph_sync_runs`, `x_social_graph_sync_baseline`).
 - `GET /sources` - list source registry used by providers. Response contract: `{ success: true, count: number, sources: Source[] }` where each source includes at least `id`, `name`, `bias_label`, `reliability_score`, `enabled`, `tags`.
 - `GET /news/search` - search/aggregate news
 - `GET /briefing` - main briefing endpoint
@@ -172,7 +183,7 @@ Current limit bounds (runtime behavior):
 
 Profile sync job scope behavior:
 
-- `POST /profile/sync` returns `400 invalid_mode` when `mode` is not `manual` or `x-browser`.
+- `POST /profile/sync` returns `400 invalid_mode` when `mode` is not `manual`, `x-browser`, or `x-api`.
 - `GET /profile/sync/:syncJobId` returns `403 forbidden_job_scope` when the job belongs to a different derived user/workspace scope.
 - Returns `404 sync_job_not_found` for unknown IDs.
 
