@@ -3,6 +3,7 @@ import { bearerAuth } from '../lib/auth';
 import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
 import { fetchNewsBatch } from '../services/newsProviders';
 import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
+import { fetchXFollowingSignalsAsNews } from '../services/xSignals';
 import { applyBasicFilters, dedupNewsItems, headlineFingerprint, splitCsv, stableSortByRelevance, withDashboardCardSignals } from '../lib/newsUtils';
 import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
@@ -145,12 +146,15 @@ export async function newsRoutes(app: FastifyInstance) {
     };
 
     const fetchLimit = Math.max(limit, Math.min(200, limit * page));
-    const { items: rawItems, sourcesQueried } = await fetchNewsBatch({
+    const { items: externalItems, sourcesQueried } = await fetchNewsBatch({
       country: filters.country,
       topics: filters.topics,
       lang: filters.lang,
       limit: fetchLimit,
     });
+
+    const xSignalItems = await fetchXFollowingSignalsAsNews(userKey, Math.min(10, Math.max(4, limit)));
+    const rawItems = [...externalItems, ...xSignalItems];
 
     await persistNewsItems(rawItems);
 
@@ -237,6 +241,7 @@ export async function newsRoutes(app: FastifyInstance) {
         x_following_signals: {
           follows_count: followingSignals.count,
           keywords_used: followingSignals.keywords.slice(0, 10),
+          x_posts_ingested: xSignalItems.length,
         },
       },
       quality: {

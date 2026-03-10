@@ -420,7 +420,7 @@ export async function syncProfile(
   return profile;
 }
 
-export async function getFollowingInterestSignals(userKey: string): Promise<{ keywords: string[]; count: number }> {
+export async function getLatestFollowingSnapshot(userKey: string): Promise<{ follows: XFollowUser[] }> {
   try {
     const db = getDbPool();
     const res = await db.query(
@@ -434,6 +434,15 @@ export async function getFollowingInterestSignals(userKey: string): Promise<{ ke
 
     const snapshot = res.rows?.[0]?.snapshot as { follows?: XFollowUser[] } | undefined;
     const follows = Array.isArray(snapshot?.follows) ? snapshot!.follows! : [];
+    return { follows };
+  } catch {
+    return { follows: [] };
+  }
+}
+
+export async function getFollowingInterestSignals(userKey: string): Promise<{ keywords: string[]; count: number }> {
+  try {
+    const { follows } = await getLatestFollowingSnapshot(userKey);
 
     const stop = new Set(['news', 'media', 'official', 'brasil', 'brazil', 'portal', 'oficial']);
     const bag = new Map<string, number>();
