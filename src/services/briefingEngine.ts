@@ -9,6 +9,7 @@ import {
   diversityScore,
   hoursSince,
   splitCsv,
+  withDashboardCardSignals,
 } from '../lib/newsUtils';
 import { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types/news';
 import { fetchNewsBatch } from './newsProviders';
@@ -241,7 +242,7 @@ export async function generateBriefing(
     );
 
     const gateResult = applyBriefingGates(boostedItems, filters.limit);
-    items = gateResult.items;
+    items = gateResult.items.map(withDashboardCardSignals);
 
     const breaking = items.filter((i) => hoursSince(i.published_at) <= 6).slice(0, 5);
     const local = items.filter((i) => i.section === 'local').slice(0, 8);

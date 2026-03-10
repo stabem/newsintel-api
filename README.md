@@ -241,6 +241,18 @@ Authenticated (Bearer token required):
 - `POST /briefing/feedback` - store interaction feedback signal (`item_id` non-empty + `signal` in `like|skip|save|irrelevant`). Returns `200 { success: true, accepted: true }` when persisted, or `202 { success: true, accepted: false, note: "db_unavailable" }` in degraded mode.
 - `GET /ops/status` - DB/Redis/queue/provider operational status (requires bearer token + `x-ops-admin-key`)
 
+### Dashboard card fields (`/news/search`, `/briefing`, `/briefing/agent`)
+
+Each returned news item now includes:
+- `image_url`: explicit image URL when available, otherwise explicit `null` fallback
+- `thumbnail_url`: alias of `image_url` for UI components that expect thumbnail naming
+- `focus_score`: normalized numeric score (`0..1`) intended for card sizing/priority
+
+`focus_score` is derived deterministically from existing signals:
+- relevance (`relevance_score`, normalized)
+- recency (`published_at` decay)
+- source reliability (`reliability_score`)
+
 Briefing gates (applied to both `/briefing` and `/briefing/agent`):
 - **Source quality gate:** removes items with `reliability_score < BRIEFING_SOURCE_MIN_RELIABILITY` (default `0.7`).
 - **Bias diversity gate:** tries to guarantee at least one item for each configured target label (`left/center/right`) whenever available.

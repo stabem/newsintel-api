@@ -16,7 +16,9 @@ export type NewsItem = {
   published_at: string;
   fetched_at: string;
   relevance_score: number;
-  image_url?: string;
+  image_url?: string | null;
+  thumbnail_url?: string | null;
+  focus_score?: number;
   language?: string;
 };
 

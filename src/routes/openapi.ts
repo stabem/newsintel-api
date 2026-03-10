@@ -87,7 +87,33 @@ export async function openapiRoutes(app: FastifyInstance) {
             },
           },
         },
-        '/news/search': { get: { summary: 'Search news with filters' } },
+        '/news/search': {
+          get: {
+            summary: 'Search news with filters',
+            responses: {
+              '200': {
+                description: 'Search payload for dashboard cards',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'count', 'total_sources_queried', 'items'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        count: { type: 'number' },
+                        total_sources_queried: { type: 'number' },
+                        items: {
+                          type: 'array',
+                          items: { $ref: '#/components/schemas/NewsItemCard' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         '/briefing': {
           get: {
             summary: 'Generate briefing payload/digest',
@@ -103,6 +129,39 @@ export async function openapiRoutes(app: FastifyInstance) {
               { name: 'for_agent', in: 'query', schema: { type: 'string', enum: ['1'] } },
               { name: 'format', in: 'query', schema: { type: 'string', enum: ['json', 'digest'] } },
             ],
+            responses: {
+              '200': {
+                description: 'Briefing payload',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'schema_version', 'status', 'generated_at', 'cache_hit', 'meta', 'sections'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        schema_version: { type: 'string' },
+                        status: { type: 'string', enum: ['ok', 'degraded', 'stale'] },
+                        generated_at: { type: 'string', format: 'date-time' },
+                        cache_hit: { type: 'boolean' },
+                        digest_markdown: { type: 'string' },
+                        agent_contract: { type: 'object', additionalProperties: true },
+                        meta: { type: 'object', additionalProperties: true },
+                        sections: {
+                          type: 'object',
+                          required: ['breaking', 'local', 'world', 'topics'],
+                          properties: {
+                            breaking: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                            local: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                            world: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                            topics: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
         '/briefing/agent': {
@@ -110,6 +169,33 @@ export async function openapiRoutes(app: FastifyInstance) {
             summary: 'Agent-optimized digest (Secretaria contract)',
             description:
               'Uses the same quality/diversity briefing gates as /briefing and exposes gate diagnostics in meta.gates/meta.note.',
+            responses: {
+              '200': {
+                description: 'Agent-ready briefing payload',
+                content: {
+                  'application/json': {
+                    schema: {
+                      allOf: [
+                        {
+                          type: 'object',
+                          properties: {
+                            sections: {
+                              type: 'object',
+                              properties: {
+                                breaking: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                                local: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                                world: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                                topics: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                              },
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
           },
         },
         '/briefing/feedback': {
@@ -317,6 +403,50 @@ export async function openapiRoutes(app: FastifyInstance) {
         },
       },
       components: {
+        schemas: {
+          NewsItemCard: {
+            type: 'object',
+            required: [
+              'id',
+              'title',
+              'summary',
+              'url',
+              'source_id',
+              'source_name',
+              'country_code',
+              'bias_label',
+              'reliability_score',
+              'topics',
+              'section',
+              'published_at',
+              'fetched_at',
+              'relevance_score',
+              'image_url',
+              'thumbnail_url',
+              'focus_score',
+            ],
+            properties: {
+              id: { type: 'string' },
+              title: { type: 'string' },
+              summary: { type: 'string' },
+              url: { type: 'string' },
+              source_id: { type: 'string' },
+              source_name: { type: 'string' },
+              country_code: { type: 'string' },
+              bias_label: { type: 'string', enum: ['left', 'center', 'right', 'unknown'] },
+              reliability_score: { type: 'number' },
+              topics: { type: 'array', items: { type: 'string' } },
+              section: { type: 'string', enum: ['breaking', 'local', 'world', 'topic'] },
+              published_at: { type: 'string', format: 'date-time' },
+              fetched_at: { type: 'string', format: 'date-time' },
+              relevance_score: { type: 'number' },
+              image_url: { type: 'string', nullable: true },
+              thumbnail_url: { type: 'string', nullable: true },
+              focus_score: { type: 'number', minimum: 0, maximum: 1 },
+              language: { type: 'string' },
+            },
+          },
+        },
         securitySchemes: {
           bearerAuth: {
             type: 'http',

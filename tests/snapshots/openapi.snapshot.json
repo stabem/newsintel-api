@@ -11,6 +11,107 @@
         }
       }
     },
+    "schemas": {
+      "NewsItemCard": {
+        "properties": {
+          "bias_label": {
+            "enum": [
+              "left",
+              "center",
+              "right",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "country_code": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "focus_score": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image_url": {
+            "nullable": true,
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "relevance_score": {
+            "type": "number"
+          },
+          "reliability_score": {
+            "type": "number"
+          },
+          "section": {
+            "enum": [
+              "breaking",
+              "local",
+              "world",
+              "topic"
+            ],
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "url",
+          "source_id",
+          "source_name",
+          "country_code",
+          "bias_label",
+          "reliability_score",
+          "topics",
+          "section",
+          "published_at",
+          "fetched_at",
+          "relevance_score",
+          "image_url",
+          "thumbnail_url",
+          "focus_score"
+        ],
+        "type": "object"
+      }
+    },
     "securitySchemes": {
       "bearerAuth": {
         "bearerFormat": "API key",
@@ -94,12 +195,152 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "agent_contract": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "cache_hit": {
+                      "type": "boolean"
+                    },
+                    "digest_markdown": {
+                      "type": "string"
+                    },
+                    "generated_at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "schema_version": {
+                      "type": "string"
+                    },
+                    "sections": {
+                      "properties": {
+                        "breaking": {
+                          "items": {
+                            "$ref": "#/components/schemas/NewsItemCard"
+                          },
+                          "type": "array"
+                        },
+                        "local": {
+                          "items": {
+                            "$ref": "#/components/schemas/NewsItemCard"
+                          },
+                          "type": "array"
+                        },
+                        "topics": {
+                          "items": {
+                            "$ref": "#/components/schemas/NewsItemCard"
+                          },
+                          "type": "array"
+                        },
+                        "world": {
+                          "items": {
+                            "$ref": "#/components/schemas/NewsItemCard"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "breaking",
+                        "local",
+                        "world",
+                        "topics"
+                      ],
+                      "type": "object"
+                    },
+                    "status": {
+                      "enum": [
+                        "ok",
+                        "degraded",
+                        "stale"
+                      ],
+                      "type": "string"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "schema_version",
+                    "status",
+                    "generated_at",
+                    "cache_hit",
+                    "meta",
+                    "sections"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Briefing payload"
+          }
+        },
         "summary": "Generate briefing payload/digest"
       }
     },
     "/briefing/agent": {
       "get": {
         "description": "Uses the same quality/diversity briefing gates as /briefing and exposes gate diagnostics in meta.gates/meta.note.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "sections": {
+                          "properties": {
+                            "breaking": {
+                              "items": {
+                                "$ref": "#/components/schemas/NewsItemCard"
+                              },
+                              "type": "array"
+                            },
+                            "local": {
+                              "items": {
+                                "$ref": "#/components/schemas/NewsItemCard"
+                              },
+                              "type": "array"
+                            },
+                            "topics": {
+                              "items": {
+                                "$ref": "#/components/schemas/NewsItemCard"
+                              },
+                              "type": "array"
+                            },
+                            "world": {
+                              "items": {
+                                "$ref": "#/components/schemas/NewsItemCard"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Agent-ready briefing payload"
+          }
+        },
         "summary": "Agent-optimized digest (Secretaria contract)"
       }
     },
@@ -397,6 +638,44 @@
     },
     "/news/search": {
       "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/NewsItemCard"
+                      },
+                      "type": "array"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "total_sources_queried": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "count",
+                    "total_sources_queried",
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Search payload for dashboard cards"
+          }
+        },
         "summary": "Search news with filters"
       }
     },

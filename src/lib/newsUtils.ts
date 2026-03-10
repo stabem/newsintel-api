@@ -34,10 +34,42 @@ export function hoursSince(iso: string): number {
   return (Date.now() - t) / (1000 * 60 * 60);
 }
 
-export function recencyScore(iso: string, halfLifeHours = 24): number {
-  const h = Math.max(0, hoursSince(iso));
-  const s = Math.exp(-Math.log(2) * (h / halfLifeHours));
+export function recencyScore(iso: string, halfLifeHours = 24, referenceIso?: string): number {
+  const publishedAt = Date.parse(iso);
+  if (Number.isNaN(publishedAt)) return 0;
+
+  const referenceAt = referenceIso ? Date.parse(referenceIso) : Date.now();
+  const effectiveReference = Number.isNaN(referenceAt) ? Date.now() : referenceAt;
+
+  const ageHours = Math.max(0, (effectiveReference - publishedAt) / (1000 * 60 * 60));
+  const s = Math.exp(-Math.log(2) * (ageHours / halfLifeHours));
   return Math.max(0, Math.min(1, s));
+}
+
+export function normalizeUnitInterval(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+export function computeFocusScore(
+  item: Pick<NewsItem, 'relevance_score' | 'reliability_score' | 'published_at' | 'fetched_at'>,
+): number {
+  const normalizedRelevance = normalizeUnitInterval(item.relevance_score / 1.8);
+  const normalizedReliability = normalizeUnitInterval(item.reliability_score);
+  const normalizedRecency = recencyScore(item.published_at, 24, item.fetched_at);
+
+  const score = 0.5 * normalizedRelevance + 0.3 * normalizedRecency + 0.2 * normalizedReliability;
+  return Number(normalizeUnitInterval(score).toFixed(4));
+}
+
+export function withDashboardCardSignals(item: NewsItem): NewsItem {
+  const image = item.image_url || null;
+  return {
+    ...item,
+    image_url: image,
+    thumbnail_url: image,
+    focus_score: computeFocusScore(item),
+  };
 }
 
 export function dedupByUrl(items: NewsItem[]): NewsItem[] {

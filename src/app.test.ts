@@ -407,6 +407,12 @@ test('GET /news/search respects limit bounds and returns deterministic fallback 
   assert.equal(low.json().success, true);
   assert.ok(low.json().items.length >= 1);
   assert.ok(low.json().items.length <= 5, 'limit should clamp to minimum of 5');
+  const firstLow = low.json().items[0] as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(firstLow, 'image_url'), true);
+  assert.ok(firstLow.image_url === null || typeof firstLow.image_url === 'string');
+  assert.equal(firstLow.thumbnail_url, firstLow.image_url);
+  assert.equal(typeof firstLow.focus_score, 'number');
+  assert.ok((firstLow.focus_score as number) >= 0 && (firstLow.focus_score as number) <= 1);
 
   const high = await request({ method: 'GET', url: '/news/search?topics=ai&limit=999' }, VALID_TOKEN);
   assert.equal(high.statusCode, 200);
@@ -417,6 +423,14 @@ test('GET /briefing returns digest payload and supports for_agent mode', async (
   const digest = await request({ method: 'GET', url: '/briefing?format=digest&limit=6' }, VALID_TOKEN);
   assert.equal(digest.statusCode, 200);
   assert.equal(typeof digest.json().digest_markdown, 'string');
+  const firstBriefingItem = digest.json().sections?.world?.[0] as Record<string, unknown> | undefined;
+  if (firstBriefingItem) {
+    assert.equal(Object.prototype.hasOwnProperty.call(firstBriefingItem, 'image_url'), true);
+    assert.ok(firstBriefingItem.image_url === null || typeof firstBriefingItem.image_url === 'string');
+    assert.equal(firstBriefingItem.thumbnail_url, firstBriefingItem.image_url);
+    assert.equal(typeof firstBriefingItem.focus_score, 'number');
+    assert.ok((firstBriefingItem.focus_score as number) >= 0 && (firstBriefingItem.focus_score as number) <= 1);
+  }
 
   const forAgent = await request({ method: 'GET', url: '/briefing?for_agent=1&limit=6' }, VALID_TOKEN);
   assert.equal(forAgent.statusCode, 200);
