@@ -140,18 +140,6 @@ const html = `<!doctype html>
       color: #d4d9e2;
     }
 
-    .console {
-      margin-top: 12px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: #0a0d12;
-      padding: 12px;
-      min-height: 74px;
-      color: #d4d4d8;
-      white-space: pre-wrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-    }
 
     .dashboard-grid {
       column-count: 3;
@@ -280,21 +268,26 @@ const html = `<!doctype html>
 
     .feed-loader {
       display: none;
-      margin: 12px auto 0;
-      width: fit-content;
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%);
+      z-index: 40;
       align-items: center;
       gap: 10px;
-      color: var(--muted);
+      color: #dbe7ff;
       font-size: 13px;
-      padding: 10px 14px;
-      border: 1px solid var(--line);
+      padding: 11px 16px;
+      border: 1px solid #344764;
       border-radius: 999px;
-      background: #0f141d;
+      background: rgba(11, 16, 24, 0.88);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 14px 30px rgba(2, 8, 20, 0.38);
     }
     .feed-loader.active { display: inline-flex; }
     .feed-loader .spinner {
-      width: 14px;
-      height: 14px;
+      width: 15px;
+      height: 15px;
       border-radius: 999px;
       border: 2px solid #3b4a63;
       border-top-color: #9bb6e5;
@@ -447,16 +440,14 @@ const html = `<!doctype html>
         </div>
       </section>
 
-      <div id="console" class="console" aria-live="polite">Ready.</div>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310h"></script>
+  <script src="/portal.js?v=20260310i"></script>
 </body>
 </html>`;
 
 const js = `(() => {
-  const out = document.getElementById('console');
   const healthDot = document.getElementById('healthDot');
   const healthText = document.getElementById('healthText');
   const dashboardGrid = document.getElementById('dashboardGrid');
@@ -467,7 +458,7 @@ const js = `(() => {
   let refreshTimer = null;
 
   function log(message) {
-    if (out) out.textContent = String(message || '');
+    void message;
   }
 
   function getApiKey() {
@@ -615,7 +606,7 @@ const js = `(() => {
   }
 
   async function loadMoreNews() {
-    if (loadingMore || !feedHasMore) return;
+    if (loadingMore) return;
 
     const key = getApiKey();
     if (!key) return;
@@ -634,7 +625,8 @@ const js = `(() => {
       });
 
       if (incoming.length === 0) {
-        feedHasMore = false;
+        // reached current tail: restart pagination cursor to keep checking for fresh items
+        feedPage = 0;
       } else {
         feedPage = page;
         feedItems = feedItems.concat(incoming);
@@ -646,7 +638,7 @@ const js = `(() => {
         feedMeta.textContent = feedItems.length + ' cards • updated ' + now.toLocaleTimeString();
       }
     } catch {
-      feedHasMore = false;
+      // keep infinite flow alive; next scroll attempt retries
     } finally {
       loadingMore = false;
       if (feedLoader) feedLoader.classList.remove('active');
