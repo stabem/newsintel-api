@@ -146,6 +146,9 @@ const html = `<!doctype html>
       column-gap: 14px;
       transition: opacity .2s ease, filter .25s ease;
     }
+    .dashboard-grid.status-mode {
+      column-count: 1;
+    }
     .dashboard-grid.is-swapping {
       opacity: .78;
       filter: blur(1px);
@@ -515,7 +518,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310r"></script>
+  <script src="/portal.js?v=20260310s"></script>
 </body>
 </html>`;
 
@@ -626,6 +629,7 @@ const js = `(() => {
 
   function renderSkeletonCards() {
     if (!dashboardGrid) return;
+    dashboardGrid.classList.remove('status-mode');
     dashboardGrid.classList.add('loading');
     dashboardGrid.innerHTML = ['hero','tall','medium','small','medium','small']
       .map((cls) => '<article class="news-card skeleton ' + cls + '"></article>')
@@ -643,15 +647,36 @@ const js = `(() => {
 
   function renderStatusCard(title, helpText, tone) {
     if (!dashboardGrid) return;
-    const icon = tone === 'error' ? '⚠️' : tone === 'loading' ? '⏳' : '🧭';
     const role = tone === 'error' ? 'alert' : 'status';
     const live = tone === 'error' ? 'assertive' : 'polite';
+    dashboardGrid.classList.add('status-mode');
     dashboardGrid.innerHTML =
-      '<div class="status-card" style="grid-column:1/-1" role="' + role + '" aria-live="' + live + '">' +
-        '<div class="status-icon" aria-hidden="true">' + icon + '</div>' +
+      '<div class="status-card" role="' + role + '" aria-live="' + live + '">' +
         '<div class="status-title">' + escapeHtml(title) + '</div>' +
         '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
       '</div>';
+  }
+
+  function renderConnectRequiredCard(title, helpText) {
+    if (!dashboardGrid) return;
+    dashboardGrid.classList.add('status-mode');
+    dashboardGrid.innerHTML =
+      '<div class="status-card" role="alert" aria-live="assertive">' +
+        '<div class="status-title">' + escapeHtml(title) + '</div>' +
+        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
+        '<div style="margin-top:8px">' +
+          '<button id="reconnectXFromStatus" class="btn primary" type="button">Conectar com X</button>' +
+        '</div>' +
+      '</div>';
+
+    const btn = document.getElementById('reconnectXFromStatus');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        startConnect().catch(() => {
+          renderStatusCard('Não foi possível iniciar conexão com X', 'Tente novamente em instantes.', 'error');
+        });
+      });
+    }
   }
 
   function formatPublishedAt(value) {
@@ -714,6 +739,7 @@ const js = `(() => {
 
   function renderCards(items, append = false, startIndex = 0) {
     if (!dashboardGrid) return;
+    dashboardGrid.classList.remove('status-mode');
 
     if (!items.length && !append) {
       renderStatusCard(
@@ -911,20 +937,26 @@ const js = `(() => {
         const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
         const secs = m ? m[1] : null;
         renderStatusCard(
-          'Segura um pouquinho 💙',
+          'Segura um pouquinho',
           secs
             ? ('Recebemos muitas requisições agora. Tenta novamente em ' + secs + ' segundos.')
             : 'Recebemos muitas requisições agora. Tenta novamente em alguns segundos.',
           'error'
         );
         if (feedMeta) feedMeta.textContent = 'Aguardando janela de requisição';
+      } else if (error && error.status === 401) {
+        renderConnectRequiredCard(
+          'Sua sessão expirou',
+          'Para continuar com o feed personalizado, reconecte sua conta X.'
+        );
+        if (feedMeta) feedMeta.textContent = 'Reconexão necessária';
       } else {
         renderStatusCard(
-          'We could not load your feed',
-          'Check service status and confirm your API key is still valid, then click Refresh feed.',
+          'Não foi possível carregar seu feed',
+          'Verifique o status do serviço e tente novamente.',
           'error'
         );
-        if (feedMeta) feedMeta.textContent = 'Feed unavailable';
+        if (feedMeta) feedMeta.textContent = 'Feed indisponível';
       }
 
       log('Could not load dashboard data. Check API key or service status.\\n\\n' + String((error && error.message) || error));

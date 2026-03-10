@@ -136,48 +136,62 @@ function purgeExpiredStates(ttlMs: number) {
 }
 
 function successPage(input: { key: string; username?: string; workspaceId: string }) {
-  const username = input.username ? `@${input.username}` : 'your account';
+  const username = input.username ? `@${input.username}` : 'sua conta';
   return `<!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NewsIntel · API key ready</title>
+  <title>NewsIntel Portal · Conexão concluída</title>
   <style>
-    body { margin: 0; background: #000; color: #f5f5f5; font-family: Inter, system-ui, sans-serif; }
-    .wrap { max-width: 760px; margin: 48px auto; padding: 0 18px; }
-    .card { background:#0f0f10; border:1px solid #262626; border-radius:20px; padding:24px; }
-    h1 { margin:0 0 8px; font-size:28px; }
-    p { color:#a3a3a3; margin: 0 0 18px; }
-    .key { background:#050505; border:1px solid #303030; border-radius:14px; padding:14px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .hint { margin-top:14px; font-size:13px; color:#9ca3af; }
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #060a12; color: #e8edf7; font-family: Inter, system-ui, sans-serif; }
+    .wrap { max-width: 860px; margin: 48px auto; padding: 0 18px; }
+    .card { background:#0f1625; border:1px solid #26344b; border-radius:20px; padding:24px; box-shadow:0 18px 40px rgba(1,6,14,.35); }
+    h1 { margin:0 0 8px; font-size:30px; }
+    p { color:#b4bfd2; margin: 0 0 18px; }
+    .key { background:#0a111d; border:1px solid #2f425d; border-radius:14px; padding:14px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .hint { margin-top:14px; font-size:13px; color:#93a1b7; }
     .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
-    button, a.btn { background:#fff; color:#000; border:none; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+    button, a.btn { background:#1f7aed; color:#fff; border:none; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+    .ghost { background:transparent; border:1px solid #385172; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="card">
-      <h1>Connected with X ✅</h1>
-      <p>API key issued for ${username} in workspace <strong>${input.workspaceId}</strong>. This key is shown only once.</p>
+      <h1>Conexão com X concluída</h1>
+      <p>Chave gerada para ${username} no workspace <strong>${input.workspaceId}</strong>. Redirecionando para o dashboard em <strong id="count">2</strong>s.</p>
       <div class="key" id="key">${input.key}</div>
       <div class="row">
-        <button id="copyBtn">Copy API key</button>
-        <a class="btn" href="/portal">Back to portal</a>
+        <button id="copyBtn">Copiar token</button>
+        <a class="btn ghost" href="/portal">Ir agora para o dashboard</a>
       </div>
-      <div class="hint">Use it as: Authorization: Bearer &lt;api_key&gt;. Key is also cached locally in this browser only.</div>
+      <div class="hint">A chave também fica salva neste navegador para você não precisar reconectar toda hora.</div>
     </div>
   </div>
   <script>
     (function(){
       const txt = document.getElementById('key').textContent || '';
       try { localStorage.setItem('newsintel_api_key', txt); } catch {}
+
       document.getElementById('copyBtn').addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(txt);
-          document.getElementById('copyBtn').textContent = 'Copied';
+          document.getElementById('copyBtn').textContent = 'Token copiado';
         } catch {}
       });
+
+      let left = 2;
+      const c = document.getElementById('count');
+      const timer = setInterval(() => {
+        left -= 1;
+        if (c) c.textContent = String(Math.max(0, left));
+        if (left <= 0) {
+          clearInterval(timer);
+          window.location.href = '/portal';
+        }
+      }, 1000);
     })();
   </script>
 </body>
@@ -185,7 +199,36 @@ function successPage(input: { key: string; username?: string; workspaceId: strin
 }
 
 function errorPage(message: string) {
-  return `<!doctype html><html><body style="margin:0;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif"><div style="max-width:680px;margin:48px auto;padding:0 16px"><div style="background:#0f0f10;border:1px solid #262626;border-radius:20px;padding:24px"><h1 style="margin:0 0 8px">X connection failed</h1><p style="color:#a3a3a3">${message}</p><a href="/portal" style="color:#fff">Back to portal</a></div></div></body></html>`;
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NewsIntel Portal · Conexão pendente</title>
+  <style>
+    body { margin:0; background:#060a12; color:#e8edf7; font-family:Inter,system-ui,sans-serif; }
+    .wrap{max-width:860px;margin:48px auto;padding:0 18px}
+    .card{background:#0f1625;border:1px solid #26344b;border-radius:20px;padding:24px;box-shadow:0 18px 40px rgba(1,6,14,.35)}
+    h1{margin:0 0 8px;font-size:30px}
+    p{color:#b4bfd2;margin:0 0 16px}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    a.btn{background:#1f7aed;color:#fff;border:none;border-radius:999px;padding:10px 16px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}
+    a.btn.ghost{background:transparent;border:1px solid #385172}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Não foi possível concluir a conexão</h1>
+      <p>${message}</p>
+      <div class="row">
+        <a class="btn" href="/portal">Voltar ao dashboard</a>
+        <a class="btn ghost" href="/portal#connect">Tentar novamente</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 export function setOAuthTokenExchangerForTests(fn: TokenExchanger | null) {
