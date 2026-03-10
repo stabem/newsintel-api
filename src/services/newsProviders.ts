@@ -4,9 +4,106 @@ import { fetchJsonWithRetry } from '../lib/http';
 import { markProviderResult } from '../lib/providerMetrics';
 import { loadSourceRegistry, SourceEntry } from '../lib/sourceRegistry';
 import { itemIdFromUrl, recencyScore, splitCsv } from '../lib/newsUtils';
+import { normalizeNewsItemText } from '../lib/textNormalization';
 import { NewsItem } from '../types/news';
 
 const rssParser = new Parser();
+
+function normalizeImageCandidate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!raw) return null;
+
+  const candidate = raw.startsWith('//') ? `https:${raw}` : raw;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function extractUrlFromValue(value: unknown): string | null {
+  const direct = normalizeImageCandidate(value);
+  if (direct) return direct;
+
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const url = extractUrlFromValue(entry);
+      if (url) return url;
+    }
+    return null;
+  }
+
+  if (!value || typeof value !== 'object') return null;
+
+  const obj = value as Record<string, unknown>;
+  const preferredKeys = ['url', 'href', 'link', 'secure_url', 'src'];
+  for (const key of preferredKeys) {
+    const url = normalizeImageCandidate(obj[key]);
+    if (url) return url;
+  }
+
+  if (typeof obj.type === 'string' && !obj.type.toLowerCase().startsWith('image')) {
+    return null;
+  }
+
+  for (const nested of Object.values(obj)) {
+    const url = extractUrlFromValue(nested);
+    if (url) return url;
+  }
+
+  return null;
+}
+
+function extractImageFromHtml(content: string): string | null {
+  const match = content.match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (!match) return null;
+  return normalizeImageCandidate(match[1]);
+}
+
+export function extractImageUrlFromPayload(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') return null;
+
+  const data = payload as Record<string, unknown>;
+  const knownFields = [
+    data.image_url,
+    data.imageUrl,
+    data.thumbnail_url,
+    data.thumbnailUrl,
+    data.thumbnail,
+    data.image,
+    data['media:content'],
+    data.media_content,
+    data.enclosure,
+    data['media:thumbnail'],
+    data.media_thumbnail,
+    data.socialimage,
+    data['og:image'],
+    data.og_image,
+    data.ogImage,
+    data.openGraph,
+    data.open_graph,
+    data.meta,
+  ];
+
+  for (const candidate of knownFields) {
+    const url = extractUrlFromValue(candidate);
+    if (url) return url;
+  }
+
+  const htmlFallback = [data.content, data['content:encoded'], data.summary]
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => extractImageFromHtml(v))
+    .find((v) => Boolean(v));
+
+  return htmlFallback || null;
+}
+
+export function extractImageUrlFromRssItem(item: unknown): string | null {
+  return extractImageUrlFromPayload(item);
+}
 
 function makeItem(args: {
   title: string;
@@ -24,7 +121,7 @@ function makeItem(args: {
   const reliability = Number(args.source.reliability_score || 0.75);
   const score = 0.6 * reliability + 0.4 * recencyScore(publishedAt, 24);
 
-  return {
+  return normalizeNewsItemText({
     id: itemIdFromUrl(args.url),
     title: args.title,
     summary: (args.summary || '').slice(0, 400),
@@ -41,7 +138,7 @@ function makeItem(args: {
     relevance_score: Number(score.toFixed(4)),
     image_url: args.imageUrl,
     language: args.source.language,
-  };
+  });
 }
 
 async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): Promise<NewsItem[]> {
@@ -62,7 +159,7 @@ async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): 
             source,
             publishedAt: it.isoDate || it.pubDate,
             topics: source.tags,
-            imageUrl: (it as any).enclosure?.url,
+            imageUrl: extractImageUrlFromRssItem(it) || undefined,
           }),
         );
       markProviderResult(`rss:${source.id}`, true);
@@ -131,7 +228,7 @@ async function fetchGdelt(country?: string, topics?: string[], limit = 20): Prom
         source,
         publishedAt: r.seendate,
         topics: topics || [],
-        imageUrl: r.socialimage || undefined,
+        imageUrl: extractImageUrlFromPayload(r) || undefined,
       });
     });
 
@@ -199,8 +296,11 @@ function mockItems(limit: number): NewsItem[] {
 
   return Array.from({ length: Math.max(3, limit) }).map((_, i) =>
     makeItem({
-      title: `Mock headline ${i + 1}`,
-      summary: 'Mock summary for deterministic tests and local fallback.',
+      title: i === 0 ? 'NotÃ­cia de economia nÃ£o para de crescer' : `Mock headline ${i + 1}`,
+      summary:
+        i === 0
+          ? 'Mercado em alta, com Ã¡rvore de oportunidades para inovaÃ§Ã£o.'
+          : 'Mock summary for deterministic tests and local fallback.',
       url: `https://example.com/news/${i + 1}`,
       source,
       publishedAt: new Date(Date.now() - i * 60 * 60 * 1000).toISOString(),

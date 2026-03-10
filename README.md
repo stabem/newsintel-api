@@ -13,6 +13,7 @@ It aggregates news from RSS/GDELT/Guardian, normalizes and filters results, gene
   - Configured RSS sources (`src/config/sources.json`)
   - GDELT API
   - Guardian API (optional API key)
+- UTF-8/mojibake normalization for heterogeneous source text (titles/snippets), preserving already-correct content
 - Profile sync workflows (`manual`, `x-browser`, `x-api`) with async queue jobs
 - Feedback loop (`/briefing/feedback`) to influence ranking over time
 - Operational visibility endpoint (`/ops/status`) for DB/Redis/queue/provider health
@@ -250,6 +251,8 @@ Each returned news item now includes:
 - `image_url`: explicit image URL when available, otherwise explicit `null` fallback
 - `thumbnail_url`: alias of `image_url` for UI components that expect thumbnail naming
 - `focus_score`: normalized numeric score (`0..1`) intended for card sizing/priority
+
+Image enrichment now tries common source metadata (`media:content`, `enclosure`, `media_thumbnail`, `og:image`, plus provider-native image fields). Coverage still varies by source quality/metadata completeness, so `image_url` may legitimately stay `null`.
 
 `focus_score` is derived deterministically from existing signals:
 - relevance (`relevance_score`, normalized)
