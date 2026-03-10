@@ -427,6 +427,11 @@ Linting:
 
 - There is currently no lint script configured in `package.json`.
 
+## VPS + Tunnel runbook
+
+Deploy operacional para VPS com Cloudflare Tunnel e domínio customizado:
+- [`docs/RUNBOOK_VPS_TUNNEL.md`](./docs/RUNBOOK_VPS_TUNNEL.md)
+
 ## Troubleshooting
 
 - `401 unauthorized` on protected endpoints:
