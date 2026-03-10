@@ -515,7 +515,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310q"></script>
+  <script src="/portal.js?v=20260310r"></script>
 </body>
 </html>`;
 
@@ -761,7 +761,14 @@ const js = `(() => {
 
   async function loadFromNews(headers, page = 1) {
     const res = await fetch('/news/search?limit=24&page=' + page + '&lang=pt,en', { headers });
-    if (!res.ok) throw new Error('news_failed_' + res.status);
+    if (!res.ok) {
+      let payload = null;
+      try { payload = await res.json(); } catch {}
+      const err = new Error((payload && payload.message) || ('news_failed_' + res.status));
+      err.status = res.status;
+      err.payload = payload;
+      throw err;
+    }
     const body = await res.json();
     return {
       items: Array.isArray(body && body.items) ? body.items : [],
@@ -821,7 +828,14 @@ const js = `(() => {
         const now = new Date();
         feedMeta.textContent = feedItems.length + ' cards • updated ' + now.toLocaleTimeString();
       }
-    } catch {
+    } catch (error) {
+      if (error && error.status === 429 && feedLoader) {
+        const msg = String((error.payload && error.payload.message) || 'Muitas tentativas. Tente novamente em instantes.');
+        const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
+        const secs = m ? m[1] : null;
+        feedLoader.classList.add('done');
+        feedLoader.innerHTML = '<span>⏳</span><span>Calma, estamos sincronizando. ' + (secs ? ('Tente novamente em ' + secs + 's.') : 'Tente novamente em instantes.') + '</span>';
+      }
       // keep infinite flow alive; next scroll attempt retries
     } finally {
       loadingMore = false;
@@ -891,12 +905,28 @@ const js = `(() => {
       log('Feed refreshed successfully. Scroll down to load more news.');
     } catch (error) {
       if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
-      renderStatusCard(
-        'We could not load your feed',
-        'Check service status and confirm your API key is still valid, then click Refresh feed.',
-        'error'
-      );
-      if (feedMeta) feedMeta.textContent = 'Feed unavailable';
+
+      if (error && error.status === 429) {
+        const msg = String((error.payload && error.payload.message) || 'Rate limit exceeded');
+        const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
+        const secs = m ? m[1] : null;
+        renderStatusCard(
+          'Segura um pouquinho 💙',
+          secs
+            ? ('Recebemos muitas requisições agora. Tenta novamente em ' + secs + ' segundos.')
+            : 'Recebemos muitas requisições agora. Tenta novamente em alguns segundos.',
+          'error'
+        );
+        if (feedMeta) feedMeta.textContent = 'Aguardando janela de requisição';
+      } else {
+        renderStatusCard(
+          'We could not load your feed',
+          'Check service status and confirm your API key is still valid, then click Refresh feed.',
+          'error'
+        );
+        if (feedMeta) feedMeta.textContent = 'Feed unavailable';
+      }
+
       log('Could not load dashboard data. Check API key or service status.\\n\\n' + String((error && error.message) || error));
     }
   }
