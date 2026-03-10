@@ -203,15 +203,19 @@
       trendingList.innerHTML = '<div style="padding:12px 16px; color:var(--muted); font-size:13px;">No trending stories yet</div>';
       return;
     }
+    const maxScore = Math.max(...topItems.map(item => Number(item.focus_score || 0)), 0.01);
     trendingList.innerHTML = topItems.map((item, i) => {
       const source = escapeHtml(item.source_name || item.source || 'News');
-      const title = escapeHtml((item.title || '').slice(0, 60));
-      const score = (Number(item.focus_score || 0) * 100).toFixed(0);
+      const title = escapeHtml((item.title || '').slice(0, 55));
+      const rawScore = Number(item.focus_score || 0);
+      const score = (rawScore * 100).toFixed(0);
+      const barWidth = Math.max(8, (rawScore / maxScore) * 100).toFixed(0);
       return (
         '<div class="trending-item" onclick="window.open(\'' + escapeHtml(item.url || '#') + '\',\'_blank\')">' +
           '<span class="trending-label">' + (i + 1) + ' · ' + source + '</span>' +
           '<span class="trending-title">' + title + '</span>' +
-          '<span class="trending-count">' + score + '% focus score</span>' +
+          '<div class="trending-score-bar"><div class="trending-score-fill" style="width:' + barWidth + '%"></div></div>' +
+          '<span class="trending-count">' + score + '% relevance</span>' +
         '</div>'
       );
     }).join('');
