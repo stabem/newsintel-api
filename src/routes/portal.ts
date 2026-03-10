@@ -145,25 +145,35 @@ const html = `<!doctype html>
     .dashboard-grid {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 10px;
-      grid-auto-rows: 78px;
+      gap: 12px;
+      grid-auto-rows: 82px;
     }
     .news-card {
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
-      border-radius: 16px;
-      border: 1px solid #293141;
+      border-radius: 18px;
+      border: 1px solid #2f3a4c;
       background: #121722;
       overflow: hidden;
-      min-height: 120px;
+      min-height: 130px;
+      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .news-card:hover {
+      transform: translateY(-1px);
+      border-color: #42526e;
+      box-shadow: 0 16px 35px rgba(5, 10, 18, .35);
+    }
+    .news-card:focus-within {
+      border-color: #4f8cff;
+      box-shadow: 0 0 0 3px rgba(79, 140, 255, .2);
     }
     .news-card::before {
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(5,8,12,0.05) 0%, rgba(5,8,12,0.86) 74%, rgba(5,8,12,0.97) 100%);
+      background: linear-gradient(180deg, rgba(5,8,12,0.1) 0%, rgba(5,8,12,0.85) 70%, rgba(5,8,12,0.98) 100%);
       z-index: 1;
       pointer-events: none;
     }
@@ -173,28 +183,30 @@ const html = `<!doctype html>
       width: 100%;
       height: 100%;
       object-fit: cover;
-      filter: saturate(0.92) contrast(1.05);
+      filter: saturate(0.9) contrast(1.04);
     }
     .news-fallback {
       position: absolute;
       inset: 0;
       display: grid;
       place-items: center;
-      color: #7f8ca3;
+      color: #8a97ad;
       font-size: 12px;
       background: radial-gradient(circle at 20% 10%, #20304a 0%, #151a22 42%, #0f1319 100%);
     }
     .news-content {
       position: relative;
       z-index: 2;
-      padding: 12px;
+      padding: 14px;
       display: grid;
-      gap: 6px;
+      gap: 8px;
     }
     .news-title {
       margin: 0;
       font-size: 15px;
-      line-height: 1.25;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      line-height: 1.32;
       display: -webkit-box;
       -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
@@ -203,23 +215,63 @@ const html = `<!doctype html>
     .news-meta {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
-      color: #b7c0d1;
+      color: #bdc7d9;
       font-size: 12px;
     }
+    .news-source {
+      opacity: .88;
+      font-weight: 500;
+    }
+    .news-divider {
+      opacity: .55;
+      font-size: 10px;
+    }
     .pill {
-      border: 1px solid #31405a;
+      border: 1px solid #344764;
       border-radius: 999px;
       padding: 2px 8px;
       font-size: 11px;
-      color: #d9e2f1;
-      background: rgba(18,24,36,.55);
-      backdrop-filter: blur(4px);
+      font-weight: 650;
+      color: #e0e8f7;
+      background: rgba(18,24,36,.45);
+      backdrop-filter: blur(3px);
     }
-    .span-a { grid-column: span 3; grid-row: span 2; }
-    .span-b { grid-column: span 6; grid-row: span 3; }
-    .span-c { grid-column: span 4; grid-row: span 2; }
-    .span-d { grid-column: span 8; grid-row: span 4; }
+    .bucket-hero {
+      grid-column: span 8;
+      grid-row: span 4;
+      min-height: 320px;
+    }
+    .bucket-hero .news-title {
+      font-size: 23px;
+      line-height: 1.16;
+      -webkit-line-clamp: 4;
+    }
+    .bucket-hero .news-content {
+      padding: 18px;
+      gap: 10px;
+    }
+    .bucket-medium {
+      grid-column: span 4;
+      grid-row: span 3;
+      min-height: 240px;
+    }
+    .bucket-medium .news-title {
+      font-size: 18px;
+      line-height: 1.22;
+      -webkit-line-clamp: 3;
+    }
+    .bucket-small {
+      grid-column: span 3;
+      grid-row: span 2;
+      min-height: 170px;
+    }
+    .bucket-small .news-title {
+      font-size: 14px;
+      line-height: 1.3;
+      -webkit-line-clamp: 2;
+    }
 
     .empty {
       border: 1px dashed #334155;
@@ -247,9 +299,9 @@ const html = `<!doctype html>
       .left .label, .brand span { display:none; }
       .nav-item { justify-content:center; }
       .dashboard-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-      .span-b { grid-column: span 4; }
-      .span-c { grid-column: span 4; }
-      .span-d { grid-column: span 8; }
+      .bucket-hero { grid-column: span 8; }
+      .bucket-medium { grid-column: span 4; }
+      .bucket-small { grid-column: span 4; }
     }
 
     @media (max-width: 760px) {
@@ -263,16 +315,20 @@ const html = `<!doctype html>
       .dashboard-grid {
         grid-template-columns: 1fr;
         grid-auto-rows: auto;
+        gap: 10px;
       }
       .news-card,
-      .span-a,
-      .span-b,
-      .span-c,
-      .span-d {
+      .bucket-hero,
+      .bucket-medium,
+      .bucket-small {
         grid-column: span 1;
         grid-row: auto;
-        min-height: 220px;
+        min-height: 200px;
       }
+      .bucket-hero .news-title { font-size: 19px; }
+      .bucket-medium .news-title { font-size: 17px; }
+      .bucket-small .news-title { font-size: 16px; }
+      .news-content { padding: 13px; }
       .topbar { flex-wrap: wrap; }
     }
   </style>
@@ -304,7 +360,7 @@ const html = `<!doctype html>
       <header class="topbar">
         <div>
           <div class="title">Portal v2 Dashboard</div>
-          <div class="muted">Cards ponderados por focus_score com prioridade para sinais mais fortes.</div>
+          <div class="muted">Hierarquia visual hero / medium / small baseada em focus_score para leitura rápida.</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <div class="quick"><span id="healthDot" class="status-dot"></span><span id="healthText">Checking service...</span></div>
@@ -330,8 +386,8 @@ const html = `<!doctype html>
 
       <section id="view-dashboard" class="view">
         <div class="panel">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-            <strong>News Feed</strong>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+            <strong style="font-size:16px; letter-spacing:-0.01em;">News Feed</strong>
             <span id="feedMeta" class="muted">No data loaded yet</span>
           </div>
           <div id="dashboardGrid" class="dashboard-grid" aria-live="polite"></div>
@@ -376,7 +432,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310d"></script>
+  <script src="/portal.js?v=20260310e"></script>
 </body>
 </html>`;
 
@@ -441,11 +497,13 @@ const js = `(() => {
     }
   }
 
-  function scoreToSpan(score) {
-    if (score >= 0.82) return 'span-d';
-    if (score >= 0.66) return 'span-b';
-    if (score >= 0.46) return 'span-c';
-    return 'span-a';
+  function getCardBucket(index, total) {
+    const heroCount = total >= 8 ? 2 : 1;
+    const mediumCount = total >= 12 ? 4 : total >= 7 ? 3 : total >= 4 ? 2 : 1;
+
+    if (index < heroCount) return 'bucket-hero';
+    if (index < heroCount + mediumCount) return 'bucket-medium';
+    return 'bucket-small';
   }
 
   function escapeHtml(input) {
@@ -457,16 +515,21 @@ const js = `(() => {
       .replace(/'/g, '&#039;');
   }
 
+  function renderStatusCard(message) {
+    if (!dashboardGrid) return;
+    dashboardGrid.innerHTML = '<div class="empty" style="grid-column:1/-1">' + escapeHtml(message) + '</div>';
+  }
+
   function renderCards(items) {
     if (!dashboardGrid) return;
 
     if (!items.length) {
-      dashboardGrid.innerHTML = '<div class="empty" style="grid-column:1/-1">No news yet. Add API key and refresh.</div>';
+      renderStatusCard('No news yet. Add API key and refresh.');
       return;
     }
 
     dashboardGrid.innerHTML = items
-      .map((item) => {
+      .map((item, index) => {
         const title = escapeHtml(item.title || 'Untitled');
         const source = escapeHtml(item.source || 'unknown');
         const section = escapeHtml(item.section || 'general');
@@ -474,20 +537,21 @@ const js = `(() => {
         const scoreLabel = (score * 100).toFixed(0) + '% focus';
         const image = item.image_url || item.thumbnail_url || null;
         const href = item.url ? String(item.url) : '#';
-        const span = scoreToSpan(score);
+        const bucket = getCardBucket(index, items.length);
 
         const media = image
           ? '<img class="news-bg" src="' + escapeHtml(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
           : '<div class="news-fallback">No image available</div>';
 
         return (
-          '<article class="news-card ' + span + '">' +
+          '<article class="news-card ' + bucket + '">' +
             media +
             '<a class="news-content" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' +
               '<h3 class="news-title">' + title + '</h3>' +
               '<div class="news-meta">' +
                 '<span class="pill">' + scoreLabel + '</span>' +
-                '<span>' + source + '</span>' +
+                '<span class="news-source">' + source + '</span>' +
+                '<span class="news-divider">•</span>' +
                 '<span>' + section + '</span>' +
               '</div>' +
             '</a>' +
@@ -522,7 +586,7 @@ const js = `(() => {
   async function refreshDashboard() {
     const key = getApiKey();
     if (!key) {
-      renderCards([]);
+      renderStatusCard('Connect first to load personalized feed.');
       if (feedMeta) feedMeta.textContent = 'Connect first to load personalized feed';
       log('No API key found in local cache. Connect with X first.');
       return;
@@ -531,6 +595,9 @@ const js = `(() => {
     const headers = {
       Authorization: 'Bearer ' + key,
     };
+
+    if (feedMeta) feedMeta.textContent = 'Loading feed...';
+    renderStatusCard('Loading feed...');
 
     try {
       let items = [];
@@ -553,7 +620,8 @@ const js = `(() => {
 
       log('Dashboard refreshed with data-weighted cards.');
     } catch (error) {
-      renderCards([]);
+      renderStatusCard('Could not load feed. Check API key and service status, then try Refresh.');
+      if (feedMeta) feedMeta.textContent = 'Could not load feed';
       log('Could not load dashboard data. Check API key or service status.\\n\\n' + String((error && error.message) || error));
     }
   }
@@ -627,7 +695,7 @@ const js = `(() => {
   document.getElementById('clearCachedKey')?.addEventListener('click', () => {
     try { localStorage.removeItem('newsintel_api_key'); } catch {}
     updateCachedKeyUi();
-    renderCards([]);
+    renderStatusCard('Cached key removed. Connect with X to load personalized feed.');
     log('Cached key cleared from this browser.');
   });
 

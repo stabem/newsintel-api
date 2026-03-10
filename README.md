@@ -122,6 +122,7 @@ What changed in v2:
 - Dark modern shell with functional left menu: **Connect**, **Dashboard**, **API Key**, **Settings**
 - Header with quick service status (`/healthz`) and manual **Refresh**
 - Data-weighted, treemap-like card grid sorted by `focus_score` (highest first)
+- Portal polish (issue #42): stronger **hero / medium / small** hierarchy, cleaner metadata, premium spacing/contrast, and smoother hover/focus states
 - Supports `image_url`/`thumbnail_url` when present, with graceful visual fallback when absent
 - Responsive behavior for desktop/tablet/mobile
 - Local API key cache flow remains intact (`newsintel_api_key` in browser localStorage)
