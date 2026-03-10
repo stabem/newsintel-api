@@ -278,6 +278,30 @@ const html = `<!doctype html>
     .status-title { font-size: 15px; font-weight: 650; color: #e5eaf3; }
     .status-help { color: var(--muted); font-size: 13px; max-width: 540px; }
 
+    .feed-loader {
+      display: none;
+      margin: 12px auto 0;
+      width: fit-content;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #0f141d;
+    }
+    .feed-loader.active { display: inline-flex; }
+    .feed-loader .spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 2px solid #3b4a63;
+      border-top-color: #9bb6e5;
+      animation: spin .75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
     .setting-row {
       display: flex;
       justify-content: space-between;
@@ -382,6 +406,10 @@ const html = `<!doctype html>
             <span id="feedMeta" class="muted">Connect with X to load your feed</span>
           </div>
           <div id="dashboardGrid" class="dashboard-grid" aria-live="polite"></div>
+          <div id="feedLoader" class="feed-loader" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Loading more news...</span>
+          </div>
         </div>
       </section>
 
@@ -423,7 +451,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310g"></script>
+  <script src="/portal.js?v=20260310h"></script>
 </body>
 </html>`;
 
@@ -434,6 +462,7 @@ const js = `(() => {
   const dashboardGrid = document.getElementById('dashboardGrid');
   const feedMeta = document.getElementById('feedMeta');
   const autoRefresh = document.getElementById('autoRefresh');
+  const feedLoader = document.getElementById('feedLoader');
 
   let refreshTimer = null;
 
@@ -593,6 +622,7 @@ const js = `(() => {
     const headers = { Authorization: 'Bearer ' + key };
 
     loadingMore = true;
+    if (feedLoader) feedLoader.classList.add('active');
     try {
       const page = feedPage + 1;
       const next = await loadFromNews(headers, page);
@@ -619,6 +649,7 @@ const js = `(() => {
       feedHasMore = false;
     } finally {
       loadingMore = false;
+      if (feedLoader) feedLoader.classList.remove('active');
     }
   }
 
