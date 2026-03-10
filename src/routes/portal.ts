@@ -518,7 +518,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310s"></script>
+  <script src="/portal.js?v=20260310t"></script>
 </body>
 </html>`;
 
@@ -616,6 +616,7 @@ const js = `(() => {
   let feedPage = 1;
   let feedHasMore = true;
   let loadingMore = false;
+  let authBlocked = false;
   let consecutiveNoopLoads = 0;
   const seenIds = new Set();
 
@@ -803,7 +804,7 @@ const js = `(() => {
   }
 
   async function loadMoreNews() {
-    if (loadingMore) return;
+    if (loadingMore || authBlocked) return;
 
     const key = getApiKey();
     if (!key) return;
@@ -854,8 +855,17 @@ const js = `(() => {
         const now = new Date();
         feedMeta.textContent = feedItems.length + ' cards • updated ' + now.toLocaleTimeString();
       }
+      authBlocked = false;
     } catch (error) {
-      if (error && error.status === 429 && feedLoader) {
+      if (error && error.status === 401) {
+        authBlocked = true;
+        consecutiveNoopLoads = 3;
+        renderConnectRequiredCard(
+          'Sua sessão expirou',
+          'Para continuar com o feed personalizado, reconecte sua conta X.'
+        );
+        if (feedMeta) feedMeta.textContent = 'Reconexão necessária';
+      } else if (error && error.status === 429 && feedLoader) {
         const msg = String((error.payload && error.payload.message) || 'Muitas tentativas. Tente novamente em instantes.');
         const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
         const secs = m ? m[1] : null;
@@ -874,7 +884,7 @@ const js = `(() => {
       }
 
       const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 900;
-      if (nearBottom && consecutiveNoopLoads < 3) {
+      if (nearBottom && consecutiveNoopLoads < 3 && !authBlocked) {
         setTimeout(() => {
           loadMoreNews().catch(() => {});
         }, 180);
@@ -885,16 +895,18 @@ const js = `(() => {
   async function refreshDashboard() {
     const key = getApiKey();
     if (!key) {
-      renderStatusCard(
-        'Connect with X to unlock your feed',
-        'Open the Connect tab, finish X authorization, then come back and click Refresh feed.',
-        'empty'
+      authBlocked = true;
+      renderConnectRequiredCard(
+        'Conecte sua conta X',
+        'Conecte uma vez para liberar seu feed personalizado.'
       );
       if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
       if (feedMeta) feedMeta.textContent = 'Connect with X first';
       log('No API key found in local cache. Connect with X first.');
       return;
     }
+
+    authBlocked = false;
 
     const headers = {
       Authorization: 'Bearer ' + key,
