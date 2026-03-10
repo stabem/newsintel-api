@@ -45,5 +45,29 @@
     "reliability_score": 0.84,
     "enabled": true,
     "tags": ["brazil", "breaking", "politics"]
+  },
+  {
+    "id": "g1-brasil",
+    "name": "G1 Brasil",
+    "homepage_url": "https://g1.globo.com",
+    "rss_url": "https://g1.globo.com/rss/g1/",
+    "country_code": "BR",
+    "language": "pt",
+    "bias_label": "center",
+    "reliability_score": 0.86,
+    "enabled": true,
+    "tags": ["brazil", "breaking", "politics", "economy"]
+  },
+  {
+    "id": "uol-noticias",
+    "name": "UOL Notícias",
+    "homepage_url": "https://noticias.uol.com.br",
+    "rss_url": "https://rss.uol.com.br/feed/noticias.xml",
+    "country_code": "BR",
+    "language": "pt",
+    "bias_label": "center",
+    "reliability_score": 0.8,
+    "enabled": true,
+    "tags": ["brazil", "breaking", "politics", "economy"]
   }
 ]
