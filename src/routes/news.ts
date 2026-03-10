@@ -4,7 +4,7 @@ import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
 import { fetchNewsBatch } from '../services/newsProviders';
 import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
 import { fetchXFollowingSignalsAsNews } from '../services/xSignals';
-import { applyBasicFilters, dedupNewsItems, splitCsv, stableSortByRelevance } from '../lib/newsUtils';
+import { applyBasicFilters, computeFocusScore, dedupNewsItems, splitCsv, stableSortByRelevance } from '../lib/newsUtils';
 import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 import { fetchStoredNewsPage, persistNewsItems } from '../lib/newsStore';
@@ -152,12 +152,15 @@ export async function newsRoutes(app: FastifyInstance) {
       title: item.title,
       url: item.url,
       source: item.source_name || item.source_id,
+      source_name: item.source_name || item.source_id,
       published_at: item.published_at,
       image_url: item.image_url || null,
       summary: item.summary || null,
       topics: item.topics || [],
       country: item.country_code || null,
       language: item.language || null,
+      relevance_score: item.relevance_score || 0,
+      focus_score: computeFocusScore(item),
     }));
 
     const total = Math.max(1, items.length);
