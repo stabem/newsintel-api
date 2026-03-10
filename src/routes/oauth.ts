@@ -53,7 +53,7 @@ function getTokenExchanger(): TokenExchanger {
   if (tokenExchanger) return tokenExchanger;
 
   return async ({ code, codeVerifier, redirectUri }) => {
-    const body = new URLSearchParams({
+    const bodyBase = new URLSearchParams({
       grant_type: 'authorization_code',
       code,
       redirect_uri: redirectUri,
@@ -61,13 +61,41 @@ function getTokenExchanger(): TokenExchanger {
       client_id: config.xOAuthClientId,
     });
 
-    if (config.xOAuthClientSecret) body.set('client_secret', config.xOAuthClientSecret);
+    const sendTokenRequest = async (headers: Record<string, string>, body: URLSearchParams) => {
+      return fetch(config.xOAuthTokenUrl, {
+        method: 'POST',
+        headers,
+        body: body.toString(),
+      });
+    };
 
-    const res = await fetch(config.xOAuthTokenUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
+    let res;
+
+    if (config.xOAuthClientSecret) {
+      // Confidential client flow preferred by many OAuth providers (including X):
+      // client credentials via HTTP Basic auth.
+      const basic = Buffer.from(`${config.xOAuthClientId}:${config.xOAuthClientSecret}`).toString('base64');
+      res = await sendTokenRequest(
+        {
+          'content-type': 'application/x-www-form-urlencoded',
+          authorization: `Basic ${basic}`,
+        },
+        new URLSearchParams(bodyBase),
+      );
+
+      // Fallback: some app configs behave like public clients (PKCE only, no secret auth).
+      if (!res.ok && (res.status === 400 || res.status === 401)) {
+        res = await sendTokenRequest(
+          { 'content-type': 'application/x-www-form-urlencoded' },
+          new URLSearchParams(bodyBase),
+        );
+      }
+    } else {
+      res = await sendTokenRequest(
+        { 'content-type': 'application/x-www-form-urlencoded' },
+        new URLSearchParams(bodyBase),
+      );
+    }
 
     if (!res.ok) throw new Error(`token_exchange_failed:${res.status}`);
     return (await res.json()) as TokenExchangeResult;
@@ -255,8 +283,14 @@ export async function oauthRoutes(app: FastifyInstance) {
       return reply.type('text/html; charset=utf-8').send(
         successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),
       );
-    } catch (error) {
-      request.log.error({ code: 'x_oauth_callback_failed' }, 'x_oauth_callback_failed');
+    } catch (error: any) {
+      request.log.error(
+        {
+          code: 'x_oauth_callback_failed',
+          reason: String(error?.message || 'unknown_error').slice(0, 140),
+        },
+        'x_oauth_callback_failed',
+      );
       return reply.code(502).type('text/html; charset=utf-8').send(errorPage('Could not complete X authorization. Please retry.'));
     }
   });
