@@ -101,6 +101,35 @@ npm run migrate:up
 npm run dev
 ```
 
+## Web Portal
+
+A lightweight self-service dashboard is available at:
+
+- `GET /portal` (HTML)
+- `GET /portal.js` (client controller script)
+
+It is served directly by Fastify (no heavy frontend framework) and includes:
+
+- Status cards (`/healthz`, `/readyz`)
+- API key management (`POST /keys`, `GET /keys`, `POST /keys/:id/revoke`)
+- OAuth bootstrap (`POST /oauth/x/start`)
+- Profile sync controls (`POST /profile/sync`, `GET /profile/sync`, `GET /profile/sync/:id`)
+- Briefing preview (`GET /briefing`)
+
+### How to use
+
+1. Start API (`npm run dev`) and open `http://localhost:8090/portal`
+2. Insert a valid **base bearer key** (from `API_KEYS`) and optional `x-workspace-id` (this is an explicit client-side bootstrap step)
+3. Click **Create key** to mint a scoped dynamic key
+4. The portal automatically stores and uses the generated key for subsequent authenticated calls
+5. Use OAuth / Sync / Briefing blocks to run the flow end-to-end
+
+Security notes:
+
+- Keys are stored only in browser `localStorage` for your own session convenience (`ni.portal.key`, `ni.portal.workspace`)
+- Plaintext dynamic key is shown only right after creation (API contract)
+- Do not use production admin/ops secrets in shared browsers
+
 ## Environment Variables
 
 Based on `.env.example`:
