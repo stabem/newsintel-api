@@ -34,7 +34,7 @@ function unwrapKnownRedirectUrl(raw: string): string {
 const memoryCache = new Map<string, { expiresAt: number; value: Enrichment }>();
 
 function cacheKey(url: string): string {
-  return `news:enrich:v1:${createHash('sha1').update(url).digest('hex')}`;
+  return `news:enrich:v2:${createHash('sha1').update(url).digest('hex')}`;
 }
 
 function isPublicHttpUrl(raw: string): boolean {
@@ -94,7 +94,7 @@ function extractOpenGraph(html: string): Enrichment {
 }
 
 async function readRedis(key: string): Promise<Enrichment | null> {
-  if (!config.redisUrl) return null;
+  if (!config.redisUrl || process.env.NODE_ENV === 'test' || Boolean(process.env.TAP)) return null;
   try {
     const redis = getRedis();
     await redis.connect();
@@ -111,7 +111,8 @@ async function readRedis(key: string): Promise<Enrichment | null> {
 }
 
 async function writeRedis(key: string, value: Enrichment): Promise<void> {
-  if (!config.redisUrl) return;
+  if (!config.redisUrl || process.env.NODE_ENV === 'test' || Boolean(process.env.TAP)) return;
+  if (!value.imageUrl && !value.ogTitle) return;
   try {
     const redis = getRedis();
     await redis.connect();
@@ -159,7 +160,7 @@ async function resolveEnrichment(url: string): Promise<Enrichment> {
   if (memo && memo.expiresAt > now) return memo.value;
 
   const redisHit = await readRedis(key);
-  if (redisHit) {
+  if (redisHit && (redisHit.imageUrl || redisHit.ogTitle)) {
     memoryCache.set(key, {
       expiresAt: now + config.imageEnrichmentCacheTtlSec * 1000,
       value: redisHit,
@@ -168,11 +169,13 @@ async function resolveEnrichment(url: string): Promise<Enrichment> {
   }
 
   const value = await enrichFromUrl(url);
-  memoryCache.set(key, {
-    expiresAt: now + config.imageEnrichmentCacheTtlSec * 1000,
-    value,
-  });
-  await writeRedis(key, value);
+  if (value.imageUrl || value.ogTitle) {
+    memoryCache.set(key, {
+      expiresAt: now + config.imageEnrichmentCacheTtlSec * 1000,
+      value,
+    });
+    await writeRedis(key, value);
+  }
   return value;
 }
 
