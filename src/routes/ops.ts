@@ -58,7 +58,8 @@ export async function opsRoutes(app: FastifyInstance) {
       const db = getDbPool();
       await db.query('SELECT 1');
       dbOk = true;
-    } catch {
+    } catch (err) {
+      console.warn('[ops] database health check failed', err);
       dbOk = false;
     }
 
@@ -69,12 +70,13 @@ export async function opsRoutes(app: FastifyInstance) {
         if ((redis as any).status === 'wait') {
           await redis.connect();
         }
-      } catch {
-        // ignore connect race/already-open errors
+      } catch (err) {
+        console.warn('[ops] redis connect race/already-open error', err);
       }
       const pong = await redis.ping();
       redisOk = pong === 'PONG';
-    } catch {
+    } catch (err) {
+      console.warn('[ops] redis health check failed', err);
       redisOk = false;
     }
 
@@ -82,7 +84,8 @@ export async function opsRoutes(app: FastifyInstance) {
     try {
       const boss = await getBoss();
       queueOk = Boolean(boss);
-    } catch {
+    } catch (err) {
+      console.warn('[ops] queue health check failed', err);
       queueOk = false;
     }
 

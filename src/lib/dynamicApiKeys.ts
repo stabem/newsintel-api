@@ -1,5 +1,8 @@
-import crypto, { randomUUID } from 'node:crypto';
+import crypto, { randomUUID, scrypt } from 'node:crypto';
+import { promisify } from 'node:util';
 import { getDbPool } from './db';
+
+const scryptAsync = promisify(scrypt);
 
 export type DynamicApiKeyRecord = {
   id: string;
@@ -34,8 +37,9 @@ function buildPlaintextKey(publicId: string, secret: string) {
   return `${KEY_PREFIX}_${publicId}_${secret}`;
 }
 
-function hashApiKey(plaintextKey: string, salt: string) {
-  return crypto.scryptSync(plaintextKey, salt, 64).toString('hex');
+async function hashApiKey(plaintextKey: string, salt: string) {
+  const derived = (await scryptAsync(plaintextKey, salt, 64)) as Buffer;
+  return derived.toString('hex');
 }
 
 function secureEqualHex(aHex: string, bHex: string) {
@@ -84,7 +88,7 @@ export async function createDynamicApiKey(input: { workspaceId: string; userKey:
   const keyPrefix = `${KEY_PREFIX}_${publicId}`;
   const plaintext = buildPlaintextKey(publicId, makeSecret());
   const keySalt = crypto.randomBytes(16).toString('hex');
-  const keyHash = hashApiKey(plaintext, keySalt);
+  const keyHash = await hashApiKey(plaintext, keySalt);
 
   const record: DynamicApiKeyRecord = {
     id,
@@ -122,8 +126,8 @@ export async function createDynamicApiKey(input: { workspaceId: string; userKey:
         record.name,
       ],
     );
-  } catch {
-    // fallback already persisted in-memory
+  } catch (err) {
+    console.warn('[dynamicApiKeys] createDynamicApiKey: DB write failed, falling back to in-memory', (err as Error)?.message);
   }
 
   return {
@@ -151,7 +155,8 @@ export async function listDynamicApiKeys(workspaceId: string, userKey?: string) 
     query += ' ORDER BY created_at DESC';
     const res = await db.query(query, params);
     return res.rows.map((row) => toPublicMeta(row as DynamicApiKeyRecord));
-  } catch {
+  } catch (err) {
+    console.warn('[dynamicApiKeys] listDynamicApiKeys database unavailable, using in-memory fallback', err);
     return [...inMemoryKeys.values()]
       .filter((row) => row.workspace_id === workspaceId && (!userKey || row.user_key === userKey))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
@@ -181,8 +186,8 @@ export async function revokeDynamicApiKey(input: { id: string; workspaceId: stri
     );
 
     if (res.rows[0]) return toPublicMeta(res.rows[0] as DynamicApiKeyRecord);
-  } catch {
-    // fallback handled below
+  } catch (err) {
+    console.warn('[dynamicApiKeys] revokeDynamicApiKey database update failed, using in-memory fallback', err);
   }
 
   const updated = inMemoryKeys.get(input.id);
@@ -216,15 +221,16 @@ export async function isValidDynamicApiKey(input: { token: string; workspaceId: 
 
     const row = res.rows[0] as DynamicApiKeyRecord | undefined;
     if (!row || row.status !== 'active' || row.revoked_at) return false;
-    const candidateHash = hashApiKey(input.token, row.key_salt);
+    const candidateHash = await hashApiKey(input.token, row.key_salt);
     return secureEqualHex(candidateHash, row.key_hash);
-  } catch {
+  } catch (err) {
+    console.warn('[dynamicApiKeys] isValidDynamicApiKey database unavailable, using in-memory fallback', err);
     const mem = [...inMemoryKeys.values()].find(
       (row) => row.workspace_id === input.workspaceId && row.key_prefix === parsed.keyPrefix,
     );
 
     if (!mem || mem.status !== 'active' || mem.revoked_at) return false;
-    const candidateHash = hashApiKey(input.token, mem.key_salt);
+    const candidateHash = await hashApiKey(input.token, mem.key_salt);
     return secureEqualHex(candidateHash, mem.key_hash);
   }
 }

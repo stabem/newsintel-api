@@ -109,7 +109,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
     });
 
     assert.equal(invalidKey.statusCode, 401);
-    assert.equal(invalidKey.json().error, 'unauthorized');
+    assert.equal(invalidKey.json().error.code, 'unauthorized');
 
     const revoked = await inject({
       method: 'POST',
@@ -129,7 +129,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
     });
 
     assert.equal(revokedKeyAccess.statusCode, 401);
-    assert.equal(revokedKeyAccess.json().error, 'unauthorized');
+    assert.equal(revokedKeyAccess.json().error.code, 'unauthorized');
   } finally {
     await app.close();
   }

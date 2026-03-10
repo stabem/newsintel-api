@@ -8,7 +8,13 @@ export async function getBoss() {
   if (!boss) {
     const PgBossCtor: any =
       (PgBossModule as any).PgBoss || (PgBossModule as any).default || PgBossModule;
-    boss = new PgBossCtor({ connectionString: config.databaseUrl });
+    boss = new PgBossCtor({
+      connectionString: config.databaseUrl,
+      retentionDays: 7,
+      archiveCompletedAfterSeconds: 86_400,
+      deleteAfterDays: 14,
+      expireInMinutes: 15,
+    });
     boss.on('error', (err: unknown) => {
       // eslint-disable-next-line no-console
       console.error('[queue] pg-boss error', err);

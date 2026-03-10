@@ -78,7 +78,8 @@ export async function getFeedbackBoost(userKey: string): Promise<FeedbackBoost> 
     }
 
     return { sourceBoost, topicBoost };
-  } catch {
+  } catch (err) {
+    console.warn('[feedbackModel] getFeedbackBoost database query failed', err);
     return { sourceBoost: {}, topicBoost: {} };
   }
 }

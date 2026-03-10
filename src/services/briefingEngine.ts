@@ -207,7 +207,8 @@ async function getCached(key: string): Promise<BriefingEnvelope | null> {
     const parsed = finalizeBriefingPayload(JSON.parse(raw) as BriefingEnvelope);
     parsed.cache_hit = true;
     return parsed;
-  } catch {
+  } catch (err) {
+    console.warn('[briefingEngine] getCached redis read failed', err);
     return null;
   }
 }
@@ -217,8 +218,8 @@ async function setCached(key: string, payload: BriefingEnvelope): Promise<void> 
     const redis = getRedis();
     await redis.connect();
     await redis.set(key, JSON.stringify(payload), 'EX', config.briefingCacheTtlSec);
-  } catch {
-    // no-op cache fallback
+  } catch (err) {
+    console.warn('[briefingEngine] setCached redis write failed', err);
   }
 }
 

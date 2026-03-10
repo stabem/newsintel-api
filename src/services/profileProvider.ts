@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
-import { splitCsv } from '../lib/newsUtils';
 import { NormalizedProfile, TopicSignal } from '../types/profile';
 import { XApiGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
 
@@ -120,8 +119,8 @@ async function fetchTimelineTextFromNitter(xUsername: string): Promise<string> {
         .join(' ')
         .trim();
       if (text.length > 20) return text;
-    } catch {
-      // try next mirror
+    } catch (err) {
+      console.warn(`[profileProvider] fetchTimelineTextFromNitter failed for ${base}`, err);
     }
   }
   return '';
@@ -165,8 +164,8 @@ async function upsertProfile(profile: NormalizedProfile): Promise<void> {
         profile.last_synced_at || null,
       ],
     );
-  } catch {
-    // best-effort
+  } catch (err) {
+    console.warn('[profileProvider] upsertProfile database write failed', err);
   }
 }
 
@@ -182,8 +181,8 @@ async function insertSignals(userKey: string, provider: string, profile: Normali
         [randomUUID(), userKey, provider, t.label, JSON.stringify(t)],
       );
     }
-  } catch {
-    // best-effort
+  } catch (err) {
+    console.warn('[profileProvider] insertSignals database write failed', err);
   }
 }
 
@@ -195,8 +194,8 @@ async function getBaselineFollowIds(userKey: string): Promise<string[]> {
       [userKey],
     );
     if (res.rows[0]?.follow_ids) return res.rows[0].follow_ids as string[];
-  } catch {
-    // no-op
+  } catch (err) {
+    console.warn('[profileProvider] getBaselineFollowIds database read failed', err);
   }
   return [];
 }
@@ -246,8 +245,8 @@ async function persistSocialGraphSyncRun(input: {
         [input.userKey, followIds],
       );
     }
-  } catch {
-    // best-effort
+  } catch (err) {
+    console.warn('[profileProvider] persistSocialGraphSyncRun database write failed', err);
   }
 }
 
@@ -337,8 +336,8 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
         last_synced_at: r.last_synced_at ? new Date(r.last_synced_at).toISOString() : null,
       });
     }
-  } catch {
-    // fallback below
+  } catch (err) {
+    console.warn('[profileProvider] getProfile database read failed, using default profile', err);
   }
   return defaultProfile(userKey);
 }
@@ -435,7 +434,8 @@ export async function getLatestFollowingSnapshot(userKey: string): Promise<{ fol
     const snapshot = res.rows?.[0]?.snapshot as { follows?: XFollowUser[] } | undefined;
     const follows = Array.isArray(snapshot?.follows) ? snapshot!.follows! : [];
     return { follows };
-  } catch {
+  } catch (err) {
+    console.warn('[profileProvider] getLatestFollowingSnapshot database read failed', err);
     return { follows: [] };
   }
 }
@@ -467,11 +467,8 @@ export async function getFollowingInterestSignals(userKey: string): Promise<{ ke
       .map(([k]) => k);
 
     return { keywords, count: follows.length };
-  } catch {
+  } catch (err) {
+    console.warn('[profileProvider] getFollowingInterestSignals failed', err);
     return { keywords: [], count: 0 };
   }
-}
-
-export function parseTopicsFromQuery(raw?: string): string[] {
-  return splitCsv(raw);
 }
