@@ -143,12 +143,24 @@ function portalLikePage(title: string, body: string, actionsHtml: string, extraS
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NewsIntel Portal</title>
   <style>
-    :root { color-scheme: dark; }
+    :root {
+      color-scheme: dark;
+      --bg-0: #070b13;
+      --bg-1: #0b1019;
+      --bg-2: #121c2c;
+      --surface: #0f1624;
+      --line: #243247;
+      --text: #e8edf7;
+      --muted: #b7c3d9;
+      --muted-2: #95a4be;
+      --primary: #1f7aed;
+      --primary-line: #385172;
+    }
     body {
       margin: 0;
       min-height: 100vh;
-      background: radial-gradient(circle at 20% 0%, #121c2c 0%, #0b1019 45%, #070b13 100%);
-      color: #e8edf7;
+      background: radial-gradient(circle at 20% 0%, var(--bg-2) 0%, var(--bg-1) 45%, var(--bg-0) 100%);
+      color: var(--text);
       font-family: Inter, system-ui, sans-serif;
       display: grid;
       place-items: center;
@@ -157,19 +169,19 @@ function portalLikePage(title: string, body: string, actionsHtml: string, extraS
     .shell {
       width: min(860px, 100%);
       border-radius: 22px;
-      border: 1px solid #243247;
-      background: #0f1624;
+      border: 1px solid var(--line);
+      background: var(--surface);
       box-shadow: 0 18px 42px rgba(2, 8, 20, .38);
       padding: 26px;
     }
     .brand { color: #9fb3d1; font-size: 13px; margin-bottom: 8px; }
     h1 { margin: 0 0 8px; font-size: 30px; }
-    p { color: #b7c3d9; margin: 0 0 16px; line-height: 1.5; }
+    p { color: var(--muted); margin: 0 0 16px; line-height: 1.5; }
     .key { background:#0a111d; border:1px solid #2f425d; border-radius:14px; padding:14px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
-    .btn { background:#1f7aed; color:#fff; border:none; border-radius:999px; padding:10px 16px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; cursor:pointer; }
-    .btn.ghost { background:transparent; border:1px solid #385172; }
-    .hint { margin-top:12px; font-size:13px; color:#95a4be; }
+    .btn { background:var(--primary); color:#fff; border:none; border-radius:999px; padding:10px 16px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; cursor:pointer; }
+    .btn.ghost { background:transparent; border:1px solid var(--primary-line); }
+    .hint { margin-top:12px; font-size:13px; color:var(--muted-2); }
   </style>
 </head>
 <body>
