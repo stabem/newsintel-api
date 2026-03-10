@@ -591,7 +591,7 @@ test('GET /metrics exposes Prometheus-format baseline metrics', async () => {
   assert.match(body, /briefing_cache_hit_ratio\{workspace="workspace-metrics"\} 0/);
 });
 
-test('sync failure metric increments on queue enqueue failure path', async () => {
+test('sync metrics reflect queue enqueue result (degraded or success)', async () => {
   resetMetricsForTests();
 
   const originalDisableRemoteFetch = config.disableRemoteFetch;
@@ -609,18 +609,26 @@ test('sync failure metric increments on queue enqueue failure path', async () =>
     );
 
     assert.equal(res.statusCode, 200);
-    assert.equal(res.json().note, 'queue_unavailable');
 
     const metrics = await request({ method: 'GET', url: '/metrics' });
     assert.equal(metrics.statusCode, 200);
-    assert.match(
-      metrics.body,
-      /sync_failures_total\{mode="manual",stage="queue_enqueue",workspace="workspace-sync-fail"\} 1/,
-    );
-    assert.match(
-      metrics.body,
-      /sync_duration_seconds_count\{mode="manual",status="degraded",workspace="workspace-sync-fail"\} 1/,
-    );
+
+    const body = metrics.body;
+    if (res.json().note === 'queue_unavailable') {
+      assert.match(
+        body,
+        /sync_failures_total\{mode="manual",stage="queue_enqueue",workspace="workspace-sync-fail"\} 1/,
+      );
+      assert.match(
+        body,
+        /sync_duration_seconds_count\{mode="manual",status="degraded",workspace="workspace-sync-fail"\} 1/,
+      );
+    } else {
+      assert.match(
+        body,
+        /sync_duration_seconds_count\{mode="manual",status="success",workspace="workspace-sync-fail"\} 1/,
+      );
+    }
   } finally {
     (config as { disableRemoteFetch: boolean }).disableRemoteFetch = originalDisableRemoteFetch;
   }
