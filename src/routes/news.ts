@@ -35,14 +35,20 @@ function applyFollowingSignalsBoost<T extends { title: string; summary?: string;
   });
 }
 
-function applyTrendingBoost<T extends { id: string; title: string; source_id: string; relevance_score: number }>(items: T[]): T[] {
-  const clusters = new Map<string, { count: number; sources: Set<string> }>();
+function applyTrendingBoost<T extends { id: string; title: string; source_id: string; relevance_score: number; published_at?: string }>(items: T[]): T[] {
+  const now = Date.now();
+  const clusters = new Map<string, { count: number; sources: Set<string>; recentCount: number }>();
   for (const item of items) {
     const key = clusterKey(item.title);
     if (!key) continue;
-    const row = clusters.get(key) || { count: 0, sources: new Set<string>() };
+    const row = clusters.get(key) || { count: 0, sources: new Set<string>(), recentCount: 0 };
     row.count += 1;
     row.sources.add(item.source_id);
+
+    const ts = Date.parse(String(item.published_at || ''));
+    const ageHours = Number.isNaN(ts) ? 999 : Math.max(0, (now - ts) / (1000 * 60 * 60));
+    if (ageHours <= 24) row.recentCount += 1;
+
     clusters.set(key, row);
   }
 
@@ -51,12 +57,16 @@ function applyTrendingBoost<T extends { id: string; title: string; source_id: st
     const row = key ? clusters.get(key) : null;
     const mentionCount = row?.count || 1;
     const sourceCount = row?.sources.size || 1;
-    const trend = Math.min(0.55, (mentionCount - 1) * 0.08 + (sourceCount - 1) * 0.12);
+    const recentCount = row?.recentCount || 0;
+
+    const trend = Math.min(0.65, (mentionCount - 1) * 0.07 + (sourceCount - 1) * 0.14 + recentCount * 0.03);
     return {
       ...item,
       relevance_score: Number((item.relevance_score + trend).toFixed(4)),
-      trend_score: Number(Math.min(1, trend / 0.55).toFixed(4)),
+      trend_score: Number(Math.min(1, trend / 0.65).toFixed(4)),
       related_count: mentionCount,
+      source_count: sourceCount,
+      recent_mentions: recentCount,
     } as T;
   });
 }
