@@ -197,22 +197,22 @@ function portalLikePage(title: string, body: string, actionsHtml: string, extraS
 }
 
 function successPage(input: { key: string; username?: string; workspaceId: string }) {
-  const username = input.username ? `@${input.username}` : 'sua conta';
-  const body = `Chave gerada para ${username} no workspace <strong>${input.workspaceId}</strong>. Redirecionando para o dashboard em <strong id="count">2</strong>s.`;
+  const username = input.username ? `@${input.username}` : 'your account';
+  const body = `Key issued for ${username} in workspace <strong>${input.workspaceId}</strong>. Redirecting to dashboard in <strong id="count">2</strong>s.`;
   const actions = `
     <div class="key" id="key">${input.key}</div>
     <div class="row">
-      <button id="copyBtn" class="btn">Copiar token</button>
-      <a class="btn ghost" href="/portal">Ir agora para o dashboard</a>
+      <button id="copyBtn" class="btn">Copy token</button>
+      <a class="btn ghost" href="/portal">Go to dashboard now</a>
     </div>
-    <div class="hint">A chave também fica salva neste navegador para você não precisar reconectar toda hora.</div>
+    <div class="hint">This key is also stored in this browser so you do not need to reconnect every time.</div>
   `;
 
   const script = `<script>(function(){
       const txt = document.getElementById('key').textContent || '';
       try { localStorage.setItem('newsintel_api_key', txt); } catch {}
       document.getElementById('copyBtn').addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(txt); document.getElementById('copyBtn').textContent = 'Token copiado'; } catch {}
+        try { await navigator.clipboard.writeText(txt); document.getElementById('copyBtn').textContent = 'Token copied'; } catch {}
       });
       let left = 2; const c = document.getElementById('count');
       const timer = setInterval(() => {
@@ -221,17 +221,17 @@ function successPage(input: { key: string; username?: string; workspaceId: strin
       }, 1000);
     })();</script>`;
 
-  return portalLikePage('Conexão com X concluída', body, actions, script);
+  return portalLikePage('X connection completed', body, actions, script);
 }
 
 function errorPage(message: string) {
   const actions = `
     <div class="row">
-      <a class="btn" href="/portal">Voltar ao dashboard</a>
-      <a class="btn ghost" href="/portal#connect">Tentar novamente</a>
+      <a class="btn" href="/portal">Back to dashboard</a>
+      <a class="btn ghost" href="/portal#connect">Try again</a>
     </div>
   `;
-  return portalLikePage('Não foi possível concluir a conexão', message, actions);
+  return portalLikePage('Could not complete the connection', message, actions);
 }
 
 export function setOAuthTokenExchangerForTests(fn: TokenExchanger | null) {
