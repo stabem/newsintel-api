@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const publicDir = join(__dirname, '..', '..', 'public');
+const publicDir = join(process.cwd(), 'public');
 const css = readFileSync(join(publicDir, 'portal.css'), 'utf-8');
 const js = readFileSync(join(publicDir, 'portal-app.js'), 'utf-8');
 
