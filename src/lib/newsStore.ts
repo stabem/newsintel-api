@@ -63,3 +63,53 @@ export async function persistNewsItems(items: NewsItem[]): Promise<{ stored: num
     return { stored: 0 };
   }
 }
+
+export async function fetchStoredNewsPage(input: {
+  country?: string;
+  lang?: string[];
+  topics?: string[];
+  limit: number;
+  offset: number;
+}): Promise<NewsItem[]> {
+  try {
+    const pool = getDbPool();
+    const where: string[] = [];
+    const params: any[] = [];
+
+    if (input.country) {
+      params.push(input.country.toUpperCase());
+      where.push(`country_code = $${params.length}`);
+    }
+
+    if (input.lang && input.lang.length > 0) {
+      params.push(input.lang.map((l) => l.toLowerCase()));
+      where.push(`COALESCE(language,'') = ANY($${params.length})`);
+    }
+
+    if (input.topics && input.topics.length > 0) {
+      params.push(input.topics);
+      where.push(`topics && $${params.length}::text[]`);
+    }
+
+    params.push(Math.max(1, input.limit));
+    const limitRef = `$${params.length}`;
+    params.push(Math.max(0, input.offset));
+    const offsetRef = `$${params.length}`;
+
+    const sql = `
+      SELECT raw_json
+      FROM news_items
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY published_at DESC NULLS LAST, fetched_at DESC NULLS LAST
+      LIMIT ${limitRef}
+      OFFSET ${offsetRef}
+    `;
+
+    const res = await pool.query(sql, params);
+    return (res.rows || [])
+      .map((r: any) => r.raw_json as NewsItem)
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
