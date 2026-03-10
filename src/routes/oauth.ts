@@ -135,100 +135,91 @@ function purgeExpiredStates(ttlMs: number) {
   }
 }
 
-function successPage(input: { key: string; username?: string; workspaceId: string }) {
-  const username = input.username ? `@${input.username}` : 'sua conta';
+function portalLikePage(title: string, body: string, actionsHtml: string, extraScript = '') {
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NewsIntel Portal · Conexão concluída</title>
+  <title>NewsIntel Portal</title>
   <style>
     :root { color-scheme: dark; }
-    body { margin: 0; background: #060a12; color: #e8edf7; font-family: Inter, system-ui, sans-serif; }
-    .wrap { max-width: 860px; margin: 48px auto; padding: 0 18px; }
-    .card { background:#0f1625; border:1px solid #26344b; border-radius:20px; padding:24px; box-shadow:0 18px 40px rgba(1,6,14,.35); }
-    h1 { margin:0 0 8px; font-size:30px; }
-    p { color:#b4bfd2; margin: 0 0 18px; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 0%, #121c2c 0%, #0b1019 45%, #070b13 100%);
+      color: #e8edf7;
+      font-family: Inter, system-ui, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .shell {
+      width: min(860px, 100%);
+      border-radius: 22px;
+      border: 1px solid #243247;
+      background: #0f1624;
+      box-shadow: 0 18px 42px rgba(2, 8, 20, .38);
+      padding: 26px;
+    }
+    .brand { color: #9fb3d1; font-size: 13px; margin-bottom: 8px; }
+    h1 { margin: 0 0 8px; font-size: 30px; }
+    p { color: #b7c3d9; margin: 0 0 16px; line-height: 1.5; }
     .key { background:#0a111d; border:1px solid #2f425d; border-radius:14px; padding:14px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .hint { margin-top:14px; font-size:13px; color:#93a1b7; }
     .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
-    button, a.btn { background:#1f7aed; color:#fff; border:none; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
-    .ghost { background:transparent; border:1px solid #385172; }
+    .btn { background:#1f7aed; color:#fff; border:none; border-radius:999px; padding:10px 16px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; cursor:pointer; }
+    .btn.ghost { background:transparent; border:1px solid #385172; }
+    .hint { margin-top:12px; font-size:13px; color:#95a4be; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="card">
-      <h1>Conexão com X concluída</h1>
-      <p>Chave gerada para ${username} no workspace <strong>${input.workspaceId}</strong>. Redirecionando para o dashboard em <strong id="count">2</strong>s.</p>
-      <div class="key" id="key">${input.key}</div>
-      <div class="row">
-        <button id="copyBtn">Copiar token</button>
-        <a class="btn ghost" href="/portal">Ir agora para o dashboard</a>
-      </div>
-      <div class="hint">A chave também fica salva neste navegador para você não precisar reconectar toda hora.</div>
-    </div>
-  </div>
-  <script>
-    (function(){
-      const txt = document.getElementById('key').textContent || '';
-      try { localStorage.setItem('newsintel_api_key', txt); } catch {}
-
-      document.getElementById('copyBtn').addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(txt);
-          document.getElementById('copyBtn').textContent = 'Token copiado';
-        } catch {}
-      });
-
-      let left = 2;
-      const c = document.getElementById('count');
-      const timer = setInterval(() => {
-        left -= 1;
-        if (c) c.textContent = String(Math.max(0, left));
-        if (left <= 0) {
-          clearInterval(timer);
-          window.location.href = '/portal';
-        }
-      }, 1000);
-    })();
-  </script>
+  <main class="shell">
+    <div class="brand">NewsIntel Portal</div>
+    <h1>${title}</h1>
+    <p>${body}</p>
+    ${actionsHtml}
+  </main>
+  ${extraScript}
 </body>
 </html>`;
 }
 
-function errorPage(message: string) {
-  return `<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NewsIntel Portal · Conexão pendente</title>
-  <style>
-    body { margin:0; background:#060a12; color:#e8edf7; font-family:Inter,system-ui,sans-serif; }
-    .wrap{max-width:860px;margin:48px auto;padding:0 18px}
-    .card{background:#0f1625;border:1px solid #26344b;border-radius:20px;padding:24px;box-shadow:0 18px 40px rgba(1,6,14,.35)}
-    h1{margin:0 0 8px;font-size:30px}
-    p{color:#b4bfd2;margin:0 0 16px}
-    .row{display:flex;gap:10px;flex-wrap:wrap}
-    a.btn{background:#1f7aed;color:#fff;border:none;border-radius:999px;padding:10px 16px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}
-    a.btn.ghost{background:transparent;border:1px solid #385172}
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="card">
-      <h1>Não foi possível concluir a conexão</h1>
-      <p>${message}</p>
-      <div class="row">
-        <a class="btn" href="/portal">Voltar ao dashboard</a>
-        <a class="btn ghost" href="/portal#connect">Tentar novamente</a>
-      </div>
+function successPage(input: { key: string; username?: string; workspaceId: string }) {
+  const username = input.username ? `@${input.username}` : 'sua conta';
+  const body = `Chave gerada para ${username} no workspace <strong>${input.workspaceId}</strong>. Redirecionando para o dashboard em <strong id="count">2</strong>s.`;
+  const actions = `
+    <div class="key" id="key">${input.key}</div>
+    <div class="row">
+      <button id="copyBtn" class="btn">Copiar token</button>
+      <a class="btn ghost" href="/portal">Ir agora para o dashboard</a>
     </div>
-  </div>
-</body>
-</html>`;
+    <div class="hint">A chave também fica salva neste navegador para você não precisar reconectar toda hora.</div>
+  `;
+
+  const script = `<script>(function(){
+      const txt = document.getElementById('key').textContent || '';
+      try { localStorage.setItem('newsintel_api_key', txt); } catch {}
+      document.getElementById('copyBtn').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(txt); document.getElementById('copyBtn').textContent = 'Token copiado'; } catch {}
+      });
+      let left = 2; const c = document.getElementById('count');
+      const timer = setInterval(() => {
+        left -= 1; if (c) c.textContent = String(Math.max(0, left));
+        if (left <= 0) { clearInterval(timer); window.location.href = '/portal'; }
+      }, 1000);
+    })();</script>`;
+
+  return portalLikePage('Conexão com X concluída', body, actions, script);
+}
+
+function errorPage(message: string) {
+  const actions = `
+    <div class="row">
+      <a class="btn" href="/portal">Voltar ao dashboard</a>
+      <a class="btn ghost" href="/portal#connect">Tentar novamente</a>
+    </div>
+  `;
+  return portalLikePage('Não foi possível concluir a conexão', message, actions);
 }
 
 export function setOAuthTokenExchangerForTests(fn: TokenExchanger | null) {
