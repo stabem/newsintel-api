@@ -634,16 +634,16 @@ test('sync metrics reflect queue enqueue result (degraded or success)', async ()
   }
 });
 
-test('GET /ops/status returns 403 without ops admin key', async () => {
+test('GET /ops/status returns 401 without ops admin key', async () => {
   const res = await request({ method: 'GET', url: '/ops/status' }, VALID_TOKEN);
-  assert.equal(res.statusCode, 403);
-  assert.equal(res.json().error, 'forbidden_ops_admin_key_required');
+  assert.equal(res.statusCode, 401);
+  assert.equal(res.json().error, 'ops_admin_key_required');
 });
 
 test('GET /ops/status returns 403 with invalid ops admin key', async () => {
   const res = await request({ method: 'GET', url: '/ops/status' }, VALID_TOKEN, undefined, 'invalid-ops-admin-key');
   assert.equal(res.statusCode, 403);
-  assert.equal(res.json().error, 'forbidden_ops_admin_key_invalid');
+  assert.equal(res.json().error, 'ops_admin_key_invalid');
 });
 
 test('GET /ops/status returns explicit deny when OPS_ADMIN_KEY is not configured', async () => {

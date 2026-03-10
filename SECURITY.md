@@ -8,7 +8,7 @@ This project is pre-1.0 and only the latest `main` is supported.
 
 Please do **not** open a public issue for security vulnerabilities.
 
-Report privately to project maintainers with:
+Use [GitHub's private vulnerability reporting](https://github.com/stabem/newsintel-api/security/advisories/new) to report privately. Include:
 - vulnerability description
 - reproduction steps
 - potential impact

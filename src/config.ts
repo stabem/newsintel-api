@@ -71,6 +71,10 @@ export const config = {
   workspaceApiKeys,
   briefingSize: Number(process.env.NEWS_BRIEFING_SIZE || 15),
   databaseUrl: process.env.DATABASE_URL || '',
+  dbPoolMax: Math.max(1, Number(process.env.DB_POOL_MAX || 20)),
+  dbPoolIdleTimeoutMs: Math.max(0, Number(process.env.DB_POOL_IDLE_TIMEOUT_MS || 30_000)),
+  dbPoolConnectionTimeoutMs: Math.max(0, Number(process.env.DB_POOL_CONNECTION_TIMEOUT_MS || 5_000)),
+  dbStatementTimeoutMs: Math.max(0, Number(process.env.DB_STATEMENT_TIMEOUT_MS || 30_000)),
   redisUrl: process.env.REDIS_URL || '',
   guardianApiKey: process.env.GUARDIAN_API_KEY || '',
   nitterBaseUrls: (process.env.NITTER_BASE_URLS || 'https://nitter.net,https://nitter.poast.org')

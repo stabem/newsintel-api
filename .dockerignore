@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+.github
+.claude
+node_modules
+dist
+docs
+tasks
+*.md
+!package*.json
+tests
+coverage
+.vscode
+.idea
+*.log

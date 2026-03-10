@@ -16,6 +16,6 @@ export async function bearerAuth(request: FastifyRequest, reply: FastifyReply) {
   const authorized = Boolean(token) && (globalAllowed || workspaceAllowed || dynamicAllowed);
 
   if (!authorized) {
-    return reply.code(401).send({ success: false, error: 'unauthorized', workspace_id: workspaceId });
+    return reply.code(401).send({ success: false, error: 'unauthorized' });
   }
 }

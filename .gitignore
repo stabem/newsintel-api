@@ -1,4 +1,26 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 npm-debug.log*
+
+# Claude Code session data
+.claude/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Coverage
+coverage/
+*.lcov
+
+# Logs
+*.log
