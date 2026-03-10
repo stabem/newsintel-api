@@ -47,8 +47,25 @@ const briefingFeedbackSchema = {
   },
 } as const;
 
+const briefingQuerySchema = {
+  querystring: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      country: { type: 'string', maxLength: 5 },
+      topics: { type: 'string', maxLength: 500 },
+      bias: { type: 'string', maxLength: 200 },
+      since_hours: { type: 'string', pattern: '^[0-9]+$' },
+      limit: { type: 'string', pattern: '^[0-9]+$' },
+      lang: { type: 'string', maxLength: 50 },
+      for_agent: { type: 'string', enum: ['0', '1'] },
+      format: { type: 'string', enum: ['json', 'digest'] },
+    },
+  },
+} as const;
+
 export async function briefingRoutes(app: FastifyInstance) {
-  app.get('/briefing', { preHandler: bearerAuth }, async (request) => {
+  app.get('/briefing', { preHandler: bearerAuth, schema: briefingQuerySchema }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
@@ -59,7 +76,7 @@ export async function briefingRoutes(app: FastifyInstance) {
     });
   });
 
-  app.get('/briefing/agent', { preHandler: bearerAuth }, async (request) => {
+  app.get('/briefing/agent', { preHandler: bearerAuth, schema: briefingQuerySchema }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);

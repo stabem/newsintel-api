@@ -2,6 +2,36 @@ import { createHash } from 'node:crypto';
 import { NewsItem } from '../types/news';
 import { normalizeBrokenUtf8Text } from './textNormalization';
 
+// ── Recency scoring ─────────────────────────────────────────────────
+/** Default half-life for recency decay (hours). Score drops to 0.5 after this period. */
+const DEFAULT_RECENCY_HALF_LIFE_HOURS = 24;
+
+// ── Relevance score range ───────────────────────────────────────────
+/** Upper bound for relevance_score (used to normalize into 0-1 for focus). */
+const RELEVANCE_SCORE_CEILING = 1.8;
+
+// ── Focus score weights (must sum to 1.0) ───────────────────────────
+/** How much relevance contributes to the composite focus score. */
+const FOCUS_WEIGHT_RELEVANCE = 0.5;
+/** How much recency contributes to the composite focus score. */
+const FOCUS_WEIGHT_RECENCY = 0.3;
+/** How much source reliability contributes to the composite focus score. */
+const FOCUS_WEIGHT_RELIABILITY = 0.2;
+
+// ── Hours-since fallback ────────────────────────────────────────────
+/** Returned when a date string cannot be parsed (effectively "very old"). */
+const HOURS_SINCE_UNPARSEABLE = 9999;
+
+// ── Dedup title-fingerprint thresholds ──────────────────────────────
+/** Minimum character length for a normalized title to be dedup-eligible. */
+const DEDUP_MIN_TITLE_LENGTH = 24;
+/** Minimum word count for a normalized title to be dedup-eligible. */
+const DEDUP_MIN_TITLE_WORDS = 4;
+
+// ── Diversity bias labels ───────────────────────────────────────────
+/** Bias labels used to compute the diversity score. */
+const DIVERSITY_BIAS_LABELS = ['left', 'center', 'right'] as const;
+
 export function splitCsv(raw?: string): string[] {
   if (!raw) return [];
   return raw
@@ -31,11 +61,11 @@ export function itemIdFromUrl(url: string): string {
 
 export function hoursSince(iso: string): number {
   const t = Date.parse(iso);
-  if (Number.isNaN(t)) return 9999;
+  if (Number.isNaN(t)) return HOURS_SINCE_UNPARSEABLE;
   return (Date.now() - t) / (1000 * 60 * 60);
 }
 
-export function recencyScore(iso: string, halfLifeHours = 24, referenceIso?: string): number {
+export function recencyScore(iso: string, halfLifeHours = DEFAULT_RECENCY_HALF_LIFE_HOURS, referenceIso?: string): number {
   const publishedAt = Date.parse(iso);
   if (Number.isNaN(publishedAt)) return 0;
 
@@ -55,11 +85,11 @@ export function normalizeUnitInterval(value: number): number {
 export function computeFocusScore(
   item: Pick<NewsItem, 'relevance_score' | 'reliability_score' | 'published_at' | 'fetched_at'>,
 ): number {
-  const normalizedRelevance = normalizeUnitInterval(item.relevance_score / 1.8);
+  const normalizedRelevance = normalizeUnitInterval(item.relevance_score / RELEVANCE_SCORE_CEILING);
   const normalizedReliability = normalizeUnitInterval(item.reliability_score);
-  const normalizedRecency = recencyScore(item.published_at, 24, item.fetched_at);
+  const normalizedRecency = recencyScore(item.published_at, DEFAULT_RECENCY_HALF_LIFE_HOURS, item.fetched_at);
 
-  const score = 0.5 * normalizedRelevance + 0.3 * normalizedRecency + 0.2 * normalizedReliability;
+  const score = FOCUS_WEIGHT_RELEVANCE * normalizedRelevance + FOCUS_WEIGHT_RECENCY * normalizedRecency + FOCUS_WEIGHT_RELIABILITY * normalizedReliability;
   return Number(normalizeUnitInterval(score).toFixed(4));
 }
 
@@ -98,7 +128,7 @@ export function headlineFingerprint(title: string): string {
 function isSafeTitleDedupCandidate(normalizedTitle: string): boolean {
   if (!normalizedTitle) return false;
   const words = normalizedTitle.split(' ').filter(Boolean);
-  return normalizedTitle.length >= 24 && words.length >= 4;
+  return normalizedTitle.length >= DEDUP_MIN_TITLE_LENGTH && words.length >= DEDUP_MIN_TITLE_WORDS;
 }
 
 export function dedupNewsItems(items: NewsItem[]): NewsItem[] {
@@ -137,10 +167,9 @@ export function stableSortByRelevance(items: NewsItem[]): NewsItem[] {
 
 export function diversityScore(items: NewsItem[]): number {
   if (items.length === 0) return 0;
-  const required = ['left', 'center', 'right'];
   const present = new Set(items.map((i) => i.bias_label));
-  const count = required.filter((b) => present.has(b as any)).length;
-  return Number((count / required.length).toFixed(2));
+  const count = DIVERSITY_BIAS_LABELS.filter((b) => present.has(b)).length;
+  return Number((count / DIVERSITY_BIAS_LABELS.length).toFixed(2));
 }
 
 export function applyBasicFilters(

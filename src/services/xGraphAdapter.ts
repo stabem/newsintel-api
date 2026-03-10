@@ -46,9 +46,13 @@ export class XApiGraphAdapter implements XGraphAdapter {
       throw new Error(`x_following_http_${res.status}`);
     }
 
-    const json = (await res.json()) as any;
+    type XFollowingApiResponse = {
+      data?: Array<{ id?: string; username?: string; name?: string; description?: string; location?: string; lang?: string }>;
+      meta?: { next_token?: string };
+    };
+    const json = (await res.json()) as XFollowingApiResponse;
     const users = Array.isArray(json?.data)
-      ? json.data.map((u: any) => ({
+      ? json.data.map((u) => ({
           id: String(u.id || ''),
           username: u.username ? String(u.username) : undefined,
           name: u.name ? String(u.name) : undefined,

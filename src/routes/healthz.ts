@@ -3,6 +3,7 @@ import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { getRedis } from '../lib/cache';
 import { getBoss } from '../jobs/queue';
+import { isAuthDegraded } from '../lib/dynamicApiKeys';
 
 type CheckStatus = 'up' | 'down' | 'skipped';
 
@@ -50,7 +51,7 @@ async function checkDb() {
 async function checkRedis() {
   const redis = getRedis();
   try {
-    if ((redis as any).status === 'wait') {
+    if (redis.status === 'wait') {
       await redis.connect();
     }
   } catch (err) {
@@ -101,6 +102,7 @@ export async function healthzRoutes(app: FastifyInstance) {
     }
 
     const [db, redis, queue] = await Promise.all([runCheck(checkDb), runCheck(checkRedis), runCheck(checkQueue)]);
+    const authStatus = isAuthDegraded();
 
     const ready = db.status === 'up' && redis.status === 'up' && queue.status === 'up';
     const statusCode = ready ? 200 : 503;
@@ -117,6 +119,7 @@ export async function healthzRoutes(app: FastifyInstance) {
         data: {
           status: ready ? 'ready' : 'not_ready',
           timestamp,
+          ...(authStatus.degraded ? { auth_mode: 'degraded_in_memory' } : {}),
         },
       };
     }
@@ -125,12 +128,15 @@ export async function healthzRoutes(app: FastifyInstance) {
       success: ready,
       data: {
         status: ready ? 'ready' : 'not_ready',
-        mode: 'strict',
+        mode: authStatus.degraded ? 'degraded' : 'strict',
         timestamp,
         checks: {
           db,
           redis,
           queue,
+          ...(authStatus.degraded
+            ? { auth: { status: 'down' as CheckStatus, latency_ms: 0, detail: `in_memory_fallback_since_${authStatus.since}` } }
+            : {}),
         },
       },
     };

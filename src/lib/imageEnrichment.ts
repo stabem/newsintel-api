@@ -4,6 +4,12 @@ import { getRedis } from './cache';
 import { NewsItem } from '../types/news';
 import { finalPassPtBrTextCleanup } from './textNormalization';
 
+// ── Enrichment limits ───────────────────────────────────────────────
+/** Max bytes of HTML to read when scraping og:image tags. */
+const OG_HTML_MAX_CHARS = 200_000;
+/** Minimum timeout (ms) for enrichment HTTP fetches. */
+const ENRICHMENT_MIN_TIMEOUT_MS = 200;
+
 type Enrichment = { imageUrl: string | null; ogTitle: string | null };
 
 function unwrapKnownRedirectUrl(raw: string): string {
@@ -124,7 +130,7 @@ async function writeRedis(key: string, value: Enrichment): Promise<void> {
 }
 
 async function enrichFromUrl(url: string): Promise<Enrichment> {
-  const timeoutMs = Math.max(200, config.imageEnrichmentTimeoutMs);
+  const timeoutMs = Math.max(ENRICHMENT_MIN_TIMEOUT_MS, config.imageEnrichmentTimeoutMs);
   const resolvedUrl = unwrapKnownRedirectUrl(url);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -145,7 +151,7 @@ async function enrichFromUrl(url: string): Promise<Enrichment> {
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('text/html')) return { imageUrl: null, ogTitle: null };
 
-    const html = (await res.text()).slice(0, 200_000);
+    const html = (await res.text()).slice(0, OG_HTML_MAX_CHARS);
     return extractOpenGraph(html);
   } catch (err) {
     console.warn('[imageEnrichment] enrichFromUrl fetch failed', err);

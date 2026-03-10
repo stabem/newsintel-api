@@ -27,7 +27,7 @@ async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
 
 export async function opsRoutes(app: FastifyInstance) {
   app.get('/ops/feed-quality', { preHandler: [bearerAuth, opsAdminAuth] }, async (request) => {
-    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
+    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, string | string[] | undefined>);
     const snapshot = getFeedQuality(workspaceId);
     return {
       success: true,
@@ -67,7 +67,7 @@ export async function opsRoutes(app: FastifyInstance) {
     try {
       const redis = getRedis();
       try {
-        if ((redis as any).status === 'wait') {
+        if (redis.status === 'wait') {
           await redis.connect();
         }
       } catch (err) {

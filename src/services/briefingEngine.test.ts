@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { config } from '../config';
+import { withTestConfig } from '../config';
 import { NewsItem } from '../types/news';
 import { applyBriefingGates } from './briefingEngine';
 
@@ -25,16 +25,14 @@ function makeItem(partial: Partial<NewsItem> & Pick<NewsItem, 'id' | 'bias_label
   };
 }
 
-test('applyBriefingGates keeps one item per target bias when available', () => {
-  const prevStrict = config.briefingBiasStrict;
-  const prevTargets = [...config.briefingBiasTargets];
-  const prevMin = config.briefingSourceMinReliability;
+const biasDefaults = {
+  briefingBiasStrict: false as boolean,
+  briefingBiasTargets: ['left', 'center', 'right'] as Array<'left' | 'center' | 'right'>,
+  briefingSourceMinReliability: 0.7,
+};
 
-  (config as { briefingBiasStrict: boolean }).briefingBiasStrict = false;
-  (config as { briefingBiasTargets: string[] }).briefingBiasTargets = ['left', 'center', 'right'];
-  (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = 0.7;
-
-  try {
+test('applyBriefingGates keeps one item per target bias when available', async () => {
+  await withTestConfig(biasDefaults, () => {
     const items: NewsItem[] = [
       makeItem({ id: 'a', bias_label: 'center', relevance_score: 0.95 }),
       makeItem({ id: 'b', bias_label: 'right', relevance_score: 0.9 }),
@@ -52,23 +50,11 @@ test('applyBriefingGates keeps one item per target bias when available', () => {
     assert.equal(labels.has('left'), true);
     assert.equal(labels.has('center'), true);
     assert.equal(labels.has('right'), true);
-  } finally {
-    (config as { briefingBiasStrict: boolean }).briefingBiasStrict = prevStrict;
-    (config as { briefingBiasTargets: string[] }).briefingBiasTargets = prevTargets;
-    (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = prevMin;
-  }
+  });
 });
 
-test('applyBriefingGates removes items below reliability threshold', () => {
-  const prevStrict = config.briefingBiasStrict;
-  const prevTargets = [...config.briefingBiasTargets];
-  const prevMin = config.briefingSourceMinReliability;
-
-  (config as { briefingBiasStrict: boolean }).briefingBiasStrict = false;
-  (config as { briefingBiasTargets: string[] }).briefingBiasTargets = ['left', 'center', 'right'];
-  (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = 0.7;
-
-  try {
+test('applyBriefingGates removes items below reliability threshold', async () => {
+  await withTestConfig(biasDefaults, () => {
     const items: NewsItem[] = [
       makeItem({ id: 'good-left', bias_label: 'left', reliability_score: 0.8 }),
       makeItem({ id: 'bad-center', bias_label: 'center', reliability_score: 0.69 }),
@@ -79,66 +65,44 @@ test('applyBriefingGates removes items below reliability threshold', () => {
 
     assert.equal(result.qualityRemovedCount, 1);
     assert.equal(result.items.some((i) => i.id === 'bad-center'), false);
-  } finally {
-    (config as { briefingBiasStrict: boolean }).briefingBiasStrict = prevStrict;
-    (config as { briefingBiasTargets: string[] }).briefingBiasTargets = prevTargets;
-    (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = prevMin;
-  }
+  });
 });
 
-test('applyBriefingGates rejects in strict mode when diversity targets are missing', () => {
-  const prevStrict = config.briefingBiasStrict;
-  const prevTargets = [...config.briefingBiasTargets];
-  const prevMin = config.briefingSourceMinReliability;
+test('applyBriefingGates rejects in strict mode when diversity targets are missing', async () => {
+  await withTestConfig(
+    { ...biasDefaults, briefingBiasStrict: true },
+    () => {
+      const items: NewsItem[] = [
+        makeItem({ id: 'center-only-1', bias_label: 'center', relevance_score: 0.95 }),
+        makeItem({ id: 'center-only-2', bias_label: 'center', relevance_score: 0.85 }),
+      ];
 
-  (config as { briefingBiasStrict: boolean }).briefingBiasStrict = true;
-  (config as { briefingBiasTargets: string[] }).briefingBiasTargets = ['left', 'center', 'right'];
-  (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = 0.7;
+      const result = applyBriefingGates(items, 5);
 
-  try {
-    const items: NewsItem[] = [
-      makeItem({ id: 'center-only-1', bias_label: 'center', relevance_score: 0.95 }),
-      makeItem({ id: 'center-only-2', bias_label: 'center', relevance_score: 0.85 }),
-    ];
-
-    const result = applyBriefingGates(items, 5);
-
-    assert.equal(result.strictRejected, true);
-    assert.equal(result.diversityPassed, false);
-    assert.deepEqual(result.items, []);
-    assert.deepEqual(result.missingBiasLabels.sort(), ['left', 'right']);
-  } finally {
-    (config as { briefingBiasStrict: boolean }).briefingBiasStrict = prevStrict;
-    (config as { briefingBiasTargets: string[] }).briefingBiasTargets = prevTargets;
-    (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = prevMin;
-  }
+      assert.equal(result.strictRejected, true);
+      assert.equal(result.diversityPassed, false);
+      assert.deepEqual(result.items, []);
+      assert.deepEqual(result.missingBiasLabels.sort(), ['left', 'right']);
+    },
+  );
 });
 
-test('applyBriefingGates honors configurable diversity targets in strict mode', () => {
-  const prevStrict = config.briefingBiasStrict;
-  const prevTargets = [...config.briefingBiasTargets];
-  const prevMin = config.briefingSourceMinReliability;
+test('applyBriefingGates honors configurable diversity targets in strict mode', async () => {
+  await withTestConfig(
+    { ...biasDefaults, briefingBiasStrict: true, briefingBiasTargets: ['left', 'right'] as Array<'left' | 'center' | 'right'> },
+    () => {
+      const items: NewsItem[] = [
+        makeItem({ id: 'left-1', bias_label: 'left', relevance_score: 0.95 }),
+        makeItem({ id: 'right-1', bias_label: 'right', relevance_score: 0.9 }),
+        makeItem({ id: 'center-1', bias_label: 'center', relevance_score: 0.85 }),
+      ];
 
-  (config as { briefingBiasStrict: boolean }).briefingBiasStrict = true;
-  (config as { briefingBiasTargets: string[] }).briefingBiasTargets = ['left', 'right'];
-  (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = 0.7;
+      const result = applyBriefingGates(items, 5);
 
-  try {
-    const items: NewsItem[] = [
-      makeItem({ id: 'left-1', bias_label: 'left', relevance_score: 0.95 }),
-      makeItem({ id: 'right-1', bias_label: 'right', relevance_score: 0.9 }),
-      makeItem({ id: 'center-1', bias_label: 'center', relevance_score: 0.85 }),
-    ];
-
-    const result = applyBriefingGates(items, 5);
-
-    assert.equal(result.strictRejected, false);
-    assert.equal(result.diversityPassed, true);
-    assert.deepEqual(result.missingBiasLabels, []);
-    assert.equal(result.items.length, 3);
-  } finally {
-    (config as { briefingBiasStrict: boolean }).briefingBiasStrict = prevStrict;
-    (config as { briefingBiasTargets: string[] }).briefingBiasTargets = prevTargets;
-    (config as { briefingSourceMinReliability: number }).briefingSourceMinReliability = prevMin;
-  }
+      assert.equal(result.strictRejected, false);
+      assert.equal(result.diversityPassed, true);
+      assert.deepEqual(result.missingBiasLabels, []);
+      assert.equal(result.items.length, 3);
+    },
+  );
 });

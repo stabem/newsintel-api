@@ -9,6 +9,58 @@ import { NewsItem } from '../types/news';
 
 const rssParser = new Parser();
 
+// ── Item scoring weights (must sum to 1.0) ──────────────────────────
+/** Weight of source reliability in the composite relevance score. */
+const ITEM_SCORE_WEIGHT_RELIABILITY = 0.6;
+/** Weight of recency in the composite relevance score. */
+const ITEM_SCORE_WEIGHT_RECENCY = 0.4;
+/** Half-life (hours) for the recency component of item scoring. */
+const ITEM_SCORE_RECENCY_HALF_LIFE_HOURS = 24;
+
+// ── Default source reliability ──────────────────────────────────────
+/** Fallback reliability score when a source has none configured. */
+const DEFAULT_RELIABILITY_SCORE = 0.75;
+
+// ── Summary truncation ──────────────────────────────────────────────
+/** Max characters kept from a news item summary. */
+const SUMMARY_MAX_LENGTH = 400;
+
+// ── RSS retry config ────────────────────────────────────────────────
+/** Max number of fetch attempts per RSS source. */
+const RSS_MAX_RETRIES = 3;
+/** Base delay (ms) between RSS fetch retries (multiplied by attempt number). */
+const RSS_RETRY_BASE_DELAY_MS = 250;
+
+// ── RSS encoding detection ──────────────────────────────────────────
+/** Number of leading characters to inspect for XML encoding hints. */
+const RSS_ENCODING_HEAD_SIZE = 240;
+
+// ── GDELT / Guardian fetch config ───────────────────────────────────
+/** Min records to request from GDELT / Guardian regardless of user limit. */
+const PROVIDER_MIN_RECORDS = 5;
+/** Max records to request from GDELT / Guardian per call. */
+const PROVIDER_MAX_RECORDS = 50;
+/** HTTP retry count for GDELT / Guardian API calls. */
+const PROVIDER_HTTP_RETRIES = 2;
+/** HTTP timeout (ms) for GDELT / Guardian API calls. */
+const PROVIDER_HTTP_TIMEOUT_MS = 9000;
+/** Min items requested from GDELT / Guardian in fetchNewsBatch. */
+const BATCH_PROVIDER_MIN_LIMIT = 10;
+
+// ── Per-source RSS limit ────────────────────────────────────────────
+/** Minimum items to request per RSS source. */
+const PER_SOURCE_MIN_ITEMS = 2;
+
+// ── Mock / fallback ─────────────────────────────────────────────────
+/** Minimum items returned by the fallback mock provider. */
+const MOCK_MIN_ITEMS = 3;
+/** Reliability score assigned to the mock/fallback source. */
+const MOCK_RELIABILITY_SCORE = 0.9;
+
+// ── Guardian source reliability ─────────────────────────────────────
+/** Reliability score assigned to The Guardian source. */
+const GUARDIAN_RELIABILITY_SCORE = 0.85;
+
 function inferSourceMetadata(domainRaw: string): {
   name?: string;
   bias_label?: SourceEntry['bias_label'];
@@ -143,13 +195,13 @@ function makeItem(args: {
   const parsed = Date.parse(rawPublishedAt);
   const publishedAt = Number.isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
 
-  const reliability = Number(args.source.reliability_score || 0.75);
-  const score = 0.6 * reliability + 0.4 * recencyScore(publishedAt, 24);
+  const reliability = Number(args.source.reliability_score || DEFAULT_RELIABILITY_SCORE);
+  const score = ITEM_SCORE_WEIGHT_RELIABILITY * reliability + ITEM_SCORE_WEIGHT_RECENCY * recencyScore(publishedAt, ITEM_SCORE_RECENCY_HALF_LIFE_HOURS);
 
   return normalizeNewsItemText({
     id: itemIdFromUrl(args.url),
     title: args.title,
-    summary: (args.summary || '').slice(0, 400),
+    summary: (args.summary || '').slice(0, SUMMARY_MAX_LENGTH),
     url: args.url,
     source_id: args.source.id,
     source_name: args.source.name,
@@ -184,7 +236,7 @@ async function parseRssWithEncodingFallback(url: string) {
   const utf8 = bytes.toString('utf8');
   const latin1 = bytes.toString('latin1');
 
-  const head = utf8.slice(0, 240).toLowerCase();
+  const head = utf8.slice(0, RSS_ENCODING_HEAD_SIZE).toLowerCase();
   const hintsLatin = /encoding=["'](iso-8859-1|windows-1252|latin1)/i.test(head);
 
   let chosen = utf8;
@@ -199,7 +251,7 @@ async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): 
   if (!source.rss_url) return [];
 
   let lastErr: unknown = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < RSS_MAX_RETRIES; attempt++) {
     try {
       const feed = await parseRssWithEncodingFallback(source.rss_url);
       const items = (feed.items || []).slice(0, perSourceLimit);
@@ -220,7 +272,7 @@ async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): 
       return mapped;
     } catch (err) {
       lastErr = err;
-      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+      await new Promise((r) => setTimeout(r, RSS_RETRY_BASE_DELAY_MS * (attempt + 1)));
     }
   }
 
@@ -228,7 +280,7 @@ async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): 
   return [];
 }
 
-async function fetchGdelt(country?: string, topics?: string[], limit = 20): Promise<NewsItem[]> {
+async function fetchGdelt(country?: string, topics?: string[], limit = 20 /* overridden by caller */): Promise<NewsItem[]> {
   const qParts: string[] = [];
   if (topics && topics.length > 0) {
     qParts.push(`(${topics.map((t) => `\"${t}\"`).join(' OR ')})`);
@@ -240,11 +292,11 @@ async function fetchGdelt(country?: string, topics?: string[], limit = 20): Prom
   }
   const query = qParts.join(' ');
   const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=ArtList&maxrecords=${Math.max(
-    5,
-    Math.min(50, limit),
+    PROVIDER_MIN_RECORDS,
+    Math.min(PROVIDER_MAX_RECORDS, limit),
   )}&format=json&sort=datedesc`;
 
-  const json = await fetchJsonWithRetry<any>(url, { retries: 2, timeoutMs: 9000 });
+  const json = await fetchJsonWithRetry<any>(url, { retries: PROVIDER_HTTP_RETRIES, timeoutMs: PROVIDER_HTTP_TIMEOUT_MS });
   if (!json) {
     markProviderResult('gdelt', false, 'fetch_failed');
     return [];
@@ -257,7 +309,7 @@ async function fetchGdelt(country?: string, topics?: string[], limit = 20): Prom
     name: 'GDELT',
     homepage_url: 'https://www.gdeltproject.org',
     bias_label: 'unknown',
-    reliability_score: 0.75,
+    reliability_score: DEFAULT_RELIABILITY_SCORE,
     enabled: true,
     tags: topics || [],
     country_code: country?.toUpperCase() || 'UN',
@@ -299,11 +351,11 @@ async function fetchGuardian(topics?: string[], limit = 20): Promise<NewsItem[]>
   const q = topics && topics.length > 0 ? topics.join(' OR ') : 'world';
   const url = `https://content.guardianapis.com/search?api-key=${encodeURIComponent(
     config.guardianApiKey,
-  )}&page-size=${Math.max(5, Math.min(50, limit))}&order-by=newest&show-fields=trailText,thumbnail&q=${encodeURIComponent(
+  )}&page-size=${Math.max(PROVIDER_MIN_RECORDS, Math.min(PROVIDER_MAX_RECORDS, limit))}&order-by=newest&show-fields=trailText,thumbnail&q=${encodeURIComponent(
     q,
   )}`;
 
-  const json = await fetchJsonWithRetry<any>(url, { retries: 2, timeoutMs: 9000 });
+  const json = await fetchJsonWithRetry<any>(url, { retries: PROVIDER_HTTP_RETRIES, timeoutMs: PROVIDER_HTTP_TIMEOUT_MS });
   if (!json) {
     markProviderResult('guardian', false, 'fetch_failed');
     return [];
@@ -325,7 +377,7 @@ async function fetchGuardian(topics?: string[], limit = 20): Promise<NewsItem[]>
           country_code: 'GB',
           language: 'en',
           bias_label: 'left',
-          reliability_score: 0.85,
+          reliability_score: GUARDIAN_RELIABILITY_SCORE,
           enabled: true,
           tags: topics || [],
         },
@@ -344,19 +396,19 @@ function mockItems(limit: number): NewsItem[] {
     id: 'fallback',
     name: 'Fallback Source',
     bias_label: 'center',
-    reliability_score: 0.9,
+    reliability_score: MOCK_RELIABILITY_SCORE,
     enabled: true,
     tags: ['ai', 'crypto', 'macro'],
     country_code: 'BR',
     language: 'pt',
   };
 
-  return Array.from({ length: Math.max(3, limit) }).map((_, i) =>
+  return Array.from({ length: Math.max(MOCK_MIN_ITEMS, limit) }).map((_, i) =>
     makeItem({
-      title: i === 0 ? 'Mercado mantém tendência de alta no fechamento' : `Atualização de feed ${i + 1}`,
+      title: i === 0 ? 'Market maintains upward trend at close' : `Feed update ${i + 1}`,
       summary:
         i === 0
-          ? 'Mercado em alta, com Ã¡rvore de oportunidades para inovaÃ§Ã£o.'
+          ? 'Market rallying, with Ã¡rvore de oportunidades para inovaÃ§Ã£o.'
           : 'Mock summary for deterministic tests and local fallback.',
       url: `https://example.com/news/${i + 1}`,
       source,
@@ -381,13 +433,13 @@ export async function fetchNewsBatch(opts: {
   const registry = (await loadSourceRegistry()).filter((s) => s.enabled);
   const rssSources = registry.filter((s) => s.rss_url);
 
-  const perSource = Math.max(2, Math.ceil(opts.limit / Math.max(1, rssSources.length)));
+  const perSource = Math.max(PER_SOURCE_MIN_ITEMS, Math.ceil(opts.limit / Math.max(1, rssSources.length)));
   const rssPromises = rssSources.map((s) => fetchRssFromSource(s, perSource));
 
   const [rssGroups, gdeltItems, guardianItems] = await Promise.all([
     Promise.all(rssPromises),
-    fetchGdelt(opts.country, topics, Math.max(10, opts.limit)),
-    fetchGuardian(topics, Math.max(10, opts.limit)),
+    fetchGdelt(opts.country, topics, Math.max(BATCH_PROVIDER_MIN_LIMIT, opts.limit)),
+    fetchGuardian(topics, Math.max(BATCH_PROVIDER_MIN_LIMIT, opts.limit)),
   ]);
 
   let items = [...rssGroups.flat(), ...gdeltItems, ...guardianItems];

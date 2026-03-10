@@ -61,20 +61,47 @@ export function buildApp() {
     skipOnError: true,
   });
 
+  // Infrastructure / UI routes — no version prefix
   app.register(healthzRoutes);
-  app.register(profileRoutes);
-  app.register(briefingRoutes);
-  app.register(sourceRoutes);
-  app.register(newsRoutes);
   app.register(openapiRoutes);
-  app.register(opsRoutes);
-  app.register(oauthRoutes);
-  app.register(hooksRoutes);
-  app.register(metricsRoutes);
-  app.register(keyRoutes);
   app.register(portalRoutes);
   app.register(legalRoutes);
   app.register(docsRoutes);
+
+  // Versioned API routes under /v1
+  app.register(profileRoutes, { prefix: '/v1' });
+  app.register(briefingRoutes, { prefix: '/v1' });
+  app.register(sourceRoutes, { prefix: '/v1' });
+  app.register(newsRoutes, { prefix: '/v1' });
+  app.register(opsRoutes, { prefix: '/v1' });
+  app.register(oauthRoutes, { prefix: '/v1' });
+  app.register(hooksRoutes, { prefix: '/v1' });
+  app.register(metricsRoutes, { prefix: '/v1' });
+  app.register(keyRoutes, { prefix: '/v1' });
+
+  // Backward-compatible aliases: old unprefixed paths redirect to /v1/*
+  const legacyApiPrefixes = [
+    '/profile',
+    '/briefing',
+    '/sources',
+    '/news',
+    '/ops',
+    '/oauth',
+    '/hooks',
+    '/metrics',
+    '/keys',
+  ];
+
+  app.addHook('onRequest', async (request, reply) => {
+    const url = request.url;
+    const matched = legacyApiPrefixes.find(
+      (p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`),
+    );
+    if (matched) {
+      const newUrl = `/v1${url}`;
+      return reply.redirect(newUrl);
+    }
+  });
 
   return app;
 }

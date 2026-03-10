@@ -17,6 +17,32 @@ import { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types
 import { fetchNewsBatch } from './newsProviders';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 
+// ── Briefing section caps ───────────────────────────────────────────
+/** Max items shown per section in the digest markdown. */
+const DIGEST_SECTION_CAP = 8;
+/** Max breaking-news items in a briefing. */
+const BREAKING_SECTION_CAP = 5;
+/** Max items per standard section (local / world / topics). */
+const SECTION_CAP = 8;
+/** Hours threshold: articles newer than this qualify as "breaking". */
+const BREAKING_HOURS_THRESHOLD = 6;
+
+// ── Briefing limit bounds ───────────────────────────────────────────
+/** Minimum briefing size the user can request. */
+const BRIEFING_MIN_LIMIT = 5;
+/** Maximum briefing size the user can request. */
+const BRIEFING_MAX_LIMIT = 30;
+
+// ── Feedback boost bounds ───────────────────────────────────────────
+/** Upper bound for boosted relevance score (can exceed 1.0 due to boosts). */
+const BOOSTED_RELEVANCE_CEILING = 1.8;
+
+// ── Quality gate defaults ───────────────────────────────────────────
+/** Default min source reliability when config value is missing. */
+const DEFAULT_MIN_RELIABILITY = 0.7;
+/** Bias labels the quality gate checks by default. */
+const DEFAULT_BIAS_TARGETS: TargetBias[] = ['left', 'center', 'right'];
+
 type TargetBias = 'left' | 'center' | 'right';
 
 type BriefingGateResult = {
@@ -49,7 +75,7 @@ function buildDigest(payload: BriefingEnvelope): string {
   const addSection = (title: string, items: NewsItem[]) => {
     if (!items || items.length === 0) return;
     lines.push(`## ${title}`);
-    for (const it of items.slice(0, 8)) {
+    for (const it of items.slice(0, DIGEST_SECTION_CAP)) {
       lines.push(`- [${it.source_name}] ${it.title}`);
       lines.push(`  - ${it.url}`);
     }
@@ -57,12 +83,12 @@ function buildDigest(payload: BriefingEnvelope): string {
   };
 
   addSection('Breaking', payload.sections.breaking);
-  addSection('Seu País', payload.sections.local);
-  addSection('Mundo', payload.sections.world);
-  addSection('Seus Tópicos', payload.sections.topics);
+  addSection('Your Country', payload.sections.local);
+  addSection('World', payload.sections.world);
+  addSection('Your Topics', payload.sections.topics);
 
   lines.push(
-    `Meta: itens=${payload.meta.items}, fontes=${payload.meta.total_sources_queried}, diversidade=${payload.meta.diversity_score}`,
+    `Meta: items=${payload.meta.items}, sources=${payload.meta.total_sources_queried}, diversity=${payload.meta.diversity_score}`,
   );
   if (payload.meta.note) {
     lines.push(`Gate note: ${payload.meta.note}`);
@@ -74,7 +100,7 @@ function buildDigest(payload: BriefingEnvelope): string {
 function parseFilters(query: Record<string, string | undefined>): BriefingFilters {
   const country = normalizeBrokenUtf8Text(query.country || '').toUpperCase() || undefined;
   const topics = splitCsv(normalizeBrokenUtf8Text(query.topics || ''));
-  const bias = splitCsv(normalizeBrokenUtf8Text(query.bias || '')) as any;
+  const bias = splitCsv(normalizeBrokenUtf8Text(query.bias || '')) as BiasLabel[];
   const lang = splitCsv(normalizeBrokenUtf8Text(query.lang || ''));
 
   return {
@@ -82,16 +108,16 @@ function parseFilters(query: Record<string, string | undefined>): BriefingFilter
     topics,
     bias,
     sinceHours: query.since_hours ? Number(query.since_hours) : undefined,
-    limit: Math.max(5, Math.min(30, Number(query.limit || config.briefingSize))),
+    limit: Math.max(BRIEFING_MIN_LIMIT, Math.min(BRIEFING_MAX_LIMIT, Number(query.limit || config.briefingSize))),
     lang,
   };
 }
 
 export function applyBriefingGates(items: NewsItem[], limit: number): BriefingGateResult {
-  const minReliability = Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || 0.7)));
+  const minReliability = Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || DEFAULT_MIN_RELIABILITY)));
   const targetBiases = (config.briefingBiasTargets.length > 0
     ? config.briefingBiasTargets
-    : ['left', 'center', 'right']) as TargetBias[];
+    : DEFAULT_BIAS_TARGETS) as TargetBias[];
 
   const qualityPassed = items.filter((i) => i.reliability_score >= minReliability);
   const qualityRemovedCount = Math.max(0, items.length - qualityPassed.length);
@@ -144,7 +170,7 @@ function applyFeedbackBoost(
     const sourceDelta = boosts.sourceBoost[i.source_id] || 0;
     const topicDelta = i.topics.reduce((acc, t) => acc + (boosts.topicBoost[t] || 0), 0);
     const delta = sourceDelta + topicDelta;
-    const score = Math.max(0, Math.min(1.8, i.relevance_score + delta));
+    const score = Math.max(0, Math.min(BOOSTED_RELEVANCE_CEILING, i.relevance_score + delta));
     return { ...i, relevance_score: Number(score.toFixed(4)) };
   });
 }
@@ -294,10 +320,10 @@ export async function generateBriefing(
     const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
     items = enrichedItems.map(withDashboardCardSignals);
 
-    const breaking = items.filter((i) => hoursSince(i.published_at) <= 6).slice(0, 5);
-    const local = items.filter((i) => i.section === 'local').slice(0, 8);
-    const world = items.filter((i) => i.section === 'world').slice(0, 8);
-    const topics = items.filter((i) => i.section === 'topic').slice(0, 8);
+    const breaking = items.filter((i) => hoursSince(i.published_at) <= BREAKING_HOURS_THRESHOLD).slice(0, BREAKING_SECTION_CAP);
+    const local = items.filter((i) => i.section === 'local').slice(0, SECTION_CAP);
+    const world = items.filter((i) => i.section === 'world').slice(0, SECTION_CAP);
+    const topics = items.filter((i) => i.section === 'topic').slice(0, SECTION_CAP);
 
     const envelope: BriefingEnvelope = {
       success: true,
@@ -328,13 +354,13 @@ export async function generateBriefing(
           Object.keys(feedbackBoost.topicBoost).length > 0,
         gates: {
           source_quality: {
-            min_reliability_score: Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || 0.7))),
+            min_reliability_score: Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || DEFAULT_MIN_RELIABILITY))),
             removed_count: gateResult.qualityRemovedCount,
           },
           bias_diversity: {
             targets: ((config.briefingBiasTargets.length > 0
               ? config.briefingBiasTargets
-              : ['left', 'center', 'right']) as TargetBias[]),
+              : DEFAULT_BIAS_TARGETS) as TargetBias[]),
             missing_labels: gateResult.missingBiasLabels,
             strict_mode: config.briefingBiasStrict,
             passed: gateResult.diversityPassed,

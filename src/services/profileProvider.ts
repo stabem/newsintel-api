@@ -253,14 +253,19 @@ async function persistSocialGraphSyncRun(input: {
 async function ingestXFollowingGraph(
   userKey: string,
   adapter: XGraphAdapter,
+  pagination?: { pageSize?: number; maxPages?: number; maxUsers?: number },
 ): Promise<{ follows: XFollowUser[]; counts: Record<string, number>; diff: Record<string, number> }> {
+  const pageSize = pagination?.pageSize ?? config.xFollowingPageSize;
+  const maxPages = pagination?.maxPages ?? config.xFollowingMaxPages;
+  const maxUsers = pagination?.maxUsers ?? config.xFollowingMaxUsers;
+
   const follows: XFollowUser[] = [];
   let cursor: string | undefined;
   let pages = 0;
 
-  while (pages < config.xFollowingMaxPages && follows.length < config.xFollowingMaxUsers) {
-    const remaining = config.xFollowingMaxUsers - follows.length;
-    const pageLimit = Math.min(config.xFollowingPageSize, remaining);
+  while (pages < maxPages && follows.length < maxUsers) {
+    const remaining = maxUsers - follows.length;
+    const pageLimit = Math.min(pageSize, remaining);
     const page = await adapter.listFollowing(userKey, { cursor, limit: pageLimit });
     follows.push(...page.users.slice(0, remaining));
     pages += 1;
@@ -322,7 +327,19 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
       [userKey],
     );
     if (res.rowCount && res.rows[0]) {
-      const r = res.rows[0] as any;
+      type ProfileRow = {
+        user_key: string;
+        x_user_id?: string | null;
+        x_username?: string | null;
+        country_code?: string;
+        languages?: string[];
+        topics?: NormalizedProfile['topics'];
+        bias_spectrum?: NormalizedProfile['bias_spectrum'];
+        profile_provider?: string;
+        following_count?: number | null;
+        last_synced_at?: string | null;
+      };
+      const r = res.rows[0] as ProfileRow;
       return withNormalizedView({
         user_key: r.user_key,
         x_user_id: r.x_user_id,
@@ -331,7 +348,7 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
         languages: r.languages || ['pt', 'en'],
         topics: r.topics || [{ label: 'world', confidence: 0.5 }],
         bias_spectrum: r.bias_spectrum || { left: 0.3, center: 0.4, right: 0.3 },
-        profile_provider: (r.profile_provider || 'manual') as any,
+        profile_provider: (r.profile_provider || 'manual') as NormalizedProfile['profile_provider'],
         following_count: r.following_count,
         last_synced_at: r.last_synced_at ? new Date(r.last_synced_at).toISOString() : null,
       });
@@ -349,6 +366,7 @@ export async function syncProfile(
     x_username?: string;
     free_text?: string;
     xGraphAdapter?: XGraphAdapter;
+    pagination?: { pageSize?: number; maxPages?: number; maxUsers?: number };
   },
 ) {
   const mode = (opts?.mode || 'manual').toLowerCase();
@@ -375,7 +393,7 @@ export async function syncProfile(
     const adapter = opts?.xGraphAdapter || new XApiGraphAdapter();
 
     try {
-      const ingestion = await ingestXFollowingGraph(userKey, adapter);
+      const ingestion = await ingestXFollowingGraph(userKey, adapter, opts?.pagination);
       profile = normalizeFromFollows(userKey, ingestion.follows);
 
       await persistSocialGraphSyncRun({

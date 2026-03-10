@@ -63,7 +63,7 @@ function parseBoolean(value: string | undefined, defaultValue: boolean): boolean
   return defaultValue;
 }
 
-export const config = {
+const _config = {
   port: Number(process.env.PORT || 8090),
   host: process.env.HOST || '0.0.0.0',
   apiKeys,
@@ -123,3 +123,45 @@ export const config = {
   corsOrigin: (process.env.CORS_ORIGIN || '').trim() || undefined,
   dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
 };
+
+export type Config = typeof _config;
+
+/**
+ * Config singleton. Readonly at the TypeScript level to prevent accidental mutation.
+ * Use `withTestConfig()` in tests to safely apply scoped overrides with guaranteed cleanup.
+ * Direct property assignment (e.g. `config.foo = x`) will throw a TypeError at runtime
+ * to catch mutation bugs early.
+ */
+export const config: Readonly<Config> = new Proxy(_config, {
+  set(_target, prop, _value) {
+    throw new TypeError(
+      `Cannot assign to config.${String(prop)} — use withTestConfig() for test overrides`,
+    );
+  },
+});
+
+/**
+ * Safely apply config overrides for a test callback with guaranteed cleanup.
+ * Bypasses the Proxy guard and mutates the underlying config store directly.
+ * Original values are restored even if the callback throws.
+ */
+export async function withTestConfig<T>(
+  overrides: Partial<Config>,
+  fn: () => T | Promise<T>,
+): Promise<T> {
+  const saved: Partial<Record<keyof Config, unknown>> = {};
+  const keys = Object.keys(overrides) as Array<keyof Config>;
+
+  for (const key of keys) {
+    saved[key] = _config[key];
+    (_config as Record<string, unknown>)[key] = overrides[key];
+  }
+
+  try {
+    return await fn();
+  } finally {
+    for (const key of keys) {
+      (_config as Record<string, unknown>)[key] = saved[key];
+    }
+  }
+}

@@ -3,8 +3,29 @@ import { bearerAuth } from '../lib/auth';
 import { createDynamicApiKey, listDynamicApiKeys, revokeDynamicApiKey } from '../lib/dynamicApiKeys';
 import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
 
+const createKeyBodySchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      name: { type: 'string', maxLength: 120 },
+    },
+  },
+} as const;
+
+const keyIdParamsSchema = {
+  params: {
+    type: 'object',
+    required: ['id'],
+    additionalProperties: false,
+    properties: {
+      id: { type: 'string', minLength: 1 },
+    },
+  },
+} as const;
+
 export async function keyRoutes(app: FastifyInstance) {
-  app.post('/keys', { preHandler: bearerAuth }, async (request, reply) => {
+  app.post('/keys', { preHandler: bearerAuth, schema: createKeyBodySchema }, async (request, reply) => {
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, unknown>);
     const userKey = userKeyFromRequest(request as { headers?: Record<string, unknown> });
     const body = (request.body || {}) as { name?: string };
@@ -44,9 +65,9 @@ export async function keyRoutes(app: FastifyInstance) {
     return { success: true, key: revoked };
   }
 
-  app.delete('/keys/:id', { preHandler: bearerAuth }, revokeHandler);
+  app.delete('/keys/:id', { preHandler: bearerAuth, schema: keyIdParamsSchema }, revokeHandler);
 
-  app.post('/keys/:id/revoke', { preHandler: bearerAuth }, async (request, reply) => {
+  app.post('/keys/:id/revoke', { preHandler: bearerAuth, schema: keyIdParamsSchema }, async (request, reply) => {
     reply.header('Deprecation', 'true');
     reply.header('Link', '</keys/:id>; rel="successor-version"');
     return revokeHandler(request, reply);

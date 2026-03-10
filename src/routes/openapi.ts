@@ -1,5 +1,28 @@
 import { FastifyInstance } from 'fastify';
 
+const ErrorResponse = {
+  type: 'object',
+  properties: {
+    success: { type: 'boolean', enum: [false] },
+    error: { type: 'string' },
+    message: { type: 'string' },
+    statusCode: { type: 'number' },
+  },
+};
+
+const error401 = {
+  description: 'Missing or invalid bearer token',
+  content: { 'application/json': { schema: ErrorResponse } },
+};
+const error400 = {
+  description: 'Invalid request payload',
+  content: { 'application/json': { schema: ErrorResponse } },
+};
+const error500 = {
+  description: 'Internal server error',
+  content: { 'application/json': { schema: ErrorResponse } },
+};
+
 export async function openapiRoutes(app: FastifyInstance) {
   app.get('/openapi.json', async () => {
     return {
@@ -11,14 +34,186 @@ export async function openapiRoutes(app: FastifyInstance) {
           'Free-first personalized news briefing API. Multi-workspace via header x-workspace-id.',
       },
       servers: [{ url: '/' }],
+      tags: [
+        { name: 'Health', description: 'Service health and readiness checks' },
+        { name: 'News', description: 'News search and feed endpoints' },
+        { name: 'Briefing', description: 'Briefing generation and feedback' },
+        { name: 'Profile', description: 'User profile and sync management' },
+        { name: 'Sources', description: 'Source registry' },
+        { name: 'Keys', description: 'Dynamic API key management' },
+        { name: 'OAuth', description: 'X (Twitter) OAuth2 PKCE flow' },
+        { name: 'Hooks', description: 'Webhook-style trigger endpoints' },
+        { name: 'Ops', description: 'Operational status and diagnostics' },
+        { name: 'Metrics', description: 'Prometheus metrics exposition' },
+        { name: 'Portal', description: 'Web portal and static assets' },
+        { name: 'Legal', description: 'Legal pages (terms, privacy)' },
+        { name: 'Docs', description: 'API documentation' },
+      ],
       paths: {
-        '/healthz': { get: { summary: 'Liveness health check' } },
-        '/readyz': { get: { summary: 'Readiness check for db/redis/queue dependencies' } },
-        '/profile': { get: { summary: 'Get normalized user profile' } },
-        '/profile/sync': {
-          get: { summary: 'List recent profile sync jobs for current user' },
+        '/healthz': {
+          get: {
+            tags: ['Health'],
+            operationId: 'getHealthz',
+            summary: 'Liveness health check',
+            responses: {
+              '200': {
+                description: 'Service is alive',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'data'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        data: {
+                          type: 'object',
+                          required: ['status', 'service', 'now'],
+                          properties: {
+                            status: { type: 'string', enum: ['ok'] },
+                            service: { type: 'string' },
+                            now: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/readyz': {
+          get: {
+            tags: ['Health'],
+            operationId: 'getReadyz',
+            summary: 'Readiness check for db/redis/queue dependencies',
+            description:
+              'Returns component-level detail when a bearer token is provided. Without auth, only aggregate status is returned.',
+            responses: {
+              '200': {
+                description: 'All dependencies ready',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'data'],
+                      properties: {
+                        success: { type: 'boolean' },
+                        data: {
+                          type: 'object',
+                          required: ['status', 'timestamp'],
+                          properties: {
+                            status: { type: 'string', enum: ['ready', 'not_ready'] },
+                            mode: { type: 'string' },
+                            timestamp: { type: 'string', format: 'date-time' },
+                            checks: {
+                              type: 'object',
+                              properties: {
+                                db: { $ref: '#/components/schemas/ComponentReadiness' },
+                                redis: { $ref: '#/components/schemas/ComponentReadiness' },
+                                queue: { $ref: '#/components/schemas/ComponentReadiness' },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              '503': {
+                description: 'One or more dependencies not ready',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: {
+                        success: { type: 'boolean', enum: [false] },
+                        data: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/v1/profile': {
+          get: {
+            tags: ['Profile'],
+            operationId: 'getProfile',
+            summary: 'Get normalized user profile',
+            security: [{ bearerAuth: [] }],
+            parameters: [{ $ref: '#/components/parameters/workspaceId' }],
+            responses: {
+              '200': {
+                description: 'User profile',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'schema_version', 'workspace_id', 'profile'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        schema_version: { type: 'string' },
+                        workspace_id: { type: 'string' },
+                        profile: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+              '401': error401,
+              '500': error500,
+            },
+          },
+        },
+        '/v1/profile/sync': {
+          get: {
+            tags: ['Profile'],
+            operationId: 'listProfileSyncJobs',
+            summary: 'List recent profile sync jobs for current user',
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              { $ref: '#/components/parameters/workspaceId' },
+              {
+                name: 'limit',
+                in: 'query',
+                schema: { type: 'number', default: 20 },
+                description: 'Max jobs to return',
+              },
+            ],
+            responses: {
+              '200': {
+                description: 'Sync job list',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'workspace_id', 'count', 'jobs'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        workspace_id: { type: 'string' },
+                        count: { type: 'number' },
+                        jobs: {
+                          type: 'array',
+                          items: { type: 'object', additionalProperties: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              '401': error401,
+              '500': error500,
+            },
+          },
           post: {
-            summary: 'Sync profile (manual/x-browser) and enqueue refresh job',
+            tags: ['Profile'],
+            operationId: 'syncProfile',
+            summary: 'Sync profile (manual/x-browser/x-api) and enqueue refresh job',
+            security: [{ bearerAuth: [] }],
+            parameters: [{ $ref: '#/components/parameters/workspaceId' }],
             requestBody: {
               content: {
                 'application/json': {
@@ -33,17 +228,80 @@ export async function openapiRoutes(app: FastifyInstance) {
                 },
               },
             },
+            responses: {
+              '200': {
+                description: 'Sync completed or queued',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'accepted', 'workspace_id', 'sync_job_id'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        accepted: { type: 'boolean' },
+                        workspace_id: { type: 'string' },
+                        job_id: { type: 'string', nullable: true },
+                        sync_job_id: { type: 'string' },
+                        note: { type: 'string', nullable: true },
+                        execution: { type: 'object', additionalProperties: true },
+                        profile: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+              '400': error400,
+              '401': error401,
+              '500': error500,
+            },
           },
         },
-        '/profile/sync/{syncJobId}': {
+        '/v1/profile/sync/{syncJobId}': {
           get: {
+            tags: ['Profile'],
+            operationId: 'getProfileSyncJob',
             summary: 'Get one profile sync job status',
-            parameters: [{ name: 'syncJobId', in: 'path', required: true, schema: { type: 'string' } }],
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              { name: 'syncJobId', in: 'path', required: true, schema: { type: 'string' } },
+              { $ref: '#/components/parameters/workspaceId' },
+            ],
+            responses: {
+              '200': {
+                description: 'Sync job detail',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'workspace_id', 'job'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        workspace_id: { type: 'string' },
+                        job: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+              '401': error401,
+              '403': {
+                description: 'Forbidden - job belongs to another user',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
+              '404': {
+                description: 'Sync job not found',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
+              '500': error500,
+            },
           },
         },
-        '/sources': {
+        '/v1/sources': {
           get: {
+            tags: ['Sources'],
+            operationId: 'listSources',
             summary: 'List current source registry',
+            security: [{ bearerAuth: [] }],
             responses: {
               '200': {
                 description: 'Source registry payload',
@@ -59,7 +317,14 @@ export async function openapiRoutes(app: FastifyInstance) {
                           type: 'array',
                           items: {
                             type: 'object',
-                            required: ['id', 'name', 'bias_label', 'reliability_score', 'enabled', 'tags'],
+                            required: [
+                              'id',
+                              'name',
+                              'bias_label',
+                              'reliability_score',
+                              'enabled',
+                              'tags',
+                            ],
                             properties: {
                               id: { type: 'string' },
                               name: { type: 'string' },
@@ -67,7 +332,10 @@ export async function openapiRoutes(app: FastifyInstance) {
                               rss_url: { type: 'string' },
                               country_code: { type: 'string' },
                               language: { type: 'string' },
-                              bias_label: { type: 'string', enum: ['left', 'center', 'right', 'unknown'] },
+                              bias_label: {
+                                type: 'string',
+                                enum: ['left', 'center', 'right', 'unknown'],
+                              },
                               reliability_score: { type: 'number' },
                               enabled: { type: 'boolean' },
                               tags: {
@@ -84,42 +352,109 @@ export async function openapiRoutes(app: FastifyInstance) {
                   },
                 },
               },
+              '401': error401,
+              '500': error500,
             },
           },
         },
-        '/news/search': {
+        '/v1/news/search': {
           get: {
+            tags: ['News'],
+            operationId: 'searchNews',
             summary: 'Search news with filters',
+            description:
+              'Main ranked feed endpoint supporting pagination, language, country, topic, and bias filters. Applies profile-aware ranking, trending boost, and story clustering.',
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              { $ref: '#/components/parameters/workspaceId' },
+              {
+                name: 'limit',
+                in: 'query',
+                schema: { type: 'number', minimum: 5, maximum: 50, default: 20 },
+                description: 'Items per page',
+              },
+              {
+                name: 'page',
+                in: 'query',
+                schema: { type: 'number', minimum: 1, default: 1 },
+                description: 'Page number',
+              },
+              {
+                name: 'country',
+                in: 'query',
+                schema: { type: 'string' },
+                description: 'Country code (e.g. BR, US)',
+              },
+              {
+                name: 'topics',
+                in: 'query',
+                schema: { type: 'string' },
+                description: 'Comma-separated topic list',
+              },
+              {
+                name: 'bias',
+                in: 'query',
+                schema: { type: 'string' },
+                description: 'Comma-separated bias labels',
+              },
+              {
+                name: 'since_hours',
+                in: 'query',
+                schema: { type: 'number' },
+                description: 'Only items published within N hours',
+              },
+              {
+                name: 'lang',
+                in: 'query',
+                schema: { type: 'string' },
+                description: 'Comma-separated language codes (e.g. pt,en)',
+              },
+            ],
             responses: {
               '200': {
-                description: 'Search payload for dashboard cards',
+                description: 'Paginated news items with ranking metadata',
                 content: {
                   'application/json': {
                     schema: {
                       type: 'object',
-                      required: ['success', 'count', 'total_sources_queried', 'items'],
+                      required: ['success', 'items', 'pagination'],
                       properties: {
                         success: { type: 'boolean', enum: [true] },
-                        count: { type: 'number' },
-                        total_sources_queried: { type: 'number' },
                         items: {
                           type: 'array',
-                          items: { $ref: '#/components/schemas/NewsItemCard' },
+                          items: { $ref: '#/components/schemas/NewsSearchItem' },
+                        },
+                        pagination: {
+                          type: 'object',
+                          required: ['page', 'limit', 'offset', 'has_more', 'count'],
+                          properties: {
+                            page: { type: 'number' },
+                            limit: { type: 'number' },
+                            offset: { type: 'number' },
+                            has_more: { type: 'boolean' },
+                            count: { type: 'number' },
+                          },
                         },
                       },
                     },
                   },
                 },
               },
+              '401': error401,
+              '500': error500,
             },
           },
         },
-        '/briefing': {
+        '/v1/briefing': {
           get: {
+            tags: ['Briefing'],
+            operationId: 'getBriefing',
             summary: 'Generate briefing payload/digest',
             description:
               'Applies source-quality gate (reliability_score >= BRIEFING_SOURCE_MIN_RELIABILITY) and bias-diversity gate for configured BRIEFING_BIAS_TARGETS (default: left/center/right). In strict mode (BRIEFING_BIAS_STRICT=true), unmet targets return degraded payload with explicit meta.stale_reason/meta.note and gate diagnostics in meta.gates.',
+            security: [{ bearerAuth: [] }],
             parameters: [
+              { $ref: '#/components/parameters/workspaceId' },
               { name: 'country', in: 'query', schema: { type: 'string' } },
               { name: 'topics', in: 'query', schema: { type: 'string' } },
               { name: 'bias', in: 'query', schema: { type: 'string' } },
@@ -127,7 +462,11 @@ export async function openapiRoutes(app: FastifyInstance) {
               { name: 'limit', in: 'query', schema: { type: 'number' } },
               { name: 'lang', in: 'query', schema: { type: 'string' } },
               { name: 'for_agent', in: 'query', schema: { type: 'string', enum: ['1'] } },
-              { name: 'format', in: 'query', schema: { type: 'string', enum: ['json', 'digest'] } },
+              {
+                name: 'format',
+                in: 'query',
+                schema: { type: 'string', enum: ['json', 'digest'] },
+              },
             ],
             responses: {
               '200': {
@@ -136,7 +475,15 @@ export async function openapiRoutes(app: FastifyInstance) {
                   'application/json': {
                     schema: {
                       type: 'object',
-                      required: ['success', 'schema_version', 'status', 'generated_at', 'cache_hit', 'meta', 'sections'],
+                      required: [
+                        'success',
+                        'schema_version',
+                        'status',
+                        'generated_at',
+                        'cache_hit',
+                        'meta',
+                        'sections',
+                      ],
                       properties: {
                         success: { type: 'boolean', enum: [true] },
                         schema_version: { type: 'string' },
@@ -150,10 +497,22 @@ export async function openapiRoutes(app: FastifyInstance) {
                           type: 'object',
                           required: ['breaking', 'local', 'world', 'topics'],
                           properties: {
-                            breaking: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
-                            local: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
-                            world: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
-                            topics: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                            breaking: {
+                              type: 'array',
+                              items: { $ref: '#/components/schemas/NewsItemCard' },
+                            },
+                            local: {
+                              type: 'array',
+                              items: { $ref: '#/components/schemas/NewsItemCard' },
+                            },
+                            world: {
+                              type: 'array',
+                              items: { $ref: '#/components/schemas/NewsItemCard' },
+                            },
+                            topics: {
+                              type: 'array',
+                              items: { $ref: '#/components/schemas/NewsItemCard' },
+                            },
                           },
                         },
                       },
@@ -161,14 +520,20 @@ export async function openapiRoutes(app: FastifyInstance) {
                   },
                 },
               },
+              '401': error401,
+              '500': error500,
             },
           },
         },
-        '/briefing/agent': {
+        '/v1/briefing/agent': {
           get: {
+            tags: ['Briefing'],
+            operationId: 'getBriefingAgent',
             summary: 'Agent-optimized digest (Secretaria contract)',
             description:
               'Uses the same quality/diversity briefing gates as /briefing and exposes gate diagnostics in meta.gates/meta.note.',
+            security: [{ bearerAuth: [] }],
+            parameters: [{ $ref: '#/components/parameters/workspaceId' }],
             responses: {
               '200': {
                 description: 'Agent-ready briefing payload',
@@ -182,10 +547,22 @@ export async function openapiRoutes(app: FastifyInstance) {
                             sections: {
                               type: 'object',
                               properties: {
-                                breaking: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
-                                local: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
-                                world: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
-                                topics: { type: 'array', items: { $ref: '#/components/schemas/NewsItemCard' } },
+                                breaking: {
+                                  type: 'array',
+                                  items: { $ref: '#/components/schemas/NewsItemCard' },
+                                },
+                                local: {
+                                  type: 'array',
+                                  items: { $ref: '#/components/schemas/NewsItemCard' },
+                                },
+                                world: {
+                                  type: 'array',
+                                  items: { $ref: '#/components/schemas/NewsItemCard' },
+                                },
+                                topics: {
+                                  type: 'array',
+                                  items: { $ref: '#/components/schemas/NewsItemCard' },
+                                },
                               },
                             },
                           },
@@ -195,12 +572,18 @@ export async function openapiRoutes(app: FastifyInstance) {
                   },
                 },
               },
+              '401': error401,
+              '500': error500,
             },
           },
         },
-        '/briefing/feedback': {
+        '/v1/briefing/feedback': {
           post: {
+            tags: ['Briefing'],
+            operationId: 'postBriefingFeedback',
             summary: 'Store user feedback for ranking loop',
+            security: [{ bearerAuth: [] }],
+            parameters: [{ $ref: '#/components/parameters/workspaceId' }],
             requestBody: {
               required: true,
               content: {
@@ -211,7 +594,10 @@ export async function openapiRoutes(app: FastifyInstance) {
                     additionalProperties: false,
                     properties: {
                       item_id: { type: 'string', minLength: 1 },
-                      signal: { type: 'string', enum: ['like', 'skip', 'save', 'irrelevant'] },
+                      signal: {
+                        type: 'string',
+                        enum: ['like', 'skip', 'save', 'irrelevant'],
+                      },
                     },
                   },
                 },
@@ -249,13 +635,113 @@ export async function openapiRoutes(app: FastifyInstance) {
                   },
                 },
               },
+              '400': error400,
+              '401': error401,
             },
           },
         },
-        '/ops/status': { get: { summary: 'Operational status of db/redis/queue/providers' } },
-        '/keys': {
+        '/v1/ops/status': {
+          get: {
+            tags: ['Ops'],
+            operationId: 'getOpsStatus',
+            summary: 'Operational status of db/redis/queue/providers',
+            description: 'Requires both bearer auth and x-ops-admin-key header.',
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              { $ref: '#/components/parameters/workspaceId' },
+              {
+                name: 'x-ops-admin-key',
+                in: 'header',
+                required: true,
+                schema: { type: 'string' },
+                description: 'Admin key for ops endpoints',
+              },
+            ],
+            responses: {
+              '200': {
+                description: 'Operational status',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'now', 'services'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        now: { type: 'string', format: 'date-time' },
+                        services: {
+                          type: 'object',
+                          properties: {
+                            db: { type: 'string', enum: ['up', 'down'] },
+                            redis: { type: 'string', enum: ['up', 'down'] },
+                            queue: { type: 'string', enum: ['up', 'down'] },
+                          },
+                        },
+                        providers: { type: 'object', additionalProperties: true },
+                        note: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+              '401': error401,
+              '403': {
+                description: 'Forbidden - invalid or missing ops admin key',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
+              '500': error500,
+            },
+          },
+        },
+        '/v1/ops/feed-quality': {
+          get: {
+            tags: ['Ops'],
+            operationId: 'getOpsFeedQuality',
+            summary: 'Feed quality metrics for the current workspace',
+            description: 'Requires both bearer auth and x-ops-admin-key header.',
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              { $ref: '#/components/parameters/workspaceId' },
+              {
+                name: 'x-ops-admin-key',
+                in: 'header',
+                required: true,
+                schema: { type: 'string' },
+                description: 'Admin key for ops endpoints',
+              },
+            ],
+            responses: {
+              '200': {
+                description: 'Feed quality snapshot',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'workspace_id', 'quality'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        workspace_id: { type: 'string' },
+                        quality: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+              '401': error401,
+              '403': {
+                description: 'Forbidden - invalid or missing ops admin key',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
+              '500': error500,
+            },
+          },
+        },
+        '/v1/keys': {
           post: {
+            tags: ['Keys'],
+            operationId: 'createKey',
             summary: 'Provision a new dynamic API key (plaintext shown only once)',
+            security: [{ bearerAuth: [] }],
+            parameters: [{ $ref: '#/components/parameters/workspaceId' }],
             requestBody: {
               required: false,
               content: {
@@ -270,35 +756,139 @@ export async function openapiRoutes(app: FastifyInstance) {
               },
             },
             responses: {
-              '201': { description: 'Key provisioned' },
-              '401': { description: 'Missing/invalid bearer token' },
+              '201': {
+                description: 'Key provisioned',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'key', 'meta'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        key: {
+                          type: 'string',
+                          description: 'Plaintext key (shown only once)',
+                        },
+                        meta: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+              '401': error401,
+              '500': error500,
             },
           },
           get: {
+            tags: ['Keys'],
+            operationId: 'listKeys',
             summary: 'List dynamic API key metadata for authenticated workspace/user',
+            security: [{ bearerAuth: [] }],
+            parameters: [{ $ref: '#/components/parameters/workspaceId' }],
             responses: {
-              '200': { description: 'Metadata list (no plaintext secrets)' },
-              '401': { description: 'Missing/invalid bearer token' },
+              '200': {
+                description: 'Metadata list (no plaintext secrets)',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'count', 'keys'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        count: { type: 'number' },
+                        keys: {
+                          type: 'array',
+                          items: { type: 'object', additionalProperties: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              '401': error401,
+              '500': error500,
             },
           },
         },
-        '/keys/{id}/revoke': {
+        '/v1/keys/{id}': {
+          delete: {
+            tags: ['Keys'],
+            operationId: 'deleteKey',
+            summary: 'Delete (revoke) one dynamic API key',
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+              { $ref: '#/components/parameters/workspaceId' },
+            ],
+            responses: {
+              '200': {
+                description: 'Key revoked',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'key'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        key: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+              '400': error400,
+              '401': error401,
+              '404': {
+                description: 'Key not found or already revoked',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
+            },
+          },
+        },
+        '/v1/keys/{id}/revoke': {
           post: {
-            summary: 'Revoke one dynamic API key',
-            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+            tags: ['Keys'],
+            operationId: 'revokeKey',
+            summary: 'Revoke one dynamic API key (deprecated, use DELETE /keys/{id})',
+            deprecated: true,
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+              { $ref: '#/components/parameters/workspaceId' },
+            ],
             responses: {
-              '200': { description: 'Key revoked' },
-              '400': { description: 'Invalid id' },
-              '401': { description: 'Missing/invalid bearer token' },
-              '404': { description: 'Key not found' },
+              '200': {
+                description: 'Key revoked',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'key'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        key: { type: 'object', additionalProperties: true },
+                      },
+                    },
+                  },
+                },
+              },
+              '400': error400,
+              '401': error401,
+              '404': {
+                description: 'Key not found',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
             },
           },
         },
-        '/metrics': {
+        '/v1/metrics': {
           get: {
+            tags: ['Metrics'],
+            operationId: 'getMetrics',
             summary: 'Prometheus metrics exposition for briefing and sync observability',
             description:
               'Open scrape endpoint exposing text/plain metrics in Prometheus format (version 0.0.4). Intended for internal/VPC scraping via network controls. Workspace label cardinality is bounded and over-limit values are collapsed to __overflow.',
+            security: [{ bearerAuth: [] }],
             responses: {
               '200': {
                 description: 'Prometheus text exposition',
@@ -308,12 +898,17 @@ export async function openapiRoutes(app: FastifyInstance) {
                   },
                 },
               },
+              '401': error401,
             },
           },
         },
-        '/hooks/trigger-sync': {
+        '/v1/hooks/trigger-sync': {
           post: {
+            tags: ['Hooks'],
+            operationId: 'triggerSync',
             summary: 'Trigger on-demand profile sync via async queue',
+            security: [{ bearerAuth: [] }],
+            parameters: [{ $ref: '#/components/parameters/workspaceId' }],
             requestBody: {
               required: true,
               content: {
@@ -338,7 +933,13 @@ export async function openapiRoutes(app: FastifyInstance) {
                   'application/json': {
                     schema: {
                       type: 'object',
-                      required: ['success', 'accepted', 'workspace_id', 'sync_job_id', 'status'],
+                      required: [
+                        'success',
+                        'accepted',
+                        'workspace_id',
+                        'sync_job_id',
+                        'status',
+                      ],
                       properties: {
                         success: { type: 'boolean', enum: [true] },
                         accepted: { type: 'boolean', enum: [true] },
@@ -356,14 +957,17 @@ export async function openapiRoutes(app: FastifyInstance) {
                   },
                 },
               },
-              '400': { description: 'Invalid payload' },
-              '401': { description: 'Missing/invalid bearer token' },
+              '400': error400,
+              '401': error401,
             },
           },
         },
-        '/oauth/x/start': {
+        '/v1/oauth/x/start': {
           post: {
-            summary: 'Public self-serve start for X OAuth2 PKCE (no bearer bootstrap required)',
+            tags: ['OAuth'],
+            operationId: 'startOAuthX',
+            summary:
+              'Public self-serve start for X OAuth2 PKCE (no bearer bootstrap required)',
             requestBody: {
               required: false,
               content: {
@@ -379,25 +983,154 @@ export async function openapiRoutes(app: FastifyInstance) {
               },
             },
             responses: {
-              '200': { description: 'OAuth flow started' },
-              '400': { description: 'Missing redirect URI' },
+              '200': {
+                description: 'OAuth flow started',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'provider', 'authorize_url', 'state'],
+                      properties: {
+                        success: { type: 'boolean', enum: [true] },
+                        provider: { type: 'string', enum: ['x'] },
+                        authorize_url: { type: 'string', format: 'uri' },
+                        state: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+              '400': {
+                description: 'Missing redirect URI',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
               '429': { description: 'Rate limited' },
-              '503': { description: 'OAuth client not configured' },
+              '503': {
+                description: 'OAuth client not configured',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
             },
           },
         },
-        '/oauth/x/callback': {
+        '/v1/oauth/x/callback': {
           get: {
-            summary: 'Handle X callback, derive stable identity, rotate/provision API key and show plaintext once in success page',
+            tags: ['OAuth'],
+            operationId: 'callbackOAuthX',
+            summary:
+              'Handle X callback, derive stable identity, rotate/provision API key and show plaintext once in success page',
             parameters: [
               { name: 'state', in: 'query', required: true, schema: { type: 'string' } },
               { name: 'code', in: 'query', required: true, schema: { type: 'string' } },
             ],
             responses: {
-              '200': { description: 'HTML success page with plaintext key (shown once)' },
-              '400': { description: 'Missing/invalid/expired/replayed state or missing code' },
+              '200': {
+                description: 'HTML success page with plaintext key (shown once)',
+                content: { 'text/html': { schema: { type: 'string' } } },
+              },
+              '400': {
+                description: 'Missing/invalid/expired/replayed state or missing code',
+                content: { 'text/html': { schema: { type: 'string' } } },
+              },
               '429': { description: 'Rate limited' },
-              '502': { description: 'Provider exchange/userinfo failure' },
+              '502': {
+                description: 'Provider exchange/userinfo failure',
+                content: { 'text/html': { schema: { type: 'string' } } },
+              },
+            },
+          },
+        },
+        '/portal': {
+          get: {
+            tags: ['Portal'],
+            operationId: 'getPortal',
+            summary: 'Web portal dashboard (HTML)',
+            responses: {
+              '200': {
+                description: 'Portal HTML page',
+                content: { 'text/html': { schema: { type: 'string' } } },
+              },
+            },
+          },
+        },
+        '/portal.js': {
+          get: {
+            tags: ['Portal'],
+            operationId: 'getPortalJs',
+            summary: 'Portal client-side JavaScript bundle',
+            responses: {
+              '200': {
+                description: 'JavaScript file',
+                content: { 'application/javascript': { schema: { type: 'string' } } },
+              },
+            },
+          },
+        },
+        '/favicon.ico': {
+          get: {
+            tags: ['Portal'],
+            operationId: 'getFavicon',
+            summary: 'Favicon (empty 204)',
+            responses: {
+              '204': { description: 'No content' },
+            },
+          },
+        },
+        '/docs': {
+          get: {
+            tags: ['Docs'],
+            operationId: 'getDocs',
+            summary: 'Interactive API documentation page (HTML)',
+            responses: {
+              '200': {
+                description: 'Documentation HTML page',
+                content: { 'text/html': { schema: { type: 'string' } } },
+              },
+            },
+          },
+        },
+        '/legal/terms': {
+          get: {
+            tags: ['Legal'],
+            operationId: 'getLegalTerms',
+            summary: 'Terms of service page (HTML)',
+            responses: {
+              '200': {
+                description: 'Terms of service HTML',
+                content: { 'text/html': { schema: { type: 'string' } } },
+              },
+            },
+          },
+        },
+        '/legal/privacy': {
+          get: {
+            tags: ['Legal'],
+            operationId: 'getLegalPrivacy',
+            summary: 'Privacy policy page (HTML)',
+            responses: {
+              '200': {
+                description: 'Privacy policy HTML',
+                content: { 'text/html': { schema: { type: 'string' } } },
+              },
+            },
+          },
+        },
+        '/terms': {
+          get: {
+            tags: ['Legal'],
+            operationId: 'redirectTerms',
+            summary: 'Redirect to /legal/terms',
+            responses: {
+              '302': { description: 'Redirect to /legal/terms' },
+            },
+          },
+        },
+        '/privacy': {
+          get: {
+            tags: ['Legal'],
+            operationId: 'redirectPrivacy',
+            summary: 'Redirect to /legal/privacy',
+            responses: {
+              '302': { description: 'Redirect to /legal/privacy' },
             },
           },
         },
@@ -446,12 +1179,47 @@ export async function openapiRoutes(app: FastifyInstance) {
               language: { type: 'string' },
             },
           },
+          NewsSearchItem: {
+            type: 'object',
+            description: 'Simplified news item returned by /news/search',
+            properties: {
+              id: { type: 'string' },
+              title: { type: 'string' },
+              url: { type: 'string' },
+              source: { type: 'string' },
+              published_at: { type: 'string', format: 'date-time' },
+              image_url: { type: 'string', nullable: true },
+              summary: { type: 'string', nullable: true },
+              topics: { type: 'array', items: { type: 'string' } },
+              country: { type: 'string', nullable: true },
+              language: { type: 'string', nullable: true },
+            },
+          },
+          ComponentReadiness: {
+            type: 'object',
+            required: ['status', 'latency_ms'],
+            properties: {
+              status: { type: 'string', enum: ['up', 'down', 'skipped'] },
+              latency_ms: { type: 'number' },
+              detail: { type: 'string' },
+            },
+          },
+          ErrorResponse: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', enum: [false] },
+              error: { type: 'string' },
+              message: { type: 'string' },
+              statusCode: { type: 'number' },
+            },
+          },
         },
         securitySchemes: {
           bearerAuth: {
             type: 'http',
             scheme: 'bearer',
             bearerFormat: 'API key',
+            description: 'API key obtained via OAuth flow or /keys endpoint',
           },
         },
         parameters: {
