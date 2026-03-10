@@ -144,6 +144,14 @@ const html = `<!doctype html>
     .dashboard-grid {
       column-count: 3;
       column-gap: 14px;
+      transition: opacity .2s ease, filter .25s ease;
+    }
+    .dashboard-grid.is-swapping {
+      opacity: .78;
+      filter: blur(1px);
+    }
+    .dashboard-grid.loading {
+      pointer-events: none;
     }
     .news-card {
       position: relative;
@@ -298,15 +306,37 @@ const html = `<!doctype html>
       box-shadow: 0 14px 30px rgba(2, 8, 20, 0.38);
     }
     .feed-loader.active { display: inline-flex; }
-    .feed-loader .spinner {
-      width: 15px;
-      height: 15px;
-      border-radius: 999px;
-      border: 2px solid #3b4a63;
-      border-top-color: #9bb6e5;
-      animation: spin .75s linear infinite;
+    .feed-loader.done {
+      display: inline-flex;
+      border-color: #2e4b3a;
+      color: #bde8cc;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .feed-loader .dots { display: inline-flex; gap: 4px; }
+    .feed-loader .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #9bb6e5;
+      animation: dotPulse 1s ease-in-out infinite;
+    }
+    .feed-loader .dot:nth-child(2) { animation-delay: .12s; }
+    .feed-loader .dot:nth-child(3) { animation-delay: .24s; }
+
+    .news-card.reveal {
+      opacity: 0;
+      transform: translateY(10px) scale(.995);
+      transition: opacity .35s ease, transform .35s ease;
+      animation: none;
+    }
+    .news-card.reveal.in-view {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @keyframes dotPulse {
+      0%, 80%, 100% { opacity: .35; transform: translateY(0); }
+      40% { opacity: 1; transform: translateY(-2px); }
+    }
     @keyframes cardFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
     .setting-row {
@@ -485,7 +515,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310o"></script>
+  <script src="/portal.js?v=20260310p"></script>
 </body>
 </html>`;
 
@@ -596,6 +626,7 @@ const js = `(() => {
 
   function renderSkeletonCards() {
     if (!dashboardGrid) return;
+    dashboardGrid.classList.add('loading');
     dashboardGrid.innerHTML = ['hero','tall','medium','small','medium','small']
       .map((cls) => '<article class="news-card skeleton ' + cls + '"></article>')
       .join('');
@@ -638,6 +669,47 @@ const js = `(() => {
     } catch {
       return d.toLocaleString();
     }
+  }
+
+  let cardRevealObserver = null;
+  function ensureCardRevealObserver() {
+    if (cardRevealObserver || !('IntersectionObserver' in window)) return;
+    cardRevealObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          cardRevealObserver.unobserve(entry.target);
+        }
+      }
+    }, { root: null, rootMargin: '0px 0px -12% 0px', threshold: 0.12 });
+  }
+
+  function bindCardReveal() {
+    ensureCardRevealObserver();
+    if (!dashboardGrid || !cardRevealObserver) return;
+    dashboardGrid.querySelectorAll('.news-card:not(.skeleton):not(.in-view)').forEach((el) => {
+      el.classList.add('reveal');
+      cardRevealObserver.observe(el);
+    });
+  }
+
+  function smoothSwapGrid(html, append = false) {
+    if (!dashboardGrid) return;
+    if (append) {
+      dashboardGrid.insertAdjacentHTML('beforeend', html);
+      requestAnimationFrame(() => bindCardReveal());
+      return;
+    }
+
+    dashboardGrid.classList.add('is-swapping');
+    requestAnimationFrame(() => {
+      dashboardGrid.innerHTML = html;
+      dashboardGrid.classList.remove('loading');
+      requestAnimationFrame(() => {
+        dashboardGrid.classList.remove('is-swapping');
+        bindCardReveal();
+      });
+    });
   }
 
   function renderCards(items, append = false, startIndex = 0) {
@@ -687,8 +759,7 @@ const js = `(() => {
       })
       .join('');
 
-    if (append) dashboardGrid.insertAdjacentHTML('beforeend', html);
-    else dashboardGrid.innerHTML = html;
+    smoothSwapGrid(html, append);
   }
 
   async function loadFromNews(headers, page = 1) {
@@ -709,7 +780,11 @@ const js = `(() => {
     const headers = { Authorization: 'Bearer ' + key };
 
     loadingMore = true;
-    if (feedLoader) feedLoader.classList.add('active');
+    if (feedLoader) {
+      feedLoader.classList.remove('done');
+      feedLoader.classList.add('active');
+      feedLoader.innerHTML = '<span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span><span>Carregando mais notícias...</span>';
+    }
     try {
       const page = feedPage + 1;
       const next = await loadFromNews(headers, page);
@@ -754,6 +829,12 @@ const js = `(() => {
     } finally {
       loadingMore = false;
       if (feedLoader) feedLoader.classList.remove('active');
+
+      if (consecutiveNoopLoads >= 3 && feedLoader) {
+        feedLoader.classList.add('done');
+        feedLoader.innerHTML = '<span>✔</span><span>Você está em dia</span>';
+        setTimeout(() => feedLoader.classList.remove('done'), 1800);
+      }
 
       const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 900;
       if (nearBottom && consecutiveNoopLoads < 3) {
