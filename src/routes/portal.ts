@@ -518,7 +518,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310u"></script>
+  <script src="/portal.js?v=20260310v"></script>
 </body>
 </html>`;
 
@@ -650,6 +650,7 @@ const js = `(() => {
     if (!dashboardGrid) return;
     const role = tone === 'error' ? 'alert' : 'status';
     const live = tone === 'error' ? 'assertive' : 'polite';
+    dashboardGrid.classList.remove('loading');
     dashboardGrid.classList.add('status-mode');
     dashboardGrid.innerHTML =
       '<div class="status-card" role="' + role + '" aria-live="' + live + '">' +
@@ -660,6 +661,7 @@ const js = `(() => {
 
   function renderConnectRequiredCard(title, helpText) {
     if (!dashboardGrid) return;
+    dashboardGrid.classList.remove('loading');
     dashboardGrid.classList.add('status-mode');
     dashboardGrid.innerHTML =
       '<div class="status-card" role="alert" aria-live="assertive">' +
