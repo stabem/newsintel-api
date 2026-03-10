@@ -194,39 +194,51 @@ function docsPage() {
       align-items: center;
       gap: 12px;
       padding: 12px;
+      font-weight: 700;
+      font-size: 17px;
+      border-radius: var(--card-radius);
+      width: fit-content;
       cursor: pointer;
+      transition: background-color .2s;
     }
+    .brand:hover { background: var(--hover); }
     .brand svg { width: 26px; height: 26px; flex-shrink: 0; }
-    .brand span { font-size: 18px; font-weight: 700; }
 
-    .nav { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .nav { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; flex: 1; }
     .nav-item {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 14px;
       padding: 10px 14px;
-      border-radius: 999px;
-      font-size: 17px;
+      border-radius: var(--card-radius);
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
       font-weight: 500;
-      color: var(--text);
+      cursor: pointer;
+      text-align: left;
       text-decoration: none;
-      transition: background-color .2s;
+      font-family: inherit;
+      width: auto;
+      transition: background-color .2s, color .2s;
     }
+    .nav-item:hover { background: var(--hover); color: var(--text); }
+    .nav-item.active { color: var(--text); font-weight: 600; background: var(--surface); }
+    .nav-item svg { width: 22px; height: 22px; stroke-width: 2; }
     .nav-item .icon-wrap {
       width: 36px;
       height: 36px;
       border-radius: 50%;
       background: var(--surface);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      place-items: center;
       flex-shrink: 0;
+      transition: background-color .2s;
     }
     .nav-item .icon-wrap svg { width: 18px; height: 18px; }
-    .nav-item:hover { background: var(--hover); }
     .nav-item.active .icon-wrap { background: rgba(29, 155, 240, 0.15); }
     .nav-item.active .icon-wrap svg { color: var(--focus); }
-    .nav-item.active { font-weight: 600; }
 
     /* Main content */
     .main {
