@@ -17,6 +17,8 @@ const RESIDUAL_PT_BR_FIXES: Array<[RegExp, string]> = [
 
 const FINAL_PASS_PT_BR_FIXES: Array<[RegExp, string]> = [
   [/\bS�o\b/g, 'São'],
+  [/\bS�rie\b/g, 'Série'],
+  [/\bs�rie\b/g, 'série'],
   [/\bn�o\b/g, 'não'],
   [/\bpa�s\b/g, 'país'],
   [/\bAmaz�nia\b/g, 'Amazônia'],
