@@ -1,6 +1,8 @@
 type LabelSet = Record<string, string>;
 
 const MAX_WORKSPACE_LABELS = 100;
+/** Max characters in a normalized workspace label to prevent cardinality explosion. */
+const MAX_WORKSPACE_LABEL_LENGTH = 64;
 const knownWorkspaceLabels = new Set<string>();
 
 type CounterMetric = {
@@ -34,7 +36,7 @@ function normalizeWorkspaceLabel(workspace: string): string {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '_')
-    .slice(0, 64);
+    .slice(0, MAX_WORKSPACE_LABEL_LENGTH);
 
   const candidate = normalized || 'unknown';
   if (knownWorkspaceLabels.has(candidate)) return candidate;

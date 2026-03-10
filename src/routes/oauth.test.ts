@@ -56,13 +56,13 @@ test('self-serve happy path: start -> callback -> plaintext key success page', a
 
     assert.equal(callbackRes.statusCode, 200);
     assert.match(String(callbackRes.headers['content-type']), /text\/html/);
-    assert.match(callbackRes.body, /Connected with X/);
+    assert.match(callbackRes.body, /X connection completed/);
     const apiKey = extractApiKeyFromHtml(callbackRes.body);
     assert.ok(apiKey, 'plaintext key should be visible once on success page');
 
     const profileRes = await app.inject({
       method: 'GET',
-      url: '/profile',
+      url: '/v1/profile',
       headers: {
         authorization: `Bearer ${apiKey}`,
       },

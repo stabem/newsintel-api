@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { config } from '../config';
 import { syncProfile } from './profileProvider';
 import { MockXGraphAdapter } from './xGraphAdapter';
 
@@ -54,16 +53,6 @@ test('syncProfile x-api builds normalized profile from mocked following graph', 
 });
 
 test('syncProfile x-api respects configured pagination limits', async () => {
-  const prev = {
-    pageSize: config.xFollowingPageSize,
-    maxPages: config.xFollowingMaxPages,
-    maxUsers: config.xFollowingMaxUsers,
-  };
-
-  config.xFollowingPageSize = 2;
-  config.xFollowingMaxPages = 2;
-  config.xFollowingMaxUsers = 3;
-
   const calls: Array<{ cursor?: string; limit?: number }> = [];
   const adapter = {
     async listFollowing(_userKey: string, input?: { cursor?: string; limit?: number }) {
@@ -87,23 +76,18 @@ test('syncProfile x-api respects configured pagination limits', async () => {
     },
   };
 
-  try {
-    const profile = await syncProfile('u_test_x_api_limits', {
-      mode: 'x-api',
-      xGraphAdapter: adapter,
-    });
+  const profile = await syncProfile('u_test_x_api_limits', {
+    mode: 'x-api',
+    xGraphAdapter: adapter,
+    pagination: { pageSize: 2, maxPages: 2, maxUsers: 3 },
+  });
 
-    assert.equal(calls.length, 2);
-    assert.deepEqual(calls, [
-      { cursor: undefined, limit: 2 },
-      { cursor: 'next', limit: 1 },
-    ]);
-    assert.equal(profile.following_count, 3);
-  } finally {
-    config.xFollowingPageSize = prev.pageSize;
-    config.xFollowingMaxPages = prev.maxPages;
-    config.xFollowingMaxUsers = prev.maxUsers;
-  }
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls, [
+    { cursor: undefined, limit: 2 },
+    { cursor: 'next', limit: 1 },
+  ]);
+  assert.equal(profile.following_count, 3);
 });
 
 test('syncProfile x-api propagates adapter failures', async () => {

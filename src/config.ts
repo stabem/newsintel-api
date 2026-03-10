@@ -63,7 +63,7 @@ function parseBoolean(value: string | undefined, defaultValue: boolean): boolean
   return defaultValue;
 }
 
-export const config = {
+const _config = {
   port: Number(process.env.PORT || 8090),
   host: process.env.HOST || '0.0.0.0',
   apiKeys,
@@ -71,10 +71,6 @@ export const config = {
   workspaceApiKeys,
   briefingSize: Number(process.env.NEWS_BRIEFING_SIZE || 15),
   databaseUrl: process.env.DATABASE_URL || '',
-  dbPoolMax: Math.max(1, Number(process.env.DB_POOL_MAX || 20)),
-  dbPoolIdleTimeoutMs: Math.max(0, Number(process.env.DB_POOL_IDLE_TIMEOUT_MS || 30_000)),
-  dbPoolConnectionTimeoutMs: Math.max(0, Number(process.env.DB_POOL_CONNECTION_TIMEOUT_MS || 5_000)),
-  dbStatementTimeoutMs: Math.max(0, Number(process.env.DB_STATEMENT_TIMEOUT_MS || 30_000)),
   redisUrl: process.env.REDIS_URL || '',
   guardianApiKey: process.env.GUARDIAN_API_KEY || '',
   nitterBaseUrls: (process.env.NITTER_BASE_URLS || 'https://nitter.net,https://nitter.poast.org')
@@ -124,4 +120,48 @@ export const config = {
   schedulerRetryInitialBackoffMs: Math.max(1, Number(process.env.SCHEDULER_RETRY_INITIAL_BACKOFF_MS || 500)),
   schedulerRetryMaxBackoffMs: Math.max(1, Number(process.env.SCHEDULER_RETRY_MAX_BACKOFF_MS || 10_000)),
   schedulerRetryBackoffMultiplier: Math.max(1, Number(process.env.SCHEDULER_RETRY_BACKOFF_MULTIPLIER || 2)),
+  corsOrigin: (process.env.CORS_ORIGIN || '').trim() || undefined,
+  dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
 };
+
+export type Config = typeof _config;
+
+/**
+ * Config singleton. Readonly at the TypeScript level to prevent accidental mutation.
+ * Use `withTestConfig()` in tests to safely apply scoped overrides with guaranteed cleanup.
+ * Direct property assignment (e.g. `config.foo = x`) will throw a TypeError at runtime
+ * to catch mutation bugs early.
+ */
+export const config: Readonly<Config> = new Proxy(_config, {
+  set(_target, prop, _value) {
+    throw new TypeError(
+      `Cannot assign to config.${String(prop)} — use withTestConfig() for test overrides`,
+    );
+  },
+});
+
+/**
+ * Safely apply config overrides for a test callback with guaranteed cleanup.
+ * Bypasses the Proxy guard and mutates the underlying config store directly.
+ * Original values are restored even if the callback throws.
+ */
+export async function withTestConfig<T>(
+  overrides: Partial<Config>,
+  fn: () => T | Promise<T>,
+): Promise<T> {
+  const saved: Partial<Record<keyof Config, unknown>> = {};
+  const keys = Object.keys(overrides) as Array<keyof Config>;
+
+  for (const key of keys) {
+    saved[key] = _config[key];
+    (_config as Record<string, unknown>)[key] = overrides[key];
+  }
+
+  try {
+    return await fn();
+  } finally {
+    for (const key of keys) {
+      (_config as Record<string, unknown>)[key] = saved[key];
+    }
+  }
+}

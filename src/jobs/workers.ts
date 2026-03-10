@@ -51,6 +51,8 @@ export async function startQueueWorkers() {
 
         return { ok: true, userKey, sync_job_id: syncJobId || null };
       } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('[worker] profile.sync job failed', { job: 'profile.sync', userKey, syncJobId, error: err });
         incSyncFailures('queue', data.mode || 'manual', 'worker');
         if (syncJobId) {
           await markProfileSyncJobFailed(syncJobId, err instanceof Error ? err.message : String(err));

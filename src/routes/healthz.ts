@@ -3,6 +3,7 @@ import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { getRedis } from '../lib/cache';
 import { getBoss } from '../jobs/queue';
+import { isAuthDegraded } from '../lib/dynamicApiKeys';
 
 type CheckStatus = 'up' | 'down' | 'skipped';
 
@@ -50,11 +51,11 @@ async function checkDb() {
 async function checkRedis() {
   const redis = getRedis();
   try {
-    if ((redis as any).status === 'wait') {
+    if (redis.status === 'wait') {
       await redis.connect();
     }
-  } catch {
-    // ignore connect race/already-open errors
+  } catch (err) {
+    console.warn('[healthz] redis connect race/already-open error', err);
   }
   const pong = await redis.ping();
   if (pong !== 'PONG') {
@@ -81,7 +82,7 @@ export async function healthzRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get('/readyz', async (_request, reply) => {
+  app.get('/readyz', async (request, reply) => {
     const timestamp = new Date().toISOString();
 
     if (config.disableRemoteFetch) {
@@ -101,21 +102,41 @@ export async function healthzRoutes(app: FastifyInstance) {
     }
 
     const [db, redis, queue] = await Promise.all([runCheck(checkDb), runCheck(checkRedis), runCheck(checkQueue)]);
+    const authStatus = isAuthDegraded();
 
     const ready = db.status === 'up' && redis.status === 'up' && queue.status === 'up';
     const statusCode = ready ? 200 : 503;
 
     reply.code(statusCode);
+
+    // Only expose component details to authenticated requests
+    const auth = request.headers.authorization || '';
+    const hasAuth = auth.startsWith('Bearer ') && auth.length > 7;
+
+    if (!hasAuth) {
+      return {
+        success: ready,
+        data: {
+          status: ready ? 'ready' : 'not_ready',
+          timestamp,
+          ...(authStatus.degraded ? { auth_mode: 'degraded_in_memory' } : {}),
+        },
+      };
+    }
+
     return {
       success: ready,
       data: {
         status: ready ? 'ready' : 'not_ready',
-        mode: 'strict',
+        mode: authStatus.degraded ? 'degraded' : 'strict',
         timestamp,
         checks: {
           db,
           redis,
           queue,
+          ...(authStatus.degraded
+            ? { auth: { status: 'down' as CheckStatus, latency_ms: 0, detail: `in_memory_fallback_since_${authStatus.since}` } }
+            : {}),
         },
       },
     };

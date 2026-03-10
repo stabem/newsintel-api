@@ -6,7 +6,11 @@ import { getLatestFollowingSnapshot } from './profileProvider';
 
 type FollowLite = { id: string; username?: string; name?: string; description?: string; lang?: string };
 
-function inferTopics(text: string): string[] {
+type XTweetMetrics = { like_count?: number; retweet_count?: number; quote_count?: number; reply_count?: number };
+type XTweet = { id?: string; text?: string; created_at?: string; lang?: string; public_metrics?: XTweetMetrics };
+type XTweetsResponse = { data?: XTweet[] };
+
+export function inferTopics(text: string): string[] {
   const t = text.toLowerCase();
   const topics: string[] = [];
   if (/ai|llm|openai|anthropic|machine learning/.test(t)) topics.push('ai');
@@ -17,7 +21,7 @@ function inferTopics(text: string): string[] {
   return topics.length ? topics : ['world'];
 }
 
-function scoreFromMetrics(metrics: any): number {
+export function scoreFromMetrics(metrics: { like_count?: number; retweet_count?: number; quote_count?: number; reply_count?: number } | undefined): number {
   const likes = Number(metrics?.like_count || 0);
   const reposts = Number(metrics?.retweet_count || 0) + Number(metrics?.quote_count || 0);
   const replies = Number(metrics?.reply_count || 0);
@@ -41,7 +45,7 @@ async function fetchLatestTweetForFollow(token: string, follow: FollowLite): Pro
   });
 
   if (!res.ok) return null;
-  const json = (await res.json()) as any;
+  const json = (await res.json()) as XTweetsResponse;
   const tweet = Array.isArray(json?.data) ? json.data[0] : null;
   if (!tweet?.id || !tweet?.text) return null;
 
@@ -85,8 +89,8 @@ export async function fetchXFollowingSignalsAsNews(userKey: string, limit = 8): 
     try {
       const item = await fetchLatestTweetForFollow(token.accessToken, follow);
       if (item) out.push(item);
-    } catch {
-      // best effort
+    } catch (err) {
+      console.warn('[xSignals] fetchLatestTweetForFollow failed', err);
     }
   }
 

@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
-import { splitCsv } from '../lib/newsUtils';
 import { NormalizedProfile, TopicSignal } from '../types/profile';
 import { XApiGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
 
@@ -120,8 +119,8 @@ async function fetchTimelineTextFromNitter(xUsername: string): Promise<string> {
         .join(' ')
         .trim();
       if (text.length > 20) return text;
-    } catch {
-      // try next mirror
+    } catch (err) {
+      console.warn(`[profileProvider] fetchTimelineTextFromNitter failed for ${base}`, err);
     }
   }
   return '';
@@ -165,8 +164,8 @@ async function upsertProfile(profile: NormalizedProfile): Promise<void> {
         profile.last_synced_at || null,
       ],
     );
-  } catch {
-    // best-effort
+  } catch (err) {
+    console.warn('[profileProvider] upsertProfile database write failed', err);
   }
 }
 
@@ -182,8 +181,8 @@ async function insertSignals(userKey: string, provider: string, profile: Normali
         [randomUUID(), userKey, provider, t.label, JSON.stringify(t)],
       );
     }
-  } catch {
-    // best-effort
+  } catch (err) {
+    console.warn('[profileProvider] insertSignals database write failed', err);
   }
 }
 
@@ -195,8 +194,8 @@ async function getBaselineFollowIds(userKey: string): Promise<string[]> {
       [userKey],
     );
     if (res.rows[0]?.follow_ids) return res.rows[0].follow_ids as string[];
-  } catch {
-    // no-op
+  } catch (err) {
+    console.warn('[profileProvider] getBaselineFollowIds database read failed', err);
   }
   return [];
 }
@@ -246,22 +245,27 @@ async function persistSocialGraphSyncRun(input: {
         [input.userKey, followIds],
       );
     }
-  } catch {
-    // best-effort
+  } catch (err) {
+    console.warn('[profileProvider] persistSocialGraphSyncRun database write failed', err);
   }
 }
 
 async function ingestXFollowingGraph(
   userKey: string,
   adapter: XGraphAdapter,
+  pagination?: { pageSize?: number; maxPages?: number; maxUsers?: number },
 ): Promise<{ follows: XFollowUser[]; counts: Record<string, number>; diff: Record<string, number> }> {
+  const pageSize = pagination?.pageSize ?? config.xFollowingPageSize;
+  const maxPages = pagination?.maxPages ?? config.xFollowingMaxPages;
+  const maxUsers = pagination?.maxUsers ?? config.xFollowingMaxUsers;
+
   const follows: XFollowUser[] = [];
   let cursor: string | undefined;
   let pages = 0;
 
-  while (pages < config.xFollowingMaxPages && follows.length < config.xFollowingMaxUsers) {
-    const remaining = config.xFollowingMaxUsers - follows.length;
-    const pageLimit = Math.min(config.xFollowingPageSize, remaining);
+  while (pages < maxPages && follows.length < maxUsers) {
+    const remaining = maxUsers - follows.length;
+    const pageLimit = Math.min(pageSize, remaining);
     const page = await adapter.listFollowing(userKey, { cursor, limit: pageLimit });
     follows.push(...page.users.slice(0, remaining));
     pages += 1;
@@ -323,7 +327,19 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
       [userKey],
     );
     if (res.rowCount && res.rows[0]) {
-      const r = res.rows[0] as any;
+      type ProfileRow = {
+        user_key: string;
+        x_user_id?: string | null;
+        x_username?: string | null;
+        country_code?: string;
+        languages?: string[];
+        topics?: NormalizedProfile['topics'];
+        bias_spectrum?: NormalizedProfile['bias_spectrum'];
+        profile_provider?: string;
+        following_count?: number | null;
+        last_synced_at?: string | null;
+      };
+      const r = res.rows[0] as ProfileRow;
       return withNormalizedView({
         user_key: r.user_key,
         x_user_id: r.x_user_id,
@@ -332,13 +348,13 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
         languages: r.languages || ['pt', 'en'],
         topics: r.topics || [{ label: 'world', confidence: 0.5 }],
         bias_spectrum: r.bias_spectrum || { left: 0.3, center: 0.4, right: 0.3 },
-        profile_provider: (r.profile_provider || 'manual') as any,
+        profile_provider: (r.profile_provider || 'manual') as NormalizedProfile['profile_provider'],
         following_count: r.following_count,
         last_synced_at: r.last_synced_at ? new Date(r.last_synced_at).toISOString() : null,
       });
     }
-  } catch {
-    // fallback below
+  } catch (err) {
+    console.warn('[profileProvider] getProfile database read failed, using default profile', err);
   }
   return defaultProfile(userKey);
 }
@@ -350,6 +366,7 @@ export async function syncProfile(
     x_username?: string;
     free_text?: string;
     xGraphAdapter?: XGraphAdapter;
+    pagination?: { pageSize?: number; maxPages?: number; maxUsers?: number };
   },
 ) {
   const mode = (opts?.mode || 'manual').toLowerCase();
@@ -376,7 +393,7 @@ export async function syncProfile(
     const adapter = opts?.xGraphAdapter || new XApiGraphAdapter();
 
     try {
-      const ingestion = await ingestXFollowingGraph(userKey, adapter);
+      const ingestion = await ingestXFollowingGraph(userKey, adapter, opts?.pagination);
       profile = normalizeFromFollows(userKey, ingestion.follows);
 
       await persistSocialGraphSyncRun({
@@ -435,7 +452,8 @@ export async function getLatestFollowingSnapshot(userKey: string): Promise<{ fol
     const snapshot = res.rows?.[0]?.snapshot as { follows?: XFollowUser[] } | undefined;
     const follows = Array.isArray(snapshot?.follows) ? snapshot!.follows! : [];
     return { follows };
-  } catch {
+  } catch (err) {
+    console.warn('[profileProvider] getLatestFollowingSnapshot database read failed', err);
     return { follows: [] };
   }
 }
@@ -467,11 +485,8 @@ export async function getFollowingInterestSignals(userKey: string): Promise<{ ke
       .map(([k]) => k);
 
     return { keywords, count: follows.length };
-  } catch {
+  } catch (err) {
+    console.warn('[profileProvider] getFollowingInterestSignals failed', err);
     return { keywords: [], count: 0 };
   }
-}
-
-export function parseTopicsFromQuery(raw?: string): string[] {
-  return splitCsv(raw);
 }

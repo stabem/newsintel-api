@@ -12,8 +12,8 @@ function buildRedisClient() {
     connectTimeout: 1200,
     retryStrategy: (times) => Math.min(times * 200, 1200),
   });
-  client.on('error', () => {
-    // swallow connection errors; cache is best-effort
+  client.on('error', (err: unknown) => {
+    console.warn('[cache] redis connection error', err);
   });
   return client;
 }

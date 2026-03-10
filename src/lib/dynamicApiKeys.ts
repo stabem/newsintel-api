@@ -1,5 +1,8 @@
-import crypto, { randomUUID } from 'node:crypto';
+import crypto, { randomUUID, scrypt } from 'node:crypto';
+import { promisify } from 'node:util';
 import { getDbPool } from './db';
+
+const scryptAsync = promisify(scrypt);
 
 export type DynamicApiKeyRecord = {
   id: string;
@@ -18,6 +21,42 @@ export type DynamicApiKeyRecord = {
 const KEY_PREFIX = 'ni_live';
 const inMemoryKeys = new Map<string, DynamicApiKeyRecord>();
 
+/**
+ * Tracks whether the dynamic API key subsystem is operating in degraded mode.
+ * When the database is unreachable, auth operations fall back to an in-memory
+ * store. This flag lets the health endpoint (/readyz) report the degradation.
+ *
+ * SECURITY NOTE: in-memory fallback means keys created before the current
+ * process started are invisible — only keys created during this process
+ * lifetime are validated. This is acceptable for availability but reduces
+ * security coverage. Operators should treat "degraded" as an alert condition.
+ */
+let _authDegradedMode = false;
+let _lastDegradedAt: string | null = null;
+
+export function isAuthDegraded(): { degraded: boolean; since: string | null } {
+  return { degraded: _authDegradedMode, since: _lastDegradedAt };
+}
+
+function markDegraded(operation: string, err: unknown) {
+  _authDegradedMode = true;
+  _lastDegradedAt = new Date().toISOString();
+  console.warn(
+    `[dynamicApiKeys] DEGRADED AUTH: "${operation}" fell back to in-memory store. ` +
+    `DB error: ${(err as Error)?.message ?? 'unknown'}. ` +
+    `In-memory keys count: ${inMemoryKeys.size}. ` +
+    `Timestamp: ${_lastDegradedAt}`,
+  );
+}
+
+function clearDegraded() {
+  if (_authDegradedMode) {
+    console.info('[dynamicApiKeys] Auth recovered — database is reachable again.');
+  }
+  _authDegradedMode = false;
+  _lastDegradedAt = null;
+}
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -34,8 +73,9 @@ function buildPlaintextKey(publicId: string, secret: string) {
   return `${KEY_PREFIX}_${publicId}_${secret}`;
 }
 
-function hashApiKey(plaintextKey: string, salt: string) {
-  return crypto.scryptSync(plaintextKey, salt, 64).toString('hex');
+async function hashApiKey(plaintextKey: string, salt: string) {
+  const derived = (await scryptAsync(plaintextKey, salt, 64)) as Buffer;
+  return derived.toString('hex');
 }
 
 function secureEqualHex(aHex: string, bHex: string) {
@@ -84,7 +124,7 @@ export async function createDynamicApiKey(input: { workspaceId: string; userKey:
   const keyPrefix = `${KEY_PREFIX}_${publicId}`;
   const plaintext = buildPlaintextKey(publicId, makeSecret());
   const keySalt = crypto.randomBytes(16).toString('hex');
-  const keyHash = hashApiKey(plaintext, keySalt);
+  const keyHash = await hashApiKey(plaintext, keySalt);
 
   const record: DynamicApiKeyRecord = {
     id,
@@ -122,8 +162,9 @@ export async function createDynamicApiKey(input: { workspaceId: string; userKey:
         record.name,
       ],
     );
-  } catch {
-    // fallback already persisted in-memory
+  } catch (err) {
+    // FALLBACK: key exists in-memory only — it will not survive a process restart.
+    markDegraded('createDynamicApiKey', err);
   }
 
   return {
@@ -150,8 +191,11 @@ export async function listDynamicApiKeys(workspaceId: string, userKey?: string) 
 
     query += ' ORDER BY created_at DESC';
     const res = await db.query(query, params);
+    clearDegraded();
     return res.rows.map((row) => toPublicMeta(row as DynamicApiKeyRecord));
-  } catch {
+  } catch (err) {
+    // FALLBACK: returns only keys created during this process lifetime.
+    markDegraded('listDynamicApiKeys', err);
     return [...inMemoryKeys.values()]
       .filter((row) => row.workspace_id === workspaceId && (!userKey || row.user_key === userKey))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
@@ -180,9 +224,11 @@ export async function revokeDynamicApiKey(input: { id: string; workspaceId: stri
       [input.id, input.workspaceId],
     );
 
+    clearDegraded();
     if (res.rows[0]) return toPublicMeta(res.rows[0] as DynamicApiKeyRecord);
-  } catch {
-    // fallback handled below
+  } catch (err) {
+    // FALLBACK: revocation applied to in-memory only — DB row stays active until DB reconnects.
+    markDegraded('revokeDynamicApiKey', err);
   }
 
   const updated = inMemoryKeys.get(input.id);
@@ -216,15 +262,18 @@ export async function isValidDynamicApiKey(input: { token: string; workspaceId: 
 
     const row = res.rows[0] as DynamicApiKeyRecord | undefined;
     if (!row || row.status !== 'active' || row.revoked_at) return false;
-    const candidateHash = hashApiKey(input.token, row.key_salt);
+    const candidateHash = await hashApiKey(input.token, row.key_salt);
+    clearDegraded();
     return secureEqualHex(candidateHash, row.key_hash);
-  } catch {
+  } catch (err) {
+    // FALLBACK: validates against in-memory keys only — keys from prior processes are unreachable.
+    markDegraded('isValidDynamicApiKey', err);
     const mem = [...inMemoryKeys.values()].find(
       (row) => row.workspace_id === input.workspaceId && row.key_prefix === parsed.keyPrefix,
     );
 
     if (!mem || mem.status !== 'active' || mem.revoked_at) return false;
-    const candidateHash = hashApiKey(input.token, mem.key_salt);
+    const candidateHash = await hashApiKey(input.token, mem.key_salt);
     return secureEqualHex(candidateHash, mem.key_hash);
   }
 }

@@ -16,7 +16,10 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/src/config ./src/config
+COPY --from=build --chown=node:node /app/migrations ./migrations
+COPY --from=build --chown=node:node /app/public ./public
+COPY --chown=node:node docker-entrypoint.sh ./
 RUN chown -R node:node /app
 USER node
 EXPOSE 8090
-CMD ["node", "dist/index.js"]
+ENTRYPOINT ["./docker-entrypoint.sh"]

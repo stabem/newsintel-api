@@ -1,10 +1,31 @@
-import { FastifyInstance } from 'fastify';
+import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { createDynamicApiKey, listDynamicApiKeys, revokeDynamicApiKey } from '../lib/dynamicApiKeys';
 import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
 
+const createKeyBodySchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      name: { type: 'string', maxLength: 120 },
+    },
+  },
+} as const;
+
+const keyIdParamsSchema = {
+  params: {
+    type: 'object',
+    required: ['id'],
+    additionalProperties: false,
+    properties: {
+      id: { type: 'string', minLength: 1 },
+    },
+  },
+} as const;
+
 export async function keyRoutes(app: FastifyInstance) {
-  app.post('/keys', { preHandler: bearerAuth }, async (request, reply) => {
+  app.post('/keys', { preHandler: bearerAuth, schema: createKeyBodySchema }, async (request, reply) => {
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, unknown>);
     const userKey = userKeyFromRequest(request as { headers?: Record<string, unknown> });
     const body = (request.body || {}) as { name?: string };
@@ -31,16 +52,24 @@ export async function keyRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post('/keys/:id/revoke', { preHandler: bearerAuth }, async (request, reply) => {
+  async function revokeHandler(request: FastifyRequest, reply: FastifyReply) {
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, unknown>);
     const params = request.params as { id?: string };
 
     const id = String(params.id || '').trim();
-    if (!id) return reply.code(400).send({ success: false, error: 'invalid_key_id' });
+    if (!id) return reply.code(400).send({ success: false, error: { code: 'invalid_key_id', message: 'Key ID is required' } });
 
     const revoked = await revokeDynamicApiKey({ id, workspaceId });
-    if (!revoked) return reply.code(404).send({ success: false, error: 'key_not_found' });
+    if (!revoked) return reply.code(404).send({ success: false, error: { code: 'key_not_found', message: 'Key not found or already revoked' } });
 
     return { success: true, key: revoked };
+  }
+
+  app.delete('/keys/:id', { preHandler: bearerAuth, schema: keyIdParamsSchema }, revokeHandler);
+
+  app.post('/keys/:id/revoke', { preHandler: bearerAuth, schema: keyIdParamsSchema }, async (request, reply) => {
+    reply.header('Deprecation', 'true');
+    reply.header('Link', '</keys/:id>; rel="successor-version"');
+    return revokeHandler(request, reply);
   });
 }

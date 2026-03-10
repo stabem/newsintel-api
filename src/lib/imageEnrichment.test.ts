@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enrichNewsItemsImageUrls } from './imageEnrichment';
 import { NewsItem } from '../types/news';
-import { config } from '../config';
+import { withTestConfig } from '../config';
 
 function makeItem(overrides: Partial<NewsItem> = {}): NewsItem {
   return {
     id: overrides.id || 'i-1',
-    title: overrides.title || 'T�tulo quebrado',
+    title: overrides.title || 'T\ufffdtulo quebrado',
     summary: overrides.summary || 'Resumo',
     url: overrides.url || 'https://news.example.com/post-1',
     source_id: overrides.source_id || 'source-1',
@@ -26,10 +26,8 @@ function makeItem(overrides: Partial<NewsItem> = {}): NewsItem {
   };
 }
 
-test('enrichNewsItemsImageUrls extrai og:image e og:title com fetch mockado', async () => {
+test('enrichNewsItemsImageUrls extracts og:image and og:title with mocked fetch', async () => {
   const originalFetch = globalThis.fetch;
-  const prevDisableRemoteFetch = config.disableRemoteFetch;
-  (config as { disableRemoteFetch: boolean }).disableRemoteFetch = false;
   let calls = 0;
 
   globalThis.fetch = (async () => {
@@ -38,7 +36,7 @@ test('enrichNewsItemsImageUrls extrai og:image e og:title com fetch mockado', as
       `
       <html><head>
       <meta property="og:image" content="https://cdn.example.com/cover.jpg" />
-      <meta property="og:title" content="S�o Paulo amplia inova��o" />
+      <meta property="og:title" content="S\u00e3o Paulo amplia inova\u00e7\u00e3o" />
       </head></html>
       `,
       { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
@@ -46,25 +44,24 @@ test('enrichNewsItemsImageUrls extrai og:image e og:title com fetch mockado', as
   }) as typeof fetch;
 
   try {
-    const enriched = await enrichNewsItemsImageUrls([makeItem()]);
-    assert.equal(enriched[0].image_url, 'https://cdn.example.com/cover.jpg');
-    assert.equal(enriched[0].thumbnail_url, 'https://cdn.example.com/cover.jpg');
-    assert.equal(enriched[0].title, 'São Paulo amplia inovação');
-    assert.equal(calls, 1);
+    await withTestConfig({ disableRemoteFetch: false }, async () => {
+      const enriched = await enrichNewsItemsImageUrls([makeItem()]);
+      assert.equal(enriched[0].image_url, 'https://cdn.example.com/cover.jpg');
+      assert.equal(enriched[0].thumbnail_url, 'https://cdn.example.com/cover.jpg');
+      assert.equal(enriched[0].title, 'São Paulo amplia inovação');
+      assert.equal(calls, 1);
 
-    const enrichedAgain = await enrichNewsItemsImageUrls([makeItem()]);
-    assert.equal(enrichedAgain[0].image_url, 'https://cdn.example.com/cover.jpg');
-    assert.equal(calls, 1, 'segunda chamada deveria usar cache em memória');
+      const enrichedAgain = await enrichNewsItemsImageUrls([makeItem()]);
+      assert.equal(enrichedAgain[0].image_url, 'https://cdn.example.com/cover.jpg');
+      assert.equal(calls, 1, 'second call should use in-memory cache');
+    });
   } finally {
-    (config as { disableRemoteFetch: boolean }).disableRemoteFetch = prevDisableRemoteFetch;
     globalThis.fetch = originalFetch;
   }
 });
 
-test('enrichNewsItemsImageUrls ignora URL insegura (localhost) sem fetch', async () => {
+test('enrichNewsItemsImageUrls skips unsafe URL (localhost) without fetching', async () => {
   const originalFetch = globalThis.fetch;
-  const prevDisableRemoteFetch = config.disableRemoteFetch;
-  (config as { disableRemoteFetch: boolean }).disableRemoteFetch = false;
   let calls = 0;
   globalThis.fetch = (async () => {
     calls += 1;
@@ -72,13 +69,14 @@ test('enrichNewsItemsImageUrls ignora URL insegura (localhost) sem fetch', async
   }) as typeof fetch;
 
   try {
-    const enriched = await enrichNewsItemsImageUrls([
-      makeItem({ id: 'i-local', url: 'http://127.0.0.1/internal', image_url: null }),
-    ]);
-    assert.equal(enriched[0].image_url, null);
-    assert.equal(calls, 0);
+    await withTestConfig({ disableRemoteFetch: false }, async () => {
+      const enriched = await enrichNewsItemsImageUrls([
+        makeItem({ id: 'i-local', url: 'http://127.0.0.1/internal', image_url: null }),
+      ]);
+      assert.equal(enriched[0].image_url, null);
+      assert.equal(calls, 0);
+    });
   } finally {
-    (config as { disableRemoteFetch: boolean }).disableRemoteFetch = prevDisableRemoteFetch;
     globalThis.fetch = originalFetch;
   }
 });

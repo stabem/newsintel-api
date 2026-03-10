@@ -14,7 +14,11 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/index.js",
+    "lint": "biome lint src/",
+    "lint:fix": "biome check --write src/",
+    "format": "biome format --write src/",
     "migrate:up": "tsx scripts/migrate.ts",
+    "migrate:rollback": "tsx scripts/migrate-rollback.ts",
     "migrate:status": "tsx scripts/migrate-status.ts"
   },
   "keywords": [
@@ -23,11 +27,24 @@
     "api",
     "typescript"
   ],
-  "author": "",
+  "author": "stabem",
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stabem/newsintel-api.git"
+  },
+  "homepage": "https://newsintelapi.com",
+  "bugs": {
+    "url": "https://github.com/stabem/newsintel-api/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "private": false,
   "type": "commonjs",
   "dependencies": {
+    "@fastify/cors": "^11.2.0",
+    "@fastify/helmet": "^13.0.2",
     "@fastify/rate-limit": "^10.3.0",
     "dotenv": "^17.3.1",
     "fastify": "^5.8.2",
@@ -38,6 +55,7 @@
     "rss-parser": "^3.13.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.4.6",
     "@types/node": "^25.3.5",
     "@types/pg": "^8.18.0",
     "tsx": "^4.21.0",

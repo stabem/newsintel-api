@@ -1,5 +1,4 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import crypto from 'node:crypto';
 import { bearerAuth } from '../lib/auth';
 import { getRedis } from '../lib/cache';
 import { config } from '../config';
@@ -8,17 +7,6 @@ import { getBoss } from '../jobs/queue';
 import { getProviderMetrics } from '../lib/providerMetrics';
 import { getFeedQuality } from '../lib/feedQuality';
 import { workspaceIdFromHeaders } from '../lib/userKey';
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) {
-    // Compare against self to keep constant time, then return false
-    crypto.timingSafeEqual(bufA, bufA);
-    return false;
-  }
-  return crypto.timingSafeEqual(bufA, bufB);
-}
 
 async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
   if (!config.opsAdminKey) {
@@ -29,17 +17,17 @@ async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
   const adminKey = typeof adminKeyHeader === 'string' ? adminKeyHeader.trim() : '';
 
   if (!adminKey) {
-    return reply.code(401).send({ success: false, error: 'ops_admin_key_required' });
+    return reply.code(403).send({ success: false, error: 'forbidden_ops_admin_key_required' });
   }
 
-  if (!timingSafeEqual(adminKey, config.opsAdminKey)) {
-    return reply.code(403).send({ success: false, error: 'ops_admin_key_invalid' });
+  if (adminKey !== config.opsAdminKey) {
+    return reply.code(403).send({ success: false, error: 'forbidden_ops_admin_key_invalid' });
   }
 }
 
 export async function opsRoutes(app: FastifyInstance) {
   app.get('/ops/feed-quality', { preHandler: [bearerAuth, opsAdminAuth] }, async (request) => {
-    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
+    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, string | string[] | undefined>);
     const snapshot = getFeedQuality(workspaceId);
     return {
       success: true,
@@ -70,7 +58,8 @@ export async function opsRoutes(app: FastifyInstance) {
       const db = getDbPool();
       await db.query('SELECT 1');
       dbOk = true;
-    } catch {
+    } catch (err) {
+      console.warn('[ops] database health check failed', err);
       dbOk = false;
     }
 
@@ -78,15 +67,16 @@ export async function opsRoutes(app: FastifyInstance) {
     try {
       const redis = getRedis();
       try {
-        if ((redis as any).status === 'wait') {
+        if (redis.status === 'wait') {
           await redis.connect();
         }
-      } catch {
-        // ignore connect race/already-open errors
+      } catch (err) {
+        console.warn('[ops] redis connect race/already-open error', err);
       }
       const pong = await redis.ping();
       redisOk = pong === 'PONG';
-    } catch {
+    } catch (err) {
+      console.warn('[ops] redis health check failed', err);
       redisOk = false;
     }
 
@@ -94,7 +84,8 @@ export async function opsRoutes(app: FastifyInstance) {
     try {
       const boss = await getBoss();
       queueOk = Boolean(boss);
-    } catch {
+    } catch (err) {
+      console.warn('[ops] queue health check failed', err);
       queueOk = false;
     }
 

@@ -35,7 +35,8 @@ export async function fetchJsonWithRetry<T = any>(url: string, opts?: FetchJsonO
       }
 
       return (await res.json()) as T;
-    } catch {
+    } catch (err) {
+      console.warn(`[http] fetchJsonWithRetry attempt ${attempt + 1} failed for ${url}`, err);
       if (attempt < retries) {
         await sleep(retryDelayMs * (attempt + 1));
         continue;

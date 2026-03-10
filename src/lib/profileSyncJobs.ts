@@ -62,8 +62,8 @@ export async function createProfileSyncJob(input: {
     `,
       [id, input.userKey, input.mode, input.xUsername || null],
     );
-  } catch {
-    // best-effort
+  } catch (err) {
+    console.warn('[profileSyncJobs] createProfileSyncJob database unavailable, using in-memory fallback', err);
   }
   return id;
 }
@@ -88,8 +88,8 @@ export async function markProfileSyncJobQueued(syncJobId: string, queueJobId: st
     `,
       [syncJobId, queueJobId],
     );
-  } catch {
-    // no-op
+  } catch (err) {
+    console.warn('[profileSyncJobs] markProfileSyncJobQueued database update failed', err);
   }
 }
 
@@ -113,8 +113,8 @@ export async function markProfileSyncJobRunning(syncJobId: string) {
     `,
       [syncJobId],
     );
-  } catch {
-    // no-op
+  } catch (err) {
+    console.warn('[profileSyncJobs] markProfileSyncJobRunning database update failed', err);
   }
 }
 
@@ -145,8 +145,8 @@ export async function markProfileSyncJobCompleted(
     `,
       [syncJobId, result.profileProvider, JSON.stringify(result.topics || [])],
     );
-  } catch {
-    // no-op
+  } catch (err) {
+    console.warn('[profileSyncJobs] markProfileSyncJobCompleted database update failed', err);
   }
 }
 
@@ -172,8 +172,8 @@ export async function markProfileSyncJobFailed(syncJobId: string, errorMessage: 
     `,
       [syncJobId, errorMessage.slice(0, 400)],
     );
-  } catch {
-    // no-op
+  } catch (err) {
+    console.warn('[profileSyncJobs] markProfileSyncJobFailed database update failed', err);
   }
 }
 
@@ -203,8 +203,8 @@ export async function reconcileProfileSyncJobsFromQueue() {
       WHERE psj.queue_job_id = j.id::text
         AND psj.status IN ('queued', 'running')
     `);
-  } catch {
-    // no-op
+  } catch (err) {
+    console.warn('[profileSyncJobs] reconcileProfileSyncJobsFromQueue database query failed', err);
   }
 }
 
@@ -223,14 +223,14 @@ export async function getProfileSyncJob(syncJobId: string) {
       [syncJobId],
     );
     if (res.rows[0]) {
-      const row = res.rows[0] as any;
+      const row = res.rows[0] as InMemoryProfileSyncJob;
       return {
         ...row,
         completed_at: row.finished_at || null,
       };
     }
-  } catch {
-    // fallback below
+  } catch (err) {
+    console.warn('[profileSyncJobs] getProfileSyncJob database unavailable, using in-memory fallback', err);
   }
 
   return getInMemory(syncJobId);
@@ -253,13 +253,13 @@ export async function listProfileSyncJobs(userKey: string, limit = 20) {
       [userKey, bounded],
     );
     if (res.rows.length > 0) {
-      return res.rows.map((row: any) => ({
+      return res.rows.map((row: InMemoryProfileSyncJob) => ({
         ...row,
         completed_at: row.finished_at || null,
       }));
     }
-  } catch {
-    // fallback below
+  } catch (err) {
+    console.warn('[profileSyncJobs] listProfileSyncJobs database unavailable, using in-memory fallback', err);
   }
 
   return Array.from(inMemoryJobs.values())

@@ -6,37 +6,18 @@ export async function persistNewsItems(items: NewsItem[]): Promise<{ stored: num
 
   try {
     const pool = getDbPool();
+    const COLS_PER_ROW = 17;
 
-    const query = `
-      INSERT INTO news_items (
-        id, title, summary, url, source_id, source_name, country_code, bias_label,
-        reliability_score, topics, section, published_at, fetched_at,
-        relevance_score, image_url, language, raw_json, updated_at
-      ) VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,
-        $9,$10,$11,$12,$13,
-        $14,$15,$16,$17,now()
-      )
-      ON CONFLICT (id) DO UPDATE SET
-        title = EXCLUDED.title,
-        summary = EXCLUDED.summary,
-        source_name = EXCLUDED.source_name,
-        country_code = EXCLUDED.country_code,
-        bias_label = EXCLUDED.bias_label,
-        reliability_score = EXCLUDED.reliability_score,
-        topics = EXCLUDED.topics,
-        section = EXCLUDED.section,
-        published_at = EXCLUDED.published_at,
-        fetched_at = EXCLUDED.fetched_at,
-        relevance_score = EXCLUDED.relevance_score,
-        image_url = EXCLUDED.image_url,
-        language = EXCLUDED.language,
-        raw_json = EXCLUDED.raw_json,
-        updated_at = now()
-    `;
+    const valuePlaceholders: string[] = [];
+    const params: unknown[] = [];
 
-    for (const item of items) {
-      await pool.query(query, [
+    for (let i = 0; i < items.length; i++) {
+      const offset = i * COLS_PER_ROW;
+      const placeholders = Array.from({ length: COLS_PER_ROW }, (_, j) => `$${offset + j + 1}`);
+      valuePlaceholders.push(`(${placeholders.join(',')},now())`);
+
+      const item = items[i];
+      params.push(
         item.id,
         item.title,
         item.summary,
@@ -54,12 +35,23 @@ export async function persistNewsItems(items: NewsItem[]): Promise<{ stored: num
         item.image_url || null,
         item.language || null,
         item,
-      ]);
+      );
     }
 
+    const query = `
+      INSERT INTO news_items (
+        id, title, summary, url, source_id, source_name, country_code, bias_label,
+        reliability_score, topics, section, published_at, fetched_at,
+        relevance_score, image_url, language, raw_json, updated_at
+      ) VALUES ${valuePlaceholders.join(', ')}
+      ON CONFLICT (id) DO NOTHING
+    `;
+
+    await pool.query(query, params);
+
     return { stored: items.length };
-  } catch {
-    // best-effort persistence for now
+  } catch (err) {
+    console.warn('[newsStore] persistNewsItems database unavailable, using in-memory fallback', err);
     return { stored: 0 };
   }
 }
@@ -109,7 +101,8 @@ export async function fetchStoredNewsPage(input: {
     return (res.rows || [])
       .map((r: any) => r.raw_json as NewsItem)
       .filter((row) => row && row.source_id !== 'mock' && !/^Mock headline\s+\d+/i.test(String(row.title || '')));
-  } catch {
+  } catch (err) {
+    console.warn('[newsStore] fetchStoredNewsPage database unavailable, returning empty', err);
     return [];
   }
 }
