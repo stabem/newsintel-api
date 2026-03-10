@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
 import { incBriefingGenerated, observeBriefingLatency, trackBriefingCacheLookup } from '../lib/metrics';
+import { normalizeBrokenUtf8Text, normalizeNewsItemText } from '../lib/textNormalization';
 import { persistNewsItems } from '../lib/newsStore';
 import { getFeedbackBoost } from '../lib/feedbackModel';
 import {
@@ -70,13 +71,18 @@ function buildDigest(payload: BriefingEnvelope): string {
 }
 
 function parseFilters(query: Record<string, string | undefined>): BriefingFilters {
+  const country = normalizeBrokenUtf8Text(query.country || '').toUpperCase() || undefined;
+  const topics = splitCsv(normalizeBrokenUtf8Text(query.topics || ''));
+  const bias = splitCsv(normalizeBrokenUtf8Text(query.bias || '')) as any;
+  const lang = splitCsv(normalizeBrokenUtf8Text(query.lang || ''));
+
   return {
-    country: query.country?.toUpperCase(),
-    topics: splitCsv(query.topics),
-    bias: splitCsv(query.bias) as any,
+    country,
+    topics,
+    bias,
     sinceHours: query.since_hours ? Number(query.since_hours) : undefined,
     limit: Math.max(5, Math.min(30, Number(query.limit || config.briefingSize))),
-    lang: splitCsv(query.lang),
+    lang,
   };
 }
 
@@ -142,13 +148,25 @@ function applyFeedbackBoost(
   });
 }
 
+function normalizeBriefingSections(payload: BriefingEnvelope): BriefingEnvelope {
+  return {
+    ...payload,
+    sections: {
+      breaking: payload.sections.breaking.map(normalizeNewsItemText),
+      local: payload.sections.local.map(normalizeNewsItemText),
+      world: payload.sections.world.map(normalizeNewsItemText),
+      topics: payload.sections.topics.map(normalizeNewsItemText),
+    },
+  };
+}
+
 async function getCached(key: string): Promise<BriefingEnvelope | null> {
   try {
     const redis = getRedis();
     await redis.connect();
     const raw = await redis.get(key);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as BriefingEnvelope;
+    const parsed = normalizeBriefingSections(JSON.parse(raw) as BriefingEnvelope);
     parsed.cache_hit = true;
     return parsed;
   } catch {
@@ -233,7 +251,7 @@ export async function generateBriefing(
     );
 
     const gateResult = applyBriefingGates(boostedItems, filters.limit);
-    items = gateResult.items.map(withDashboardCardSignals);
+    items = gateResult.items.map(normalizeNewsItemText).map(withDashboardCardSignals);
 
     const breaking = items.filter((i) => hoursSince(i.published_at) <= 6).slice(0, 5);
     const local = items.filter((i) => i.section === 'local').slice(0, 8);
