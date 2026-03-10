@@ -196,7 +196,7 @@ export async function newsRoutes(app: FastifyInstance) {
 
     await persistNewsItems(rawItems);
 
-    const baseItems = rawItems.filter((i) => i.reliability_score >= 0.7);
+    const baseItems = rawItems.filter((i) => i.reliability_score >= 0.7 && i.source_id !== 'mock');
 
     let filtered = applyBasicFilters(baseItems, {
       country: filters.country,
