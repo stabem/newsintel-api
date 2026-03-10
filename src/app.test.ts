@@ -420,6 +420,10 @@ test('GET /news/search respects limit bounds and returns deterministic fallback 
   assert.equal(firstLow.thumbnail_url, firstLow.image_url);
   assert.equal(typeof firstLow.focus_score, 'number');
   assert.ok((firstLow.focus_score as number) >= 0 && (firstLow.focus_score as number) <= 1);
+  assert.equal(typeof firstLow.title, 'string');
+  assert.equal(typeof firstLow.summary, 'string');
+  assert.equal(/[ÃÂâð�]/.test(String(firstLow.title)), false);
+  assert.equal(/[ÃÂâð�]/.test(String(firstLow.summary)), false);
 
   const high = await request({ method: 'GET', url: '/news/search?topics=ai&limit=999' }, VALID_TOKEN);
   assert.equal(high.statusCode, 200);
@@ -437,6 +441,10 @@ test('GET /briefing returns digest payload and supports for_agent mode', async (
     assert.equal(firstBriefingItem.thumbnail_url, firstBriefingItem.image_url);
     assert.equal(typeof firstBriefingItem.focus_score, 'number');
     assert.ok((firstBriefingItem.focus_score as number) >= 0 && (firstBriefingItem.focus_score as number) <= 1);
+    assert.equal(typeof firstBriefingItem.title, 'string');
+    assert.equal(typeof firstBriefingItem.summary, 'string');
+    assert.equal(/[ÃÂâð�]/.test(String(firstBriefingItem.title)), false);
+    assert.equal(/[ÃÂâð�]/.test(String(firstBriefingItem.summary)), false);
   }
 
   const forAgent = await request({ method: 'GET', url: '/briefing?for_agent=1&limit=6' }, VALID_TOKEN);
