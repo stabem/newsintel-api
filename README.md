@@ -33,8 +33,11 @@ Runtime components:
 - Queue + workers:
   - pg-boss queue (`profile.sync`) in `src/jobs/queue.ts`
   - worker processor in `src/jobs/workers.ts`
-- Scheduler:
-  - Daily profile refresh cron at `07:00 UTC` in `src/jobs/scheduler.ts`
+- Scheduler (`src/jobs/scheduler.ts`):
+  - Daily profile sync job (cron or interval mode via env)
+  - Briefing prewarm job (cron or interval mode via env)
+  - Retry/backoff policy with bounded attempts and explicit attempt/failure/success logs
+  - In-memory single-flight guard to avoid duplicate concurrent execution of the same job
 
 Data model migrations are in `migrations/*.sql` and applied with `npm run migrate:up`.
 
@@ -121,6 +124,20 @@ Based on `.env.example`:
 | `X_FOLLOWING_PAGE_SIZE` | No | `100` | Max follows fetched per X API page during `x-api` sync |
 | `X_FOLLOWING_MAX_PAGES` | No | `5` | Max pages to fetch per `x-api` sync run |
 | `X_FOLLOWING_MAX_USERS` | No | `500` | Hard cap for follows consumed in one `x-api` sync run |
+| `SCHEDULER_ENABLED` | No | `true` | Enables background scheduler jobs on API startup |
+| `SCHEDULER_SYNC_DAILY_CRON` | No | `0 7 * * *` | Cron expression for daily profile sync job |
+| `SCHEDULER_SYNC_DAILY_INTERVAL_MS` | No | `0` | If `> 0`, uses interval mode for daily sync instead of cron |
+| `SCHEDULER_SYNC_DAILY_USER_KEY` | No | `u_system_daily` | User key used by scheduler daily sync execution |
+| `SCHEDULER_SYNC_DAILY_FREE_TEXT` | No | `ai,macro,crypto,markets` | `free_text` seed sent to scheduler daily sync |
+| `SCHEDULER_BRIEFING_PREWARM_CRON` | No | `30 7 * * *` | Cron expression for briefing prewarm job |
+| `SCHEDULER_BRIEFING_PREWARM_INTERVAL_MS` | No | `0` | If `> 0`, uses interval mode for briefing prewarm instead of cron |
+| `SCHEDULER_BRIEFING_PREWARM_WORKSPACE_ID` | No | `default` | Workspace used for scheduler briefing prewarm |
+| `SCHEDULER_BRIEFING_PREWARM_USER_KEY` | No | `u_system_daily` | User key used for scheduler briefing prewarm |
+| `SCHEDULER_BRIEFING_PREWARM_TOPICS` | No | `ai,macro,crypto,markets` | Topics sent to briefing prewarm request |
+| `SCHEDULER_RETRY_MAX_ATTEMPTS` | No | `3` | Max attempts for each scheduler job execution |
+| `SCHEDULER_RETRY_INITIAL_BACKOFF_MS` | No | `500` | First retry backoff delay in milliseconds |
+| `SCHEDULER_RETRY_MAX_BACKOFF_MS` | No | `10000` | Upper cap for retry backoff delay |
+| `SCHEDULER_RETRY_BACKOFF_MULTIPLIER` | No | `2` | Exponential multiplier applied between retry attempts |
 
 ## Run Scripts
 
@@ -134,6 +151,21 @@ From `package.json`:
 | `npm test` | Run Node test suite (`src/**/*.test.ts`) |
 | `npm run migrate:up` | Apply SQL migrations from `migrations/` |
 | `npm run migrate:status` | Print applied migrations |
+
+## Scheduler Operation
+
+Scheduler starts with the API process (`src/index.ts -> startSchedulers()`) when `SCHEDULER_ENABLED=true`.
+
+- **Schedule mode per job:**
+  - Use `*_INTERVAL_MS > 0` for fixed-interval execution.
+  - Keep `*_INTERVAL_MS=0` to use cron expression (`*_CRON`).
+- **Jobs:**
+  - `daily-sync`: runs profile sync using existing `syncProfile(...)` flow.
+  - `briefing-prewarm`: runs `generateBriefing(...)` with configured workspace/user/topics to warm caches.
+- **Retry/backoff:** bounded attempts with exponential backoff and clear logs:
+  - `status=attempt`, `status=failed`, `status=retrying`, `status=success`, `status=exhausted`.
+- **Idempotency guard:** if same job is still running, next trigger is skipped with `reason=already_running`.
+- **Manual endpoints unaffected:** `/profile/sync` and `/briefing` continue independent/manual execution.
 
 ## API Endpoints Overview
 
