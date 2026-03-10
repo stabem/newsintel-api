@@ -126,7 +126,29 @@ PR template already includes this quality bar at `.github/PULL_REQUEST_TEMPLATE/
 
 ---
 
-## 5) First contribution walkthrough (`good first issue`)
+## 5) Versioning, changelog, and release flow
+
+Release governance is documented in:
+- [`docs/RELEASE_POLICY.md`](./docs/RELEASE_POLICY.md)
+- [`CHANGELOG.md`](./CHANGELOG.md)
+
+When your PR changes user-facing behavior, include a changelog-ready summary in the PR body (`Added`/`Changed`/`Fixed`), so maintainers can batch release notes consistently.
+
+For release PRs, maintainers should:
+1. Bump `package.json` version using SemVer criteria.
+2. Move entries from `Unreleased` into a dated `CHANGELOG.md` release section.
+3. Add `Upgrade Notes` in changelog/release notes when the release has breaking changes.
+4. Re-run mandatory gates:
+   ```bash
+   npm run typecheck
+   npm test
+   npm run build
+   ```
+5. Merge release PR with green checks, then tag `vX.Y.Z`.
+
+---
+
+## 6) First contribution walkthrough (`good first issue`)
 
 Example: "Add or improve schema/docs for `GET /sources`" (from roadmap candidate list).
 
@@ -170,6 +192,8 @@ Conventional commits are preferred (e.g. `feat:`, `fix:`, `docs:`).
 ## Related docs
 
 - [README.md](./README.md)
+- [docs/RELEASE_POLICY.md](./docs/RELEASE_POLICY.md)
+- [CHANGELOG.md](./CHANGELOG.md)
 - [docs/architecture.md](./docs/architecture.md)
 - [docs/OPEN_SOURCE_ROADMAP.md](./docs/OPEN_SOURCE_ROADMAP.md)
 - [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)

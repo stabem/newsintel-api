@@ -377,6 +377,20 @@ npm run build
 npm run test:openapi-snapshot:update
 ```
 
+## Versioning and Releases
+
+This project follows Semantic Versioning with a documented release checklist:
+- Versioning + compatibility policy: [`docs/RELEASE_POLICY.md`](./docs/RELEASE_POLICY.md)
+- Release notes history: [`CHANGELOG.md`](./CHANGELOG.md)
+
+Before tagging a release, ensure changelog entries are categorized (`Added/Changed/Fixed/...`) and include `Upgrade Notes` when there are breaking changes. Then run the mandatory validation gates:
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
 Linting:
 
 - There is currently no lint script configured in `package.json`.
@@ -411,6 +425,8 @@ Start with [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the full first-contributio
 
 Also read:
 - [`docs/architecture.md`](./docs/architecture.md)
+- [`docs/RELEASE_POLICY.md`](./docs/RELEASE_POLICY.md)
+- [`CHANGELOG.md`](./CHANGELOG.md)
 - [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
 - [`SECURITY.md`](./SECURITY.md)
 - [`docs/OPEN_SOURCE_ROADMAP.md`](./docs/OPEN_SOURCE_ROADMAP.md)
