@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 
 type EndpointDoc = {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'DELETE';
   path: string;
   auth: string;
   purpose: string;
@@ -86,7 +86,7 @@ const endpointDocs: EndpointDoc[] = [
     response: ['success:boolean', 'authorize_url:string'],
     sample:
       `curl -s -X POST -H "content-type: application/json" \\
-  -d '{"redirect_uri":"https://newsintelapi.com/v1/oauth/x/callback"}' https://newsintelapi.com/v1/oauth/x/start`,
+  -d '{"redirect_uri":"https://newsintelapi.com/oauth/x/callback"}' https://newsintelapi.com/oauth/x/start`,
   },
   {
     method: 'GET',
@@ -98,9 +98,13 @@ const endpointDocs: EndpointDoc[] = [
   },
 ];
 
+function escapeHtml(s: string) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function chips(values?: string[]) {
   if (!values || values.length === 0) return '<span class="muted">—</span>';
-  return values.map((v) => `<span class="chip">${v}</span>`).join(' ');
+  return values.map((v) => `<span class="chip">${escapeHtml(v)}</span>`).join(' ');
 }
 
 function docsPage() {
@@ -110,14 +114,14 @@ function docsPage() {
       <article class="endpoint-card" id="ep-${e.path.replace(/[^a-z0-9]/gi, '-')}">
         <div class="endpoint-top">
           <span class="method ${e.method.toLowerCase()}">${e.method}</span>
-          <code>${e.path}</code>
+          <code class="endpoint-path">${escapeHtml(e.path)}</code>
         </div>
-        <p class="purpose">${e.purpose}</p>
-        <div class="meta-row"><strong>Auth</strong><div>${e.auth}</div></div>
-        <div class="meta-row"><strong>Query</strong><div>${chips(e.query)}</div></div>
-        <div class="meta-row"><strong>Body</strong><div>${chips(e.body)}</div></div>
-        <div class="meta-row"><strong>Response</strong><div>${chips(e.response)}</div></div>
-        <pre>${e.sample}</pre>
+        <p class="purpose">${escapeHtml(e.purpose)}</p>
+        <div class="meta-row"><span class="meta-label">Auth</span><div>${escapeHtml(e.auth)}</div></div>
+        ${e.query ? `<div class="meta-row"><span class="meta-label">Query</span><div>${chips(e.query)}</div></div>` : ''}
+        ${e.body ? `<div class="meta-row"><span class="meta-label">Body</span><div>${chips(e.body)}</div></div>` : ''}
+        <div class="meta-row"><span class="meta-label">Response</span><div>${chips(e.response)}</div></div>
+        <pre class="code-block">${escapeHtml(e.sample)}</pre>
       </article>
     `,
     )
@@ -133,144 +137,277 @@ function docsPage() {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NewsIntel API Docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #07080a;
-      --panel: #101216;
-      --panel-2: #161a20;
-      --line: #252b35;
-      --text: #f5f7fa;
-      --muted: #9aa3b2;
+      --bg: #0d1117;
+      --surface: #161b22;
+      --elevated: #1c2128;
+      --line: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
       --focus: #1d9bf0;
-      --radius: 18px;
+      --focus-hover: #1a8cd8;
+      --ok: #3fb950;
+      --hover: rgba(255, 255, 255, 0.04);
+      --card-radius: 12px;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; }
     body {
-      margin: 0;
-      background: radial-gradient(circle at top, #10151d 0%, var(--bg) 46%);
+      background: var(--bg);
       color: var(--text);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.35;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    a { color: inherit; text-decoration: none; }
+    a { color: var(--focus); text-decoration: none; }
+    a:hover { color: var(--focus-hover); }
+
+    /* Layout */
     .app {
-      max-width: 1400px;
+      max-width: 1265px;
       margin: 0 auto;
       min-height: 100vh;
       display: grid;
-      grid-template-columns: 250px minmax(0, 1fr);
-      gap: 14px;
-      padding: 14px;
+      grid-template-columns: 260px minmax(0, 1fr);
     }
-    .shell {
-      background: color-mix(in oklab, var(--panel) 90%, #000 10%);
-      border: 1px solid var(--line);
-      border-radius: 24px;
-      min-height: calc(100vh - 28px);
+
+    /* Left sidebar */
+    .left {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 12px 20px;
+      overflow-y: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      border-right: 1px solid var(--line);
     }
-    .left { padding: 16px 10px; }
-    .brand { display:flex; align-items:center; gap:10px; font-weight:700; margin: 2px 10px 16px; }
-    .brand svg { width:22px; height:22px; }
-    .nav { display:grid; gap:6px; }
+    .left::-webkit-scrollbar { display: none; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      cursor: pointer;
+    }
+    .brand svg { width: 26px; height: 26px; flex-shrink: 0; }
+    .brand span { font-size: 18px; font-weight: 700; }
+
+    .nav { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
     .nav-item {
-      display:flex; align-items:center; gap:12px;
-      padding: 11px 12px;
-      border-radius: 14px;
-      color: #d4dae3;
-      border: 1px solid transparent;
-      text-align: left;
-      text-decoration: none;
-      background: transparent;
-      font: inherit;
-      width: 100%;
-      transition: background-color .18s ease, border-color .18s ease, transform .16s ease;
-    }
-    .nav-item:hover { background: #141924; transform: translateX(1px); }
-    .nav-item.active { background:#171f2d; border-color:#2e3a52; color:#fff; }
-    .main { padding: 18px; }
-    .hero {
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 16px;
-      background: linear-gradient(180deg, var(--panel-2), #0f141b);
-      margin-bottom: 12px;
-    }
-    .hero h1 { margin: 0 0 8px; font-size: 28px; }
-    .hero p { margin: 0; color: var(--muted); }
-    .links { display:flex; gap:8px; flex-wrap:wrap; margin-top: 12px; }
-    .btn {
-      border: 1px solid #2d3748;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 14px;
       border-radius: 999px;
-      padding: 8px 13px;
-      font-size: 13px;
-      font-weight: 700;
-      background: #111827;
-      color: #f8fafc;
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--text);
       text-decoration: none;
+      transition: background-color .2s;
     }
-    .docs-grid { display:grid; gap:10px; }
-    .endpoint-card {
+    .nav-item .icon-wrap {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .nav-item .icon-wrap svg { width: 18px; height: 18px; }
+    .nav-item:hover { background: var(--hover); }
+    .nav-item.active .icon-wrap { background: rgba(29, 155, 240, 0.15); }
+    .nav-item.active .icon-wrap svg { color: var(--focus); }
+    .nav-item.active { font-weight: 600; }
+
+    /* Main content */
+    .main {
+      padding: 24px 32px;
+      max-width: 900px;
+    }
+
+    /* Hero */
+    .hero {
+      background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 14px;
-      background: #0f141b;
+      border-radius: var(--card-radius);
+      padding: 24px;
+      margin-bottom: 16px;
     }
-    .endpoint-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
-    .method { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 9px; }
-    .method.get { background: #0f5132; color: #86efac; }
-    .method.post { background: #1e3a8a; color: #bfdbfe; }
-    code { background: #0a0f15; border: 1px solid #2b3340; border-radius: 8px; padding: 2px 8px; color: #dbe6f5; }
-    .purpose { color: #c8d2e2; margin: 0 0 10px; }
-    .meta-row { display:grid; grid-template-columns: 90px 1fr; gap:8px; margin-bottom:8px; align-items:start; }
-    .meta-row strong { color: #9db0cb; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-    .chip { display:inline-block; background:#131c28; border:1px solid #2d3c52; color:#d9e5f5; border-radius:999px; padding:2px 8px; font-size:12px; margin:2px 4px 2px 0; }
+    .hero h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+    .hero p { color: var(--muted); font-size: 15px; }
+    .hero-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--elevated);
+      color: var(--text);
+      text-decoration: none;
+      transition: border-color .2s, background .2s;
+    }
+    .btn:hover { border-color: var(--focus); background: rgba(29, 155, 240, 0.08); color: var(--text); }
+    .btn.primary { background: var(--focus); border-color: var(--focus); color: #fff; }
+    .btn.primary:hover { background: var(--focus-hover); }
+
+    /* Endpoint cards */
+    .docs-grid { display: grid; gap: 12px; }
+    .endpoint-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--card-radius);
+      padding: 20px;
+      transition: border-color .2s;
+    }
+    .endpoint-card:hover { border-color: var(--muted); }
+    .endpoint-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .method {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border-radius: 6px;
+      padding: 3px 10px;
+      text-transform: uppercase;
+    }
+    .method.get { background: rgba(63, 185, 80, 0.15); color: var(--ok); }
+    .method.post { background: rgba(29, 155, 240, 0.15); color: var(--focus); }
+    .method.delete { background: rgba(248, 81, 73, 0.15); color: #f85149; }
+    .endpoint-path {
+      background: var(--elevated);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+    }
+    .purpose { color: var(--muted); margin-bottom: 14px; font-size: 14px; }
+
+    .meta-row {
+      display: grid;
+      grid-template-columns: 80px 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: start;
+      font-size: 13px;
+    }
+    .meta-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding-top: 2px;
+    }
+    .chip {
+      display: inline-block;
+      background: var(--elevated);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin: 2px 4px 2px 0;
+    }
     .muted { color: var(--muted); }
-    pre {
-      margin: 8px 0 0;
-      background:#0a111d;
-      border:1px solid #2f425d;
-      border-radius:12px;
-      padding:10px;
-      overflow:auto;
-      color:#dbe7ff;
-      white-space:pre-wrap;
-      word-break:break-word;
+
+    .code-block {
+      margin: 12px 0 0;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 14px;
+      overflow: auto;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12px;
+      line-height: 1.6;
     }
-    @media (max-width: 980px) {
+
+    /* LLM summary */
+    .llm-section { margin-bottom: 16px; }
+    .llm-section h2 { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
       .app { grid-template-columns: 1fr; }
-      .left { min-height: auto; }
+      .left {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--line);
+        flex-direction: row;
+        overflow-x: auto;
+        padding: 8px;
+        gap: 8px;
+      }
+      .brand { display: none; }
+      .nav { flex-direction: row; gap: 4px; }
+      .nav-item { font-size: 14px; padding: 8px 12px; white-space: nowrap; }
+      .nav-item .icon-wrap { width: 28px; height: 28px; }
+      .nav-item .icon-wrap svg { width: 14px; height: 14px; }
+      .main { padding: 16px; }
     }
   </style>
 </head>
 <body>
   <div class="app">
-    <aside class="shell left" aria-label="Navigation">
-      <div class="brand">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M12 4v16"/></svg>
-        <span>NewsIntel Docs</span>
-      </div>
+    <aside class="left" aria-label="Navigation">
+      <a class="brand" href="/portal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        <span>NewsIntel</span>
+      </a>
       <nav class="nav">
-        <a class="nav-item" href="/portal">Portal</a>
-        <a class="nav-item active" href="/docs">API Docs</a>
-        <a class="nav-item" href="/openapi.json">OpenAPI JSON</a>
+        <a class="nav-item" href="/portal">
+          <div class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z"/></svg></div>
+          <span>Portal</span>
+        </a>
+        <a class="nav-item active" href="/docs">
+          <div class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
+          <span>API Docs</span>
+        </a>
+        <a class="nav-item" href="/openapi.json">
+          <div class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg></div>
+          <span>OpenAPI</span>
+        </a>
       </nav>
     </aside>
 
-    <main class="shell main">
+    <main class="main">
       <section class="hero">
-        <h1>NewsIntel API Documentation</h1>
-        <p>Complete endpoint reference in a human-readable and LLM-friendly format. All examples are copy/paste ready.</p>
-        <div class="links">
-          <a class="btn" href="/openapi.json">OpenAPI JSON</a>
+        <h1>API Documentation</h1>
+        <p>Complete endpoint reference. All examples are copy/paste ready.</p>
+        <div class="hero-links">
+          <a class="btn primary" href="/openapi.json">OpenAPI JSON</a>
           <a class="btn" href="/portal">Open Portal</a>
         </div>
       </section>
 
-      <section class="hero">
-        <h1 style="font-size:20px">LLM-friendly endpoint summary</h1>
-        <pre>${llmFriendly}</pre>
+      <section class="hero llm-section">
+        <h2>LLM-friendly summary</h2>
+        <pre class="code-block">${escapeHtml(llmFriendly)}</pre>
       </section>
 
       <section class="docs-grid">
@@ -283,5 +420,8 @@ function docsPage() {
 }
 
 export async function docsRoutes(app: FastifyInstance) {
-  app.get('/docs', async (_, reply) => reply.type('text/html; charset=utf-8').send(docsPage()));
+  app.get('/docs', async (_, reply) => {
+    reply.header('cache-control', 'no-store');
+    return reply.type('text/html; charset=utf-8').send(docsPage());
+  });
 }
