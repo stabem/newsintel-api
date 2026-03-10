@@ -167,6 +167,23 @@ export async function openapiRoutes(app: FastifyInstance) {
           },
         },
         '/ops/status': { get: { summary: 'Operational status of db/redis/queue/providers' } },
+        '/metrics': {
+          get: {
+            summary: 'Prometheus metrics exposition for briefing and sync observability',
+            description:
+              'Open scrape endpoint exposing text/plain metrics in Prometheus format (version 0.0.4). Intended for internal/VPC scraping via network controls. Workspace label cardinality is bounded and over-limit values are collapsed to __overflow.',
+            responses: {
+              '200': {
+                description: 'Prometheus text exposition',
+                content: {
+                  'text/plain': {
+                    schema: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
         '/hooks/trigger-sync': {
           post: {
             summary: 'Trigger on-demand profile sync via async queue',

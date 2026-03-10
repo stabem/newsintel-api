@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
+import { incBriefingGenerated, observeBriefingLatency, trackBriefingCacheLookup } from '../lib/metrics';
 import { persistNewsItems } from '../lib/newsStore';
 import { getFeedbackBoost } from '../lib/feedbackModel';
 import {
@@ -177,140 +178,153 @@ export async function generateBriefing(
   query: Record<string, string | undefined>,
   opts?: { userKey?: string; workspaceId?: string; forceAgentFormat?: boolean },
 ): Promise<BriefingEnvelope> {
+  const startedAt = process.hrtime.bigint();
+  let resultStatus: 'ok' | 'degraded' | 'error' = 'error';
+
   const filters = parseFilters(query);
   const userKey = opts?.userKey || 'u_anonymous';
   const workspaceId = opts?.workspaceId || 'default';
   const forAgent = opts?.forceAgentFormat || query.for_agent === '1';
   const cacheKey = `briefing:v2:${workspaceId}:${userKey}:${JSON.stringify(filters)}:${forAgent ? 'agent' : 'default'}:q${config.briefingSourceMinReliability}:b${config.briefingBiasStrict ? 'strict' : 'soft'}:${(config.briefingBiasTargets || []).join('-')}`;
 
-  if (!config.disableRemoteFetch) {
-    const fromCache = await getCached(cacheKey);
-    if (fromCache) {
-      if (query.format === 'digest') {
-        fromCache.digest_markdown = buildDigest(fromCache);
+  try {
+    if (!config.disableRemoteFetch) {
+      const fromCache = await getCached(cacheKey);
+      if (fromCache) {
+        trackBriefingCacheLookup(workspaceId, 'hit');
+        if (query.format === 'digest') {
+          fromCache.digest_markdown = buildDigest(fromCache);
+        }
+        resultStatus = fromCache.status === 'ok' ? 'ok' : 'degraded';
+        return fromCache;
       }
-      return fromCache;
     }
-  }
 
-  const { items: rawItems, sourcesQueried } = await fetchNewsBatch({
-    country: filters.country,
-    topics: filters.topics,
-    lang: filters.lang,
-    limit: filters.limit,
-  });
+    trackBriefingCacheLookup(workspaceId, 'miss');
 
-  await persistNewsItems(rawItems);
-
-  let items = applyBasicFilters(rawItems, {
-    country: filters.country,
-    topics: filters.topics,
-    bias: filters.bias,
-    sinceHours: filters.sinceHours,
-    lang: filters.lang,
-  });
-
-  // Graceful fallback: if topic filter is too restrictive, keep other filters and relax topics.
-  if (items.length === 0 && filters.topics && filters.topics.length > 0) {
-    items = applyBasicFilters(rawItems, {
+    const { items: rawItems, sourcesQueried } = await fetchNewsBatch({
       country: filters.country,
-      topics: [],
+      topics: filters.topics,
+      lang: filters.lang,
+      limit: filters.limit,
+    });
+
+    await persistNewsItems(rawItems);
+
+    let items = applyBasicFilters(rawItems, {
+      country: filters.country,
+      topics: filters.topics,
       bias: filters.bias,
       sinceHours: filters.sinceHours,
       lang: filters.lang,
     });
-  }
 
-  // Last fallback: return strongest recent signals instead of empty response.
-  if (items.length === 0) {
-    items = rawItems;
-  }
+    if (items.length === 0 && filters.topics && filters.topics.length > 0) {
+      items = applyBasicFilters(rawItems, {
+        country: filters.country,
+        topics: [],
+        bias: filters.bias,
+        sinceHours: filters.sinceHours,
+        lang: filters.lang,
+      });
+    }
 
-  const feedbackBoost = await getFeedbackBoost(userKey);
+    if (items.length === 0) {
+      items = rawItems;
+    }
 
-  const boostedItems = applyFeedbackBoost(
-    dedupByUrl(items).map((i) => classifySection(i, filters.country, filters.topics)),
-    feedbackBoost,
-  );
+    const feedbackBoost = await getFeedbackBoost(userKey);
 
-  const gateResult = applyBriefingGates(boostedItems, filters.limit);
-  items = gateResult.items;
+    const boostedItems = applyFeedbackBoost(
+      dedupByUrl(items).map((i) => classifySection(i, filters.country, filters.topics)),
+      feedbackBoost,
+    );
 
-  const breaking = items.filter((i) => hoursSince(i.published_at) <= 6).slice(0, 5);
-  const local = items.filter((i) => i.section === 'local').slice(0, 8);
-  const world = items.filter((i) => i.section === 'world').slice(0, 8);
-  const topics = items.filter((i) => i.section === 'topic').slice(0, 8);
+    const gateResult = applyBriefingGates(boostedItems, filters.limit);
+    items = gateResult.items;
 
-  const envelope: BriefingEnvelope = {
-    success: true,
-    schema_version: config.schemaVersion,
-    status: items.length > 0 ? 'ok' : 'degraded',
-    generated_at: new Date().toISOString(),
-    cache_hit: false,
-    meta: {
-      items: items.length,
-      workspace_id: workspaceId,
-      filters: {
-        country: query.country || null,
-        topics: query.topics || null,
-        bias: query.bias || null,
-        since_hours: query.since_hours || null,
-        lang: query.lang || null,
-      },
-      total_sources_queried: sourcesQueried,
-      total_articles_considered: rawItems.length,
-      diversity_score: diversityScore(items),
-      stale_reason: gateResult.strictRejected
-        ? 'bias_diversity_unmet_strict'
-        : items.length === 0
-          ? 'no_items_after_filters'
-          : null,
-      personalization_applied:
-        Object.keys(feedbackBoost.sourceBoost).length > 0 ||
-        Object.keys(feedbackBoost.topicBoost).length > 0,
-      gates: {
-        source_quality: {
-          min_reliability_score: Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || 0.7))),
-          removed_count: gateResult.qualityRemovedCount,
+    const breaking = items.filter((i) => hoursSince(i.published_at) <= 6).slice(0, 5);
+    const local = items.filter((i) => i.section === 'local').slice(0, 8);
+    const world = items.filter((i) => i.section === 'world').slice(0, 8);
+    const topics = items.filter((i) => i.section === 'topic').slice(0, 8);
+
+    const envelope: BriefingEnvelope = {
+      success: true,
+      schema_version: config.schemaVersion,
+      status: items.length > 0 ? 'ok' : 'degraded',
+      generated_at: new Date().toISOString(),
+      cache_hit: false,
+      meta: {
+        items: items.length,
+        workspace_id: workspaceId,
+        filters: {
+          country: query.country || null,
+          topics: query.topics || null,
+          bias: query.bias || null,
+          since_hours: query.since_hours || null,
+          lang: query.lang || null,
         },
-        bias_diversity: {
-          targets: ((config.briefingBiasTargets.length > 0
-            ? config.briefingBiasTargets
-            : ['left', 'center', 'right']) as TargetBias[]),
-          missing_labels: gateResult.missingBiasLabels,
-          strict_mode: config.briefingBiasStrict,
-          passed: gateResult.diversityPassed,
+        total_sources_queried: sourcesQueried,
+        total_articles_considered: rawItems.length,
+        diversity_score: diversityScore(items),
+        stale_reason: gateResult.strictRejected
+          ? 'bias_diversity_unmet_strict'
+          : items.length === 0
+            ? 'no_items_after_filters'
+            : null,
+        personalization_applied:
+          Object.keys(feedbackBoost.sourceBoost).length > 0 ||
+          Object.keys(feedbackBoost.topicBoost).length > 0,
+        gates: {
+          source_quality: {
+            min_reliability_score: Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || 0.7))),
+            removed_count: gateResult.qualityRemovedCount,
+          },
+          bias_diversity: {
+            targets: ((config.briefingBiasTargets.length > 0
+              ? config.briefingBiasTargets
+              : ['left', 'center', 'right']) as TargetBias[]),
+            missing_labels: gateResult.missingBiasLabels,
+            strict_mode: config.briefingBiasStrict,
+            passed: gateResult.diversityPassed,
+          },
         },
+        note: gateResult.strictRejected
+          ? `strict_bias_diversity_failed:${gateResult.missingBiasLabels.join(',')}`
+          : !gateResult.diversityPassed
+            ? `bias_diversity_partial:${gateResult.missingBiasLabels.join(',')}`
+            : null,
       },
-      note: gateResult.strictRejected
-        ? `strict_bias_diversity_failed:${gateResult.missingBiasLabels.join(',')}`
-        : !gateResult.diversityPassed
-          ? `bias_diversity_partial:${gateResult.missingBiasLabels.join(',')}`
-          : null,
-    },
-    sections: {
-      breaking,
-      local,
-      world,
-      topics,
-    },
-  };
-
-  if (forAgent || (query.format || '').toLowerCase() === 'digest') {
-    envelope.digest_markdown = buildDigest(envelope);
-  }
-
-  if (forAgent) {
-    envelope.agent_contract = {
-      name: 'secretaria.newsintel',
-      version: '1.0',
-      ready: true,
-      workspace_id: workspaceId,
+      sections: {
+        breaking,
+        local,
+        world,
+        topics,
+      },
     };
-  }
 
-  if (!config.disableRemoteFetch) {
-    await setCached(cacheKey, envelope);
+    if (forAgent || (query.format || '').toLowerCase() === 'digest') {
+      envelope.digest_markdown = buildDigest(envelope);
+    }
+
+    if (forAgent) {
+      envelope.agent_contract = {
+        name: 'secretaria.newsintel',
+        version: '1.0',
+        ready: true,
+        workspace_id: workspaceId,
+      };
+    }
+
+    if (!config.disableRemoteFetch) {
+      await setCached(cacheKey, envelope);
+    }
+
+    resultStatus = envelope.status === 'ok' ? 'ok' : 'degraded';
+    return envelope;
+  } finally {
+    const elapsedSeconds = Number(process.hrtime.bigint() - startedAt) / 1_000_000_000;
+    incBriefingGenerated(workspaceId, resultStatus);
+    observeBriefingLatency(workspaceId, resultStatus, elapsedSeconds);
   }
-  return envelope;
 }

@@ -16,6 +16,7 @@ It aggregates news from RSS/GDELT/Guardian, normalizes and filters results, gene
 - Profile sync workflows (`manual`, `x-browser`, `x-api`) with async queue jobs
 - Feedback loop (`/briefing/feedback`) to influence ranking over time
 - Operational visibility endpoint (`/ops/status`) for DB/Redis/queue/provider health
+- Prometheus-compatible observability baseline at `GET /metrics` for briefing/sync SLOs
 - Graceful degradation when DB/Redis/remote providers are unavailable
 
 ## Architecture Summary
@@ -141,6 +142,7 @@ Public:
 - `GET /healthz` - liveness check (process is up)
 - `GET /readyz` - readiness check (DB/Redis/queue). Returns `200` when ready (`mode: strict`) or deterministic degraded test mode (`mode: degraded_test`), and `503` when not ready in strict mode.
 - `GET /openapi.json` - OpenAPI 3.0.3 schema
+- `GET /metrics` - Prometheus text exposition for observability metrics (open endpoint; protect at network/ingress level)
 
 Authenticated (Bearer token required):
 
@@ -211,6 +213,58 @@ Profile sync job scope behavior:
 - `POST /hooks/trigger-sync` validates payload schema and returns `202` contract:
   - request body: `{ "mode": "manual"|"x-browser"|"x-api", "force"?: boolean, "reason"?: string }`
   - response body: `{ "success": true, "accepted": true, "workspace_id": "...", "sync_job_id": "...", "job_id": "..."|null, "status": "queued" }`
+
+## Observability Baseline (SLO/metrics)
+
+`GET /metrics` exposes Prometheus text format (`text/plain; version=0.0.4`).
+
+Implemented baseline metrics:
+
+- `briefing_generated_total{workspace,status}` (counter)
+- `briefing_latency_seconds{workspace,status}` (histogram)
+- `sync_failures_total{workspace,mode,stage}` (counter)
+- `sync_duration_seconds{workspace,mode,status}` (histogram)
+- `briefing_cache_requests_total{workspace,result}` (counter)
+- `briefing_cache_hit_ratio{workspace}` (gauge)
+
+Notes:
+- Endpoint is intentionally **not auth-protected** to keep Prometheus scraping simple.
+- Recommended protection is at infrastructure level (private network, ingress allowlist, service mesh policy).
+- Labels are low-cardinality (`workspace`, `status`, `mode`, `stage`, `result`) to avoid cardinality explosion.
+- `workspace` label cardinality is bounded in-process (up to 100 distinct values per runtime); extra values are collapsed into `workspace="__overflow"`.
+
+Scrape example:
+
+```yaml
+scrape_configs:
+  - job_name: newsintel-api
+    static_configs:
+      - targets: ['newsintel-api:8090']
+    metrics_path: /metrics
+```
+
+Starter alerts (examples):
+
+```yaml
+groups:
+  - name: newsintel-observability
+    rules:
+      - alert: NewsintelHighSyncFailureRate
+        expr: rate(sync_failures_total[5m]) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "sync failure rate above baseline"
+
+      - alert: NewsintelBriefingP95High
+        expr: histogram_quantile(0.95, sum by (le) (rate(briefing_latency_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "briefing p95 latency > 2s"
+```
 
 ## Docker Usage
 

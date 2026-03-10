@@ -5,6 +5,7 @@ import {
   markProfileSyncJobRunning,
 } from '../lib/profileSyncJobs';
 import { syncProfile } from '../services/profileProvider';
+import { incSyncFailures } from '../lib/metrics';
 
 let started = false;
 
@@ -50,6 +51,7 @@ export async function startQueueWorkers() {
 
         return { ok: true, userKey, sync_job_id: syncJobId || null };
       } catch (err) {
+        incSyncFailures('queue', data.mode || 'manual', 'worker');
         if (syncJobId) {
           await markProfileSyncJobFailed(syncJobId, err instanceof Error ? err.message : String(err));
         }

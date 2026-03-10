@@ -10,6 +10,7 @@ import { openapiRoutes } from './routes/openapi';
 import { opsRoutes } from './routes/ops';
 import { oauthRoutes } from './routes/oauth';
 import { hooksRoutes } from './routes/hooks';
+import { metricsRoutes } from './routes/metrics';
 
 export function buildApp() {
   const app = Fastify({ logger: true });
@@ -29,6 +30,7 @@ export function buildApp() {
   app.register(opsRoutes);
   app.register(oauthRoutes);
   app.register(hooksRoutes);
+  app.register(metricsRoutes);
 
   return app;
 }

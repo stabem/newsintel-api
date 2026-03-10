@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from './app';
 import { config } from './config';
+import { resetMetricsForTests } from './lib/metrics';
 
 type Req = {
   method: 'GET' | 'POST';
@@ -125,6 +126,7 @@ test('GET /openapi.json returns documented schema with expected paths', async ()
     '/briefing/agent',
     '/briefing/feedback',
     '/ops/status',
+    '/metrics',
     '/hooks/trigger-sync',
   ];
 
@@ -462,6 +464,84 @@ test('POST /briefing/feedback validates schema and enforces response contract', 
     assert.equal(valid.statusCode, 202);
     assert.equal(body.accepted, false);
     assert.equal(body.note, 'db_unavailable');
+  }
+});
+
+test('GET /metrics exposes Prometheus-format baseline metrics', async () => {
+  resetMetricsForTests();
+
+  const briefingOk = await request({ method: 'GET', url: '/briefing?limit=6' }, VALID_TOKEN, 'workspace-metrics');
+  assert.equal(briefingOk.statusCode, 200);
+
+  const syncInvalid = await request(
+    {
+      method: 'POST',
+      url: '/profile/sync',
+      payload: { mode: 'invalid-mode' },
+    },
+    VALID_TOKEN,
+    'workspace-metrics',
+  );
+  assert.equal(syncInvalid.statusCode, 400);
+
+  const syncQueueDegraded = await request(
+    {
+      method: 'POST',
+      url: '/profile/sync',
+      payload: { mode: 'manual', free_text: 'AI macro' },
+    },
+    VALID_TOKEN,
+    'workspace-metrics',
+  );
+  assert.equal(syncQueueDegraded.statusCode, 200);
+
+  const metrics = await request({ method: 'GET', url: '/metrics' });
+  assert.equal(metrics.statusCode, 200);
+  assert.match(String(metrics.headers['content-type']), /text\/plain/);
+
+  const body = metrics.body;
+  assert.match(body, /# TYPE briefing_generated_total counter/);
+  assert.match(body, /briefing_generated_total\{status="ok",workspace="workspace-metrics"\} 1/);
+  assert.match(body, /# TYPE briefing_latency_seconds histogram/);
+  assert.match(body, /briefing_latency_seconds_count\{status="ok",workspace="workspace-metrics"\} 1/);
+  assert.match(body, /# TYPE sync_duration_seconds histogram/);
+  assert.match(body, /sync_duration_seconds_count\{mode="manual",status="success",workspace="workspace-metrics"\} 1/);
+  assert.match(body, /# TYPE briefing_cache_hit_ratio gauge/);
+  assert.match(body, /briefing_cache_hit_ratio\{workspace="workspace-metrics"\} 0/);
+});
+
+test('sync failure metric increments on queue enqueue failure path', async () => {
+  resetMetricsForTests();
+
+  const originalDisableRemoteFetch = config.disableRemoteFetch;
+  (config as { disableRemoteFetch: boolean }).disableRemoteFetch = false;
+
+  try {
+    const res = await request(
+      {
+        method: 'POST',
+        url: '/profile/sync',
+        payload: { mode: 'manual', free_text: 'AI crypto' },
+      },
+      VALID_TOKEN,
+      'workspace-sync-fail',
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().note, 'queue_unavailable');
+
+    const metrics = await request({ method: 'GET', url: '/metrics' });
+    assert.equal(metrics.statusCode, 200);
+    assert.match(
+      metrics.body,
+      /sync_failures_total\{mode="manual",stage="queue_enqueue",workspace="workspace-sync-fail"\} 1/,
+    );
+    assert.match(
+      metrics.body,
+      /sync_duration_seconds_count\{mode="manual",status="degraded",workspace="workspace-sync-fail"\} 1/,
+    );
+  } finally {
+    (config as { disableRemoteFetch: boolean }).disableRemoteFetch = originalDisableRemoteFetch;
   }
 });
 

@@ -3,6 +3,7 @@ import { bearerAuth } from '../lib/auth';
 import { config } from '../config';
 import { createProfileSyncJob, markProfileSyncJobQueued } from '../lib/profileSyncJobs';
 import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
+import { incSyncFailures } from '../lib/metrics';
 
 const triggerSyncSchema = {
   body: {
@@ -130,6 +131,7 @@ export async function hooksRoutes(app: FastifyInstance) {
         note: null,
       });
     } catch (err) {
+      incSyncFailures(workspaceId, body.mode, 'queue_enqueue');
       app.log.warn(
         {
           event: 'trigger_sync_enqueue_failed',
