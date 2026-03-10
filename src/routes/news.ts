@@ -37,7 +37,7 @@ function applyFollowingSignalsBoost<T extends { title: string; summary?: string;
   });
 }
 
-function buildStoryBundles<T extends { id: string; title: string; source_id: string; url?: string; published_at?: string }>(items: T[]) {
+function buildStoryBundles<T extends { id: string; title: string; source_id: string; source_name?: string; url?: string; published_at?: string }>(items: T[]) {
   const groups = new Map<string, T[]>();
   for (const item of items) {
     const key = clusterKey(item.title) || item.id;
@@ -46,13 +46,30 @@ function buildStoryBundles<T extends { id: string; title: string; source_id: str
     groups.set(key, arr);
   }
 
-  const index = new Map<string, { story_key: string; related_count: number; source_count: number; related_headlines: string[] }>();
+  const index = new Map<string, {
+    story_key: string;
+    related_count: number;
+    source_count: number;
+    related_headlines: string[];
+    related_links: Array<{ title: string; source: string; url: string }>;
+    event_summary: string;
+  }>();
   for (const [key, arr] of groups.entries()) {
     const sourceCount = new Set(arr.map((a) => a.source_id)).size;
     const related = arr
       .map((a) => a.title)
       .filter(Boolean)
-      .slice(0, 4);
+      .slice(0, 5);
+    const relatedLinks = arr
+      .filter((a) => Boolean(a.url))
+      .slice(0, 5)
+      .map((a) => ({
+        title: String(a.title || '').slice(0, 140),
+        source: String(a.source_name || a.source_id || 'source'),
+        url: String(a.url || ''),
+      }));
+
+    const eventSummary = related.length > 0 ? related.slice(0, 2).join(' • ') : 'Related story cluster';
 
     for (const item of arr) {
       index.set(item.id, {
@@ -60,6 +77,8 @@ function buildStoryBundles<T extends { id: string; title: string; source_id: str
         related_count: arr.length,
         source_count: sourceCount,
         related_headlines: related,
+        related_links: relatedLinks,
+        event_summary: eventSummary,
       });
     }
   }
@@ -224,6 +243,13 @@ export async function newsRoutes(app: FastifyInstance) {
         related_count: b?.related_count || 1,
         source_count: b?.source_count || 1,
         related_headlines: b?.related_headlines || [item.title],
+        related_links: b?.related_links || [{ title: item.title, source: item.source_name, url: item.url }],
+        event_summary: b?.event_summary || item.title,
+        event_card: {
+          story_key: b?.story_key || item.id,
+          summary: b?.event_summary || item.title,
+          links: b?.related_links || [{ title: item.title, source: item.source_name, url: item.url }],
+        },
       } as any;
     });
 
