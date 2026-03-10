@@ -154,8 +154,8 @@ const html = `<!doctype html>
     }
 
     .dashboard-grid {
-      column-count: 4;
-      column-gap: 12px;
+      column-count: 3;
+      column-gap: 14px;
     }
     .news-card {
       position: relative;
@@ -252,9 +252,9 @@ const html = `<!doctype html>
       margin: 0 0 12px;
       min-height: 170px;
     }
-    .news-card.tall { min-height: 320px; }
-    .news-card.medium { min-height: 250px; }
-    .news-card.small { min-height: 170px; }
+    .news-card.tall { min-height: 420px; }
+    .news-card.medium { min-height: 300px; }
+    .news-card.small { min-height: 220px; }
 
     .empty {
       border: 1px dashed #334155;
@@ -306,7 +306,7 @@ const html = `<!doctype html>
       .app { grid-template-columns: 88px minmax(0, 1fr); }
       .left .label, .brand span { display:none; }
       .nav-item { justify-content:center; }
-      .dashboard-grid { column-count: 3; }
+      .dashboard-grid { column-count: 2; }
     }
 
     @media (max-width: 760px) {
@@ -423,7 +423,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310f"></script>
+  <script src="/portal.js?v=20260310g"></script>
 </body>
 </html>`;
 
@@ -497,9 +497,10 @@ const js = `(() => {
   let loadingMore = false;
   const seenIds = new Set();
 
-  function cardSizeClass(score) {
-    if (score >= 0.72) return 'tall';
-    if (score >= 0.58) return 'medium';
+  function cardSizeClass(score, index) {
+    if (index < 2) return 'tall';
+    if (score >= 0.74) return 'tall';
+    if (score >= 0.6 || index % 5 === 0) return 'medium';
     return 'small';
   }
 
@@ -525,7 +526,7 @@ const js = `(() => {
       '</div>';
   }
 
-  function renderCards(items, append = false) {
+  function renderCards(items, append = false, startIndex = 0) {
     if (!dashboardGrid) return;
 
     if (!items.length && !append) {
@@ -538,7 +539,7 @@ const js = `(() => {
     }
 
     const html = items
-      .map((item) => {
+      .map((item, localIndex) => {
         const title = escapeHtml(item.title || 'Untitled');
         const source = escapeHtml(item.source_name || item.source || 'News Source');
         const section = escapeHtml(item.section || 'general');
@@ -546,7 +547,8 @@ const js = `(() => {
         const scoreLabel = (score * 100).toFixed(0) + '% focus';
         const image = item.image_url || item.thumbnail_url || null;
         const href = item.url ? String(item.url) : '#';
-        const sizeClass = cardSizeClass(score);
+        const globalIndex = startIndex + localIndex;
+        const sizeClass = cardSizeClass(score, globalIndex);
 
         const media = image
           ? '<img class="news-bg" src="' + escapeHtml(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
@@ -574,7 +576,7 @@ const js = `(() => {
   }
 
   async function loadFromNews(headers, page = 1) {
-    const res = await fetch('/news/search?limit=24&page=' + page, { headers });
+    const res = await fetch('/news/search?limit=24&page=' + page + '&lang=pt,en', { headers });
     if (!res.ok) throw new Error('news_failed_' + res.status);
     const body = await res.json();
     return {
@@ -606,7 +608,7 @@ const js = `(() => {
       } else {
         feedPage = page;
         feedItems = feedItems.concat(incoming);
-        renderCards(incoming, true);
+        renderCards(incoming, true, feedItems.length - incoming.length);
       }
 
       if (feedMeta) {
@@ -661,7 +663,7 @@ const js = `(() => {
       }
       feedItems = sorted;
 
-      renderCards(feedItems, false);
+      renderCards(feedItems, false, 0);
       if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
 
       if (feedMeta) {
