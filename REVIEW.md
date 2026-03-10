@@ -15,5 +15,14 @@
 - Formatting-only changes with no runtime impact.
 - Generated artifacts if they are committed by tooling and unchanged logically.
 
+## Manual QA autofix trigger
+When QA guard reports concrete gaps and you want automatic remediation on the PR branch, comment:
+
+`/qa-fix`
+
+Optional:
+
+`/qa-fix focus on missing error-path tests for briefing route`
+
 ## QA Guard Smoke
 - This line exists only to validate the QA Guardian workflow trigger after setup merge.

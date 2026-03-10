@@ -1,0 +1,92 @@
+name: QA Autofix Loop
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "PR number to run QA autofix on"
+        required: true
+        type: string
+      reason:
+        description: "Optional context for autofix"
+        required: false
+        type: string
+
+permissions:
+  id-token: write
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  resolve-pr-from-comment:
+    if: >
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request != null &&
+      contains(github.event.comment.body, '/qa-fix') &&
+      (github.event.comment.author_association == 'OWNER' || github.event.comment.author_association == 'MEMBER' || github.event.comment.author_association == 'COLLABORATOR')
+    runs-on: ubuntu-latest
+    outputs:
+      pr_number: ${{ steps.meta.outputs.pr_number }}
+      head_ref: ${{ steps.meta.outputs.head_ref }}
+      task_context: ${{ steps.meta.outputs.task_context }}
+    steps:
+      - name: Resolve PR metadata
+        id: meta
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = context.payload.issue.number;
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            core.setOutput('pr_number', String(prNumber));
+            core.setOutput('head_ref', pr.data.head.ref);
+            core.setOutput('task_context', `Triggered by /qa-fix comment: ${context.payload.comment.body}`);
+
+  resolve-pr-from-dispatch:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      pr_number: ${{ steps.meta.outputs.pr_number }}
+      head_ref: ${{ steps.meta.outputs.head_ref }}
+      task_context: ${{ steps.meta.outputs.task_context }}
+    steps:
+      - name: Resolve PR metadata
+        id: meta
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = Number('${{ inputs.pr_number }}');
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            core.setOutput('pr_number', String(prNumber));
+            core.setOutput('head_ref', pr.data.head.ref);
+            core.setOutput('task_context', `Triggered via workflow_dispatch. Reason: ${{ inputs.reason || 'manual qa autofix request' }}`);
+
+  qa-autofix:
+    needs: [resolve-pr-from-comment, resolve-pr-from-dispatch]
+    if: >
+      always() && (
+        needs.resolve-pr-from-comment.result == 'success' ||
+        needs.resolve-pr-from-dispatch.result == 'success'
+      )
+    uses: stabem/code-guardian/.github/workflows/reusable-qa-autofix-claude.yml@master
+    with:
+      pr_number: ${{ needs.resolve-pr-from-comment.outputs.pr_number || needs.resolve-pr-from-dispatch.outputs.pr_number }}
+      head_ref: ${{ needs.resolve-pr-from-comment.outputs.head_ref || needs.resolve-pr-from-dispatch.outputs.head_ref }}
+      install_command: npm ci
+      test_command: npm test
+      task_context: ${{ needs.resolve-pr-from-comment.outputs.task_context || needs.resolve-pr-from-dispatch.outputs.task_context }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
