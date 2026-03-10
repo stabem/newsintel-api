@@ -124,6 +124,11 @@ export function finalPassPtBrTextCleanup(input: string): string {
     out = out.replace(pattern, replacement);
   }
 
+  if (out.includes('�')) {
+    out = out.replace(/�+/g, '');
+    out = out.replace(/\s{2,}/g, ' ').trim();
+  }
+
   return out;
 }
 

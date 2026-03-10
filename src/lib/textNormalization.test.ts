@@ -24,3 +24,8 @@ test('finalPassPtBrTextCleanup corrige resíduos com replacement char sem degrad
   );
   assert.equal(finalPassPtBrTextCleanup('Texto correto sem ruído'), 'Texto correto sem ruído');
 });
+
+test('finalPassPtBrTextCleanup nunca retorna replacement char residual', () => {
+  const out = finalPassPtBrTextCleanup('Ap�s o jogo, �s 22h em Bras�lia, houve competi��o');
+  assert.equal(out.includes('�'), false);
+});
