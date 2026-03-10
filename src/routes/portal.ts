@@ -5,6 +5,7 @@ import { join } from 'node:path';
 const publicDir = join(process.cwd(), 'public');
 const css = readFileSync(join(publicDir, 'portal.css'), 'utf-8');
 const js = readFileSync(join(publicDir, 'portal-app.js'), 'utf-8');
+const assetVersion = Date.now().toString(36);
 
 const html = `<!doctype html>
 <html lang="en">
@@ -14,7 +15,7 @@ const html = `<!doctype html>
   <title>NewsIntel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="/portal.css" />
+  <link rel="stylesheet" href="/portal.css?v=\${assetVersion}" />
 </head>
 <body>
   <div class="app">
@@ -167,7 +168,7 @@ const html = `<!doctype html>
     </button>
   </nav>
 
-  <script src="/portal.js"></script>
+  <script src="/portal.js?v=\${assetVersion}"></script>
 </body>
 </html>`;
 
@@ -178,7 +179,7 @@ export async function portalRoutes(app: FastifyInstance) {
   });
 
   app.get('/portal.css', async (_, reply) => {
-    reply.header('cache-control', 'public, max-age=86400');
+    reply.header('cache-control', 'no-cache');
     return reply.type('text/css; charset=utf-8').send(css);
   });
 
