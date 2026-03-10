@@ -232,6 +232,8 @@ export async function newsRoutes(app: FastifyInstance) {
     let selectedItems = leaders.slice(offset, offset + limit);
 
     if (selectedItems.length < limit) {
+      const seen = new Set(selectedItems.map((i) => i.id));
+
       const stored = await fetchStoredNewsPage({
         country: filters.country,
         lang: filters.lang,
@@ -240,12 +242,25 @@ export async function newsRoutes(app: FastifyInstance) {
         offset,
       });
 
-      const seen = new Set(selectedItems.map((i) => i.id));
       for (const row of stored) {
         if (selectedItems.length >= limit) break;
         if (!row?.id || seen.has(row.id)) continue;
         seen.add(row.id);
         selectedItems.push(row);
+      }
+
+      if (selectedItems.length < limit) {
+        const broadStored = await fetchStoredNewsPage({
+          limit: Math.max(limit * 4, 120),
+          offset: Math.max(0, Math.floor(offset / 2)),
+        });
+
+        for (const row of broadStored) {
+          if (selectedItems.length >= limit) break;
+          if (!row?.id || seen.has(row.id)) continue;
+          seen.add(row.id);
+          selectedItems.push(row);
+        }
       }
     }
 
