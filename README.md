@@ -101,34 +101,33 @@ npm run migrate:up
 npm run dev
 ```
 
-## Web Portal
+## Web Portal (X-style dark UI)
 
-A lightweight self-service dashboard is available at:
+Portal endpoint:
 
 - `GET /portal` (HTML)
-- `GET /portal.js` (client controller script)
+- `GET /portal.js` (client script)
 
-It is served directly by Fastify (no heavy frontend framework) and includes:
+The portal is now focused on a single end-user flow:
 
-- Status cards (`/healthz`, `/readyz`)
-- API key management (`POST /keys`, `GET /keys`, `POST /keys/:id/revoke`)
-- OAuth bootstrap (`POST /oauth/x/start`)
-- Profile sync controls (`POST /profile/sync`, `GET /profile/sync`, `GET /profile/sync/:id`)
-- Briefing preview (`GET /briefing`)
+1. **Connect with X** (public self-serve, no bearer bootstrap)
+2. Authorize on X
+3. Receive API key on callback success page (**shown once**)
 
-### How to use
+UI notes:
+- Dark theme inspired by modern social dashboards (`#000 / #0f0f10`)
+- 3-column desktop layout (left nav, center CTA flow, right status cards)
+- Mobile responsive single-column fallback
+- Rounded compact cards, high contrast, visible focus states
 
-1. Start API (`npm run dev`) and open `http://localhost:8090/portal`
-2. Insert a valid **base bearer key** (from `API_KEYS`) and optional `x-workspace-id` (this is an explicit client-side bootstrap step)
-3. Click **Create key** to mint a scoped dynamic key
-4. The portal automatically stores and uses the generated key for subsequent authenticated calls
-5. Use OAuth / Sync / Briefing blocks to run the flow end-to-end
+Short visual description: X-like dark shell with minimal left icon nav, central high-emphasis **Connect with X** CTA, and right-side info cards for health/sync/briefing context.
 
 Security notes:
 
-- Keys are stored only in browser `localStorage` for your own session convenience (`ni.portal.key`, `ni.portal.workspace`)
-- Plaintext dynamic key is shown only right after creation (API contract)
-- Do not use production admin/ops secrets in shared browsers
+- OAuth `state` is anti-CSRF, TTL-bound, and single-use (replay blocked)
+- Callback failures return safe generic errors (no token/key leakage)
+- Plaintext dynamic key is never stored in DB and is only visible in callback success HTML
+- Self-serve endpoints have route-level rate limits
 
 ## Environment Variables
 
@@ -250,8 +249,8 @@ Briefing gates (applied to both `/briefing` and `/briefing/agent`):
   - `meta.stale_reason: "bias_diversity_unmet_strict"`
   - `meta.note: "strict_bias_diversity_failed:<missing_labels>"`
   - `meta.gates.*` with deterministic diagnostics (`removed_count`, `missing_labels`, `strict_mode`, `passed`).
-- `POST /oauth/x/start` - inicia OAuth2 PKCE da X.com (gera `state` + `code_verifier/challenge` e URL de autorização)
-- `GET /oauth/x/callback` - valida `state`, troca `code` por token e persiste tokens criptografados
+- `POST /oauth/x/start` - inicia OAuth2 PKCE público/self-serve (gera `state` + `code_verifier/challenge` + URL de autorização, sem bearer)
+- `GET /oauth/x/callback` - valida `state`, troca `code`, resolve identidade estável na X, provisiona 1 key ativa por identidade e renderiza página de sucesso com key em plaintext (1x)
 
 Common headers:
 

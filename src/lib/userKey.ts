@@ -13,6 +13,13 @@ export function userKeyFromAuth(authHeader?: string, workspaceId?: string) {
   return `u_${ws}_${digest}`;
 }
 
+export function userKeyFromXIdentity(xUserId: string, workspaceId?: string) {
+  const ws = (workspaceId || config.defaultWorkspaceId).toLowerCase();
+  const stableId = String(xUserId || '').trim();
+  const digest = crypto.createHash('sha256').update(stableId).digest('hex').slice(0, 24);
+  return `u_${ws}_x_${digest}`;
+}
+
 export function userKeyFromRequest(request: { headers?: Record<string, any> }) {
   const workspaceId = workspaceIdFromHeaders(request.headers);
   const authHeader = String(request.headers?.authorization || '');

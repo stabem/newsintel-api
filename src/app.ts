@@ -14,8 +14,33 @@ import { metricsRoutes } from './routes/metrics';
 import { keyRoutes } from './routes/keys';
 import { portalRoutes } from './routes/portal';
 
+function sanitizeUrlForLogs(inputUrl: string) {
+  try {
+    const parsed = new URL(inputUrl, 'http://localhost');
+    return parsed.pathname;
+  } catch {
+    const raw = String(inputUrl || '');
+    const q = raw.indexOf('?');
+    return q >= 0 ? raw.slice(0, q) : raw;
+  }
+}
+
 export function buildApp() {
-  const app = Fastify({ logger: true });
+  const app = Fastify({
+    logger: {
+      serializers: {
+        req(req) {
+          return {
+            method: req.method,
+            url: sanitizeUrlForLogs(req.url),
+            host: req.host,
+            remoteAddress: req.ip,
+            remotePort: req.socket?.remotePort,
+          };
+        },
+      },
+    },
+  });
 
   app.register(rateLimit, {
     max: config.rateLimitMax,

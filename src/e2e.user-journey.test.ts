@@ -32,7 +32,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
     const portal = await app.inject({ method: 'GET', url: '/portal' });
     assert.equal(portal.statusCode, 200);
     assert.match(String(portal.headers['content-type']), /text\/html/);
-    assert.match(portal.body, /NewsIntel Web Portal/);
+    assert.match(portal.body, /Connect with X/);
 
     const created = await inject({
       method: 'POST',

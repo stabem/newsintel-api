@@ -33,16 +33,16 @@ async function request(req: Req, token?: string, workspaceId?: string, opsAdminK
   return res;
 }
 
-test('GET /portal and /portal.js serve web dashboard assets', async () => {
+test('GET /portal and /portal.js serve one-click self-serve portal assets', async () => {
   const portal = await request({ method: 'GET', url: '/portal' });
   assert.equal(portal.statusCode, 200);
   assert.match(String(portal.headers['content-type']), /text\/html/);
-  assert.match(portal.body, /NewsIntel Web Portal/);
+  assert.match(portal.body, /Connect with X/);
 
   const js = await request({ method: 'GET', url: '/portal.js' });
   assert.equal(js.statusCode, 200);
   assert.match(String(js.headers['content-type']), /javascript/);
-  assert.match(js.body, /\/profile\/sync/);
+  assert.match(js.body, /\/oauth\/x\/start/);
 });
 
 test('GET /healthz returns service status', async () => {

@@ -277,7 +277,7 @@ export async function openapiRoutes(app: FastifyInstance) {
         },
         '/oauth/x/start': {
           post: {
-            summary: 'Start X.com OAuth2 PKCE flow and return authorize URL',
+            summary: 'Public self-serve start for X OAuth2 PKCE (no bearer bootstrap required)',
             requestBody: {
               required: false,
               content: {
@@ -286,6 +286,7 @@ export async function openapiRoutes(app: FastifyInstance) {
                     type: 'object',
                     properties: {
                       redirect_uri: { type: 'string' },
+                      workspace_id: { type: 'string' },
                     },
                   },
                 },
@@ -294,22 +295,23 @@ export async function openapiRoutes(app: FastifyInstance) {
             responses: {
               '200': { description: 'OAuth flow started' },
               '400': { description: 'Missing redirect URI' },
-              '401': { description: 'Missing/invalid bearer token' },
+              '429': { description: 'Rate limited' },
               '503': { description: 'OAuth client not configured' },
             },
           },
         },
         '/oauth/x/callback': {
           get: {
-            summary: 'Handle X.com OAuth2 callback, validate state and persist encrypted tokens',
+            summary: 'Handle X callback, derive stable identity, rotate/provision API key and show plaintext once in success page',
             parameters: [
               { name: 'state', in: 'query', required: true, schema: { type: 'string' } },
               { name: 'code', in: 'query', required: true, schema: { type: 'string' } },
             ],
             responses: {
-              '200': { description: 'Token persisted' },
-              '400': { description: 'Missing/invalid state or code' },
-              '502': { description: 'Token exchange failed' },
+              '200': { description: 'HTML success page with plaintext key (shown once)' },
+              '400': { description: 'Missing/invalid/expired/replayed state or missing code' },
+              '429': { description: 'Rate limited' },
+              '502': { description: 'Provider exchange/userinfo failure' },
             },
           },
         },

@@ -190,6 +190,33 @@ export async function revokeDynamicApiKey(input: { id: string; workspaceId: stri
   return null;
 }
 
+export async function provisionDynamicApiKeyForIdentity(input: { workspaceId: string; userKey: string; name?: string }) {
+  let revokedCount = 0;
+
+  try {
+    const db = getDbPool();
+    const res = await db.query(
+      `
+      UPDATE dynamic_api_keys
+      SET status = 'revoked', revoked_at = now(), updated_at = now()
+      WHERE workspace_id = $1 AND user_key = $2 AND status = 'active'
+    `,
+      [input.workspaceId, input.userKey],
+    );
+    revokedCount = Number(res.rowCount || 0);
+  } catch {
+    for (const [id, row] of inMemoryKeys.entries()) {
+      if (row.workspace_id === input.workspaceId && row.user_key === input.userKey && row.status === 'active') {
+        inMemoryKeys.set(id, { ...row, status: 'revoked', revoked_at: nowIso(), updated_at: nowIso() });
+        revokedCount += 1;
+      }
+    }
+  }
+
+  const created = await createDynamicApiKey(input);
+  return { ...created, revoked_count: revokedCount };
+}
+
 export async function isValidDynamicApiKey(input: { token: string; workspaceId: string }) {
   const parsed = parseDynamicApiKey(input.token);
   if (!parsed) return false;

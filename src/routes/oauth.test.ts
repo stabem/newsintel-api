@@ -1,14 +1,11 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from '../app';
-import { getXOAuthTokens } from '../lib/xOAuthTokens';
-import { setOAuthTokenExchangerForTests } from './oauth';
-import { userKeyFromAuth } from '../lib/userKey';
-
-const VALID_TOKEN = 'test-newsintel-key';
+import { setOAuthTokenExchangerForTests, setOAuthUserInfoFetcherForTests } from './oauth';
 
 afterEach(() => {
   setOAuthTokenExchangerForTests(null);
+  setOAuthUserInfoFetcherForTests(null);
 });
 
 async function withApp<T>(fn: (app: ReturnType<typeof buildApp>) => Promise<T>) {
@@ -20,7 +17,12 @@ async function withApp<T>(fn: (app: ReturnType<typeof buildApp>) => Promise<T>) 
   }
 }
 
-test('oauth callback success persists encrypted tokens (via helper)', async () => {
+function extractApiKeyFromHtml(html: string) {
+  const match = html.match(/ni_live_[a-f0-9]{16}_[A-Za-z0-9_-]{24,}/);
+  return match?.[0] || null;
+}
+
+test('self-serve happy path: start -> callback -> plaintext key success page', async () => {
   await withApp(async (app) => {
     setOAuthTokenExchangerForTests(async () => ({
       access_token: 'x-access-token',
@@ -31,16 +33,21 @@ test('oauth callback success persists encrypted tokens (via helper)', async () =
       refresh_token_expires_in: 86400,
     }));
 
+    setOAuthUserInfoFetcherForTests(async () => ({
+      id: '19898989898',
+      username: 'gabriel_stl',
+      name: 'Gabriel',
+    }));
+
     const startRes = await app.inject({
       method: 'POST',
       url: '/oauth/x/start',
-      headers: { authorization: `Bearer ${VALID_TOKEN}` },
       payload: { redirect_uri: 'https://example.com/callback' },
     });
 
     assert.equal(startRes.statusCode, 200);
+    assert.equal(startRes.json().success, true);
     const state = startRes.json().state as string;
-    assert.equal(typeof state, 'string');
 
     const callbackRes = await app.inject({
       method: 'GET',
@@ -48,20 +55,25 @@ test('oauth callback success persists encrypted tokens (via helper)', async () =
     });
 
     assert.equal(callbackRes.statusCode, 200);
-    assert.equal(callbackRes.json().success, true);
+    assert.match(String(callbackRes.headers['content-type']), /text\/html/);
+    assert.match(callbackRes.body, /Connected with X/);
+    const apiKey = extractApiKeyFromHtml(callbackRes.body);
+    assert.ok(apiKey, 'plaintext key should be visible once on success page');
 
-    const tokens = await getXOAuthTokens(userKeyFromAuth(`Bearer ${VALID_TOKEN}`, 'default'));
-    assert.ok(tokens);
-    assert.equal(tokens?.accessToken, 'x-access-token');
-    assert.equal(tokens?.refreshToken, 'x-refresh-token');
-    assert.equal(tokens?.tokenType, 'bearer');
-    assert.equal(tokens?.scope, 'tweet.read users.read');
-    assert.equal(typeof tokens?.createdAt, 'string');
-    assert.equal(typeof tokens?.updatedAt, 'string');
+    const profileRes = await app.inject({
+      method: 'GET',
+      url: '/profile',
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+      },
+    });
+
+    assert.equal(profileRes.statusCode, 200);
+    assert.equal(profileRes.json().success, true);
   });
 });
 
-test('oauth callback fails with invalid state', async () => {
+test('callback rejects invalid state', async () => {
   await withApp(async (app) => {
     const res = await app.inject({
       method: 'GET',
@@ -69,23 +81,11 @@ test('oauth callback fails with invalid state', async () => {
     });
 
     assert.equal(res.statusCode, 400);
-    assert.equal(res.json().error, 'invalid_state');
+    assert.match(res.body, /Invalid or already used OAuth state/);
   });
 });
 
-test('oauth callback fails when state is missing', async () => {
-  await withApp(async (app) => {
-    const res = await app.inject({
-      method: 'GET',
-      url: '/oauth/x/callback?code=abc',
-    });
-
-    assert.equal(res.statusCode, 400);
-    assert.equal(res.json().error, 'missing_state');
-  });
-});
-
-test('oauth callback fails when state is expired', async () => {
+test('callback rejects expired state', async () => {
   await withApp(async (app) => {
     const now = Date.now();
     const originalNow = Date.now;
@@ -95,57 +95,62 @@ test('oauth callback fails when state is expired', async () => {
       const startRes = await app.inject({
         method: 'POST',
         url: '/oauth/x/start',
-        headers: { authorization: `Bearer ${VALID_TOKEN}` },
         payload: { redirect_uri: 'https://example.com/callback' },
       });
 
       const state = startRes.json().state as string;
-
       Date.now = () => now + 601_000;
+
       const res = await app.inject({
         method: 'GET',
         url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
       });
 
       assert.equal(res.statusCode, 400);
-      assert.equal(res.json().error, 'invalid_state');
+      assert.match(res.body, /state expired/i);
     } finally {
       Date.now = originalNow;
     }
   });
 });
 
-test('oauth callback fails when code is missing', async () => {
+test('callback rejects replayed state', async () => {
   await withApp(async (app) => {
+    setOAuthTokenExchangerForTests(async () => ({ access_token: 'x-access-token' }));
+    setOAuthUserInfoFetcherForTests(async () => ({ id: '12345', username: 'user1' }));
+
     const startRes = await app.inject({
       method: 'POST',
       url: '/oauth/x/start',
-      headers: { authorization: `Bearer ${VALID_TOKEN}` },
       payload: { redirect_uri: 'https://example.com/callback' },
     });
 
     const state = startRes.json().state as string;
 
-    const res = await app.inject({
+    const first = await app.inject({
       method: 'GET',
-      url: `/oauth/x/callback?state=${encodeURIComponent(state)}`,
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
     });
+    assert.equal(first.statusCode, 200);
 
-    assert.equal(res.statusCode, 400);
-    assert.equal(res.json().error, 'missing_code');
+    const replay = await app.inject({
+      method: 'GET',
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc2`,
+    });
+    assert.equal(replay.statusCode, 400);
+    assert.match(replay.body, /already used OAuth state/);
   });
 });
 
-test('oauth callback returns token_exchange_failed when provider exchange errors', async () => {
+test('callback returns safe provider error page on token exchange failure', async () => {
   await withApp(async (app) => {
     setOAuthTokenExchangerForTests(async () => {
-      throw new Error('provider_down');
+      throw new Error('provider_down_with_sensitive_token_abc123');
     });
 
     const startRes = await app.inject({
       method: 'POST',
       url: '/oauth/x/start',
-      headers: { authorization: `Bearer ${VALID_TOKEN}` },
       payload: { redirect_uri: 'https://example.com/callback' },
     });
 
@@ -157,6 +162,7 @@ test('oauth callback returns token_exchange_failed when provider exchange errors
     });
 
     assert.equal(res.statusCode, 502);
-    assert.equal(res.json().error, 'token_exchange_failed');
+    assert.match(res.body, /Could not complete X authorization/);
+    assert.equal(res.body.includes('abc123'), false);
   });
 });

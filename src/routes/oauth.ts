@@ -1,15 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { FastifyInstance } from 'fastify';
 import { config } from '../config';
-import { bearerAuth } from '../lib/auth';
-import { userKeyFromRequest } from '../lib/userKey';
+import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
+import { userKeyFromXIdentity } from '../lib/userKey';
 import { upsertXOAuthTokens } from '../lib/xOAuthTokens';
 
 type PendingState = {
   state: string;
   codeVerifier: string;
-  userKey: string;
   redirectUri: string;
+  workspaceId: string;
   createdAt: number;
 };
 
@@ -24,20 +24,25 @@ type TokenExchangeResult = {
   refresh_token_expires_in?: number;
 };
 
+type XUserInfoResult = {
+  id: string;
+  username?: string;
+  name?: string;
+};
+
 type TokenExchanger = (input: {
   code: string;
   codeVerifier: string;
   redirectUri: string;
 }) => Promise<TokenExchangeResult>;
 
+type UserInfoFetcher = (input: { accessToken: string }) => Promise<XUserInfoResult>;
+
 let tokenExchanger: TokenExchanger | null = null;
+let userInfoFetcher: UserInfoFetcher | null = null;
 
 function base64Url(input: Buffer) {
-  return input
-    .toString('base64')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=/g, '');
+  return input.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
 function codeChallengeFromVerifier(verifier: string) {
@@ -56,64 +61,124 @@ function getTokenExchanger(): TokenExchanger {
       client_id: config.xOAuthClientId,
     });
 
-    if (config.xOAuthClientSecret) {
-      body.set('client_secret', config.xOAuthClientSecret);
-    }
+    if (config.xOAuthClientSecret) body.set('client_secret', config.xOAuthClientSecret);
 
     const res = await fetch(config.xOAuthTokenUrl, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-      },
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
     });
 
-    if (!res.ok) {
-      const msg = await res.text().catch(() => 'token_exchange_failed');
-      throw new Error(`token_exchange_failed:${res.status}:${msg.slice(0, 200)}`);
-    }
-
+    if (!res.ok) throw new Error(`token_exchange_failed:${res.status}`);
     return (await res.json()) as TokenExchangeResult;
+  };
+}
+
+function getUserInfoFetcher(): UserInfoFetcher {
+  if (userInfoFetcher) return userInfoFetcher;
+
+  return async ({ accessToken }) => {
+    const res = await fetch('https://api.x.com/2/users/me?user.fields=username,name', {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'User-Agent': 'newsintel-api/1.0',
+      },
+    });
+
+    if (!res.ok) throw new Error(`userinfo_fetch_failed:${res.status}`);
+
+    const json = (await res.json()) as any;
+    const data = json?.data || {};
+    const id = String(data.id || '').trim();
+    if (!id) throw new Error('userinfo_missing_id');
+
+    return {
+      id,
+      username: data.username ? String(data.username) : undefined,
+      name: data.name ? String(data.name) : undefined,
+    };
   };
 }
 
 function purgeExpiredStates(ttlMs: number) {
   const now = Date.now();
   for (const [state, entry] of pendingStates.entries()) {
-    if (now - entry.createdAt > ttlMs) {
-      pendingStates.delete(state);
-    }
+    if (now - entry.createdAt > ttlMs) pendingStates.delete(state);
   }
+}
+
+function successPage(input: { key: string; username?: string; workspaceId: string }) {
+  const username = input.username ? `@${input.username}` : 'your account';
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NewsIntel · API key ready</title>
+  <style>
+    body { margin: 0; background: #000; color: #f5f5f5; font-family: Inter, system-ui, sans-serif; }
+    .wrap { max-width: 760px; margin: 48px auto; padding: 0 18px; }
+    .card { background:#0f0f10; border:1px solid #262626; border-radius:20px; padding:24px; }
+    h1 { margin:0 0 8px; font-size:28px; }
+    p { color:#a3a3a3; margin: 0 0 18px; }
+    .key { background:#050505; border:1px solid #303030; border-radius:14px; padding:14px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .hint { margin-top:14px; font-size:13px; color:#9ca3af; }
+    button { margin-top:12px; background:#fff; color:#000; border:none; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Connected with X ✅</h1>
+      <p>API key issued for ${username} in workspace <strong>${input.workspaceId}</strong>. This key is shown only once.</p>
+      <div class="key" id="key">${input.key}</div>
+      <button id="copyBtn">Copy API key</button>
+      <div class="hint">Use it as: Authorization: Bearer &lt;api_key&gt;</div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      const txt = document.getElementById('key').textContent || '';
+      try { await navigator.clipboard.writeText(txt); document.getElementById('copyBtn').textContent = 'Copied'; } catch {}
+    });
+  </script>
+</body>
+</html>`;
+}
+
+function errorPage(message: string) {
+  return `<!doctype html><html><body style="margin:0;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif"><div style="max-width:680px;margin:48px auto;padding:0 16px"><div style="background:#0f0f10;border:1px solid #262626;border-radius:20px;padding:24px"><h1 style="margin:0 0 8px">X connection failed</h1><p style="color:#a3a3a3">${message}</p><a href="/portal" style="color:#fff">Back to portal</a></div></div></body></html>`;
 }
 
 export function setOAuthTokenExchangerForTests(fn: TokenExchanger | null) {
   tokenExchanger = fn;
 }
 
-export async function oauthRoutes(app: FastifyInstance) {
-  app.post('/oauth/x/start', { preHandler: bearerAuth }, async (request, reply) => {
-    if (!config.xOAuthClientId) {
-      return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
-    }
+export function setOAuthUserInfoFetcherForTests(fn: UserInfoFetcher | null) {
+  userInfoFetcher = fn;
+}
 
-    const body = (request.body || {}) as { redirect_uri?: string };
+export async function oauthRoutes(app: FastifyInstance) {
+  app.post('/oauth/x/start', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (request, reply) => {
+    if (!config.xOAuthClientId) return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
+
+    const body = (request.body || {}) as { redirect_uri?: string; workspace_id?: string };
     const redirectUri = (body.redirect_uri || config.xOAuthRedirectUri || '').trim();
-    if (!redirectUri) {
-      return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
-    }
+    const workspaceId = String(body.workspace_id || config.defaultWorkspaceId).trim().toLowerCase();
+
+    if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
 
     purgeExpiredStates(config.oauthStateTtlSec * 1000);
 
     const state = base64Url(randomBytes(24));
     const codeVerifier = base64Url(randomBytes(64));
     const codeChallenge = codeChallengeFromVerifier(codeVerifier);
-    const userKey = userKeyFromRequest(request as any);
 
     pendingStates.set(state, {
       state,
       codeVerifier,
-      userKey,
       redirectUri,
+      workspaceId,
       createdAt: Date.now(),
     });
 
@@ -126,36 +191,31 @@ export async function oauthRoutes(app: FastifyInstance) {
     authUrl.searchParams.set('code_challenge', codeChallenge);
     authUrl.searchParams.set('code_challenge_method', 'S256');
 
-    return {
-      success: true,
-      provider: 'x',
-      authorize_url: authUrl.toString(),
-      state,
-    };
+    return { success: true, provider: 'x', authorize_url: authUrl.toString(), state };
   });
 
-  app.get('/oauth/x/callback', async (request, reply) => {
+  app.get('/oauth/x/callback', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
     const query = (request.query || {}) as Record<string, string | undefined>;
     const state = (query.state || '').trim();
     const code = (query.code || '').trim();
 
     if (!state) {
-      return reply.code(400).send({ success: false, error: 'missing_state' });
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing state parameter.'));
     }
 
     const pending = pendingStates.get(state);
     if (!pending) {
-      return reply.code(400).send({ success: false, error: 'invalid_state' });
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Invalid or already used OAuth state.'));
     }
 
     pendingStates.delete(state);
 
     if (Date.now() - pending.createdAt > config.oauthStateTtlSec * 1000) {
-      return reply.code(400).send({ success: false, error: 'invalid_state' });
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('OAuth state expired. Please try again.'));
     }
 
     if (!code) {
-      return reply.code(400).send({ success: false, error: 'missing_code' });
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing authorization code.'));
     }
 
     try {
@@ -165,9 +225,10 @@ export async function oauthRoutes(app: FastifyInstance) {
         redirectUri: pending.redirectUri,
       });
 
-      if (!tokenData.access_token) {
-        throw new Error('token_exchange_missing_access_token');
-      }
+      if (!tokenData.access_token) throw new Error('token_exchange_missing_access_token');
+
+      const me = await getUserInfoFetcher()({ accessToken: tokenData.access_token });
+      const userKey = userKeyFromXIdentity(me.id, pending.workspaceId);
 
       const now = Date.now();
       const expiresAt = tokenData.expires_in ? new Date(now + tokenData.expires_in * 1000) : null;
@@ -175,8 +236,8 @@ export async function oauthRoutes(app: FastifyInstance) {
         ? new Date(now + tokenData.refresh_token_expires_in * 1000)
         : null;
 
-      const stored = await upsertXOAuthTokens({
-        userKey: pending.userKey,
+      await upsertXOAuthTokens({
+        userKey,
         accessToken: tokenData.access_token,
         refreshToken: tokenData.refresh_token,
         tokenType: tokenData.token_type,
@@ -185,20 +246,18 @@ export async function oauthRoutes(app: FastifyInstance) {
         refreshExpiresAt,
       });
 
-      return {
-        success: true,
-        provider: 'x',
-        token: {
-          token_type: stored.token_type,
-          scope: stored.scope,
-          expires_at: stored.expires_at,
-          refresh_expires_at: stored.refresh_expires_at,
-          updated_at: stored.updated_at,
-        },
-      };
+      const created = await provisionDynamicApiKeyForIdentity({
+        workspaceId: pending.workspaceId,
+        userKey,
+        name: me.username ? `selfserve-x-${me.username}` : 'selfserve-x',
+      });
+
+      return reply.type('text/html; charset=utf-8').send(
+        successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),
+      );
     } catch (error) {
-      request.log.error({ err: error }, 'x_oauth_callback_failed');
-      return reply.code(502).send({ success: false, error: 'token_exchange_failed' });
+      request.log.error({ code: 'x_oauth_callback_failed' }, 'x_oauth_callback_failed');
+      return reply.code(502).type('text/html; charset=utf-8').send(errorPage('Could not complete X authorization. Please retry.'));
     }
   });
 }
