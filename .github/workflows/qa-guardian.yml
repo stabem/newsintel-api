@@ -45,22 +45,17 @@ jobs:
           use_sticky_comment: true
           track_progress: true
           prompt: |
-            You are the QA guard for this PR. Perform a real QA pass.
+            Read and follow `CLAUDE.md` in repository root.
 
-            Required actions:
-            1) Read the changed files and identify feature/behavior changes.
-            2) Execute `npm test`.
-            3) If behavior changed and coverage is missing, propose exact test cases in PR comment.
-            4) Post a concise QA comment with:
-               - tests executed
-               - result (pass/fail)
-               - top risks
-               - missing tests (if any)
+            Execute the QA Guardian contract for this PR exactly as specified there.
 
-            Do not stay generic.
+            At minimum:
+            - run `npm test`
+            - produce structured QA comment with evidence
+            - add/adjust tests when necessary for missing coverage
           claude_args: |
             --model claude-sonnet-4-6
             --max-turns 40
             --dangerously-skip-permissions
-            --allowedTools Read,Glob,Grep,LS,Edit,Write,MultiEdit,Bash(npm test)
+            --allowedTools Read,Glob,Grep,LS,Edit,Write,MultiEdit,Bash(npm test),Bash(npm run test:e2e),Bash(npm run test:integration)
             --disallowedTools TaskOutput,KillTask
