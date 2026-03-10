@@ -5,6 +5,8 @@ import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { getBoss } from '../jobs/queue';
 import { getProviderMetrics } from '../lib/providerMetrics';
+import { getFeedQuality } from '../lib/feedQuality';
+import { workspaceIdFromHeaders } from '../lib/userKey';
 
 async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
   if (!config.opsAdminKey) {
@@ -24,6 +26,16 @@ async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
 }
 
 export async function opsRoutes(app: FastifyInstance) {
+  app.get('/ops/feed-quality', { preHandler: [bearerAuth, opsAdminAuth] }, async (request) => {
+    const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
+    const snapshot = getFeedQuality(workspaceId);
+    return {
+      success: true,
+      workspace_id: workspaceId,
+      quality: snapshot,
+    };
+  });
+
   app.get('/ops/status', { preHandler: [bearerAuth, opsAdminAuth] }, async () => {
     const now = new Date().toISOString();
 

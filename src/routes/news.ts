@@ -1,12 +1,13 @@
 import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
-import { userKeyFromRequest } from '../lib/userKey';
+import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
 import { fetchNewsBatch } from '../services/newsProviders';
 import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
 import { applyBasicFilters, dedupNewsItems, headlineFingerprint, splitCsv, stableSortByRelevance, withDashboardCardSignals } from '../lib/newsUtils';
 import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 import { persistNewsItems } from '../lib/newsStore';
+import { recordFeedQuality } from '../lib/feedQuality';
 
 function clusterKey(title: string): string {
   const fp = headlineFingerprint(title || '');
@@ -121,6 +122,7 @@ export async function newsRoutes(app: FastifyInstance) {
     const limit = Math.max(5, Math.min(50, Number(query.limit || 20)));
     const page = Math.max(1, Number(query.page || 1));
 
+    const workspaceId = workspaceIdFromHeaders((request as any).headers);
     const userKey = userKeyFromRequest(request as any);
     const profile = await getProfile(userKey);
     const followingSignals = await getFollowingInterestSignals(userKey);
@@ -129,16 +131,17 @@ export async function newsRoutes(app: FastifyInstance) {
     const profileTopics = (profile.topics || []).map((t) => String(t.label || '').trim()).filter(Boolean).slice(0, 5);
     const effectiveTopics = requestedTopics.length > 0 ? requestedTopics : profileTopics;
 
-    const requestedLang = splitCsv(query.lang);
+    const requestedLang = splitCsv(query.lang).map((l) => l.toLowerCase());
     const profileLang = (profile.languages || []).map((l) => String(l || '').trim().toLowerCase()).filter(Boolean);
-    const effectiveLang = requestedLang.length > 0 ? requestedLang : (profileLang.length > 0 ? profileLang : ['pt', 'en']);
+    const effectiveLang = (requestedLang.length > 0 ? requestedLang : (profileLang.length > 0 ? profileLang : ['pt', 'en']))
+      .filter((l) => ['pt', 'en'].includes(l));
 
     const filters = {
       country: (query.country?.toUpperCase() || profile.country_code || 'BR').toUpperCase(),
       topics: effectiveTopics,
       bias: splitCsv(query.bias),
       sinceHours: query.since_hours ? Number(query.since_hours) : undefined,
-      lang: effectiveLang,
+      lang: effectiveLang.length > 0 ? effectiveLang : ['pt', 'en'],
     };
 
     const fetchLimit = Math.max(limit, Math.min(200, limit * page));
@@ -200,6 +203,28 @@ export async function newsRoutes(app: FastifyInstance) {
       } as any;
     });
 
+    const total = Math.max(1, items.length);
+    const noImageRate = items.filter((i: any) => !i.image_url).length / total;
+    const unknownBiasRate = items.filter((i: any) => i.bias_label === 'unknown').length / total;
+    const duplicationRate = Math.max(0, 1 - leaders.length / Math.max(1, sortedStories.length));
+    const langDistribution = items.reduce((acc: Record<string, number>, i: any) => {
+      const l = String(i.language || 'unknown').toLowerCase();
+      acc[l] = (acc[l] || 0) + 1;
+      return acc;
+    }, {});
+
+    recordFeedQuality({
+      captured_at: new Date().toISOString(),
+      workspace_id: workspaceId,
+      user_key: userKey,
+      page,
+      count: items.length,
+      no_image_rate: Number(noImageRate.toFixed(4)),
+      unknown_bias_rate: Number(unknownBiasRate.toFixed(4)),
+      duplication_rate: Number(duplicationRate.toFixed(4)),
+      lang_distribution: langDistribution,
+    });
+
     return {
       success: true,
       page,
@@ -213,6 +238,12 @@ export async function newsRoutes(app: FastifyInstance) {
           follows_count: followingSignals.count,
           keywords_used: followingSignals.keywords.slice(0, 10),
         },
+      },
+      quality: {
+        no_image_rate: Number(noImageRate.toFixed(4)),
+        unknown_bias_rate: Number(unknownBiasRate.toFixed(4)),
+        duplication_rate: Number(duplicationRate.toFixed(4)),
+        lang_distribution: langDistribution,
       },
       items,
     };
