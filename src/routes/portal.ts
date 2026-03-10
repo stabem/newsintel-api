@@ -185,7 +185,7 @@ const html = `<!doctype html>
     </aside>
   </div>
 
-  <script src="/portal.js"></script>
+  <script src="/portal.js?v=20260310b"></script>
 </body>
 </html>`;
 
@@ -202,7 +202,7 @@ const js = `(() => {
     try {
       const res = await fetch('/healthz');
       const body = await res.json();
-      const ok = Boolean(body?.success);
+      const ok = Boolean(body && body.success);
       healthDot.classList.toggle('ok', ok);
       healthText.textContent = ok ? 'Online' : 'Unavailable';
     } catch {
@@ -224,8 +224,8 @@ const js = `(() => {
     let body = null;
     try { body = JSON.parse(bodyText); } catch {}
 
-    if (!res.ok || !body?.authorize_url) {
-      throw new Error(body?.error || bodyText || 'oauth_start_failed');
+    if (!res.ok || !(body && body.authorize_url)) {
+      throw new Error((body && body.error) || bodyText || 'oauth_start_failed');
     }
 
     log('Redirecting to X authorization...');
@@ -234,7 +234,7 @@ const js = `(() => {
 
   document.getElementById('connectX').addEventListener('click', () => {
     startConnect().catch((err) => {
-      log('Failed to start OAuth. Please try again.\n\n' + String(err?.message || err));
+      log('Failed to start OAuth. Please try again.\\n\\n' + String((err && err.message) || err));
     });
   });
 
@@ -243,10 +243,12 @@ const js = `(() => {
 
 export async function portalRoutes(app: FastifyInstance) {
   app.get('/portal', async (_, reply) => {
+    reply.header('cache-control', 'no-store');
     return reply.type('text/html; charset=utf-8').send(html);
   });
 
   app.get('/portal.js', async (_, reply) => {
+    reply.header('cache-control', 'no-store');
     return reply.type('application/javascript; charset=utf-8').send(js);
   });
 }
