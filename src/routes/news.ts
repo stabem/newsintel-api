@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { fetchNewsBatch } from '../services/newsProviders';
-import { applyBasicFilters, dedupByUrl, splitCsv, withDashboardCardSignals } from '../lib/newsUtils';
+import { applyBasicFilters, dedupNewsItems, splitCsv, stableSortByRelevance, withDashboardCardSignals } from '../lib/newsUtils';
 import { persistNewsItems } from '../lib/newsStore';
 
 export async function newsRoutes(app: FastifyInstance) {
@@ -50,10 +50,7 @@ export async function newsRoutes(app: FastifyInstance) {
       filtered = baseItems;
     }
 
-    const items = dedupByUrl(filtered)
-      .sort((a, b) => b.relevance_score - a.relevance_score)
-      .slice(0, limit)
-      .map(withDashboardCardSignals);
+    const items = stableSortByRelevance(dedupNewsItems(filtered)).slice(0, limit).map(withDashboardCardSignals);
 
     return {
       success: true,

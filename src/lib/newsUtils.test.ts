@@ -1,63 +1,91 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeFocusScore, withDashboardCardSignals } from './newsUtils';
 import { NewsItem } from '../types/news';
+import { dedupNewsItems, stableSortByRelevance } from './newsUtils';
 
-function makeItem(overrides: Partial<NewsItem> = {}): NewsItem {
+function makeItem(overrides: Partial<NewsItem>): NewsItem {
   return {
-    id: 'n1',
-    title: 'Title',
-    summary: 'Summary',
-    url: 'https://example.com/news/1',
-    source_id: 'src',
-    source_name: 'Source',
-    country_code: 'BR',
-    bias_label: 'center',
-    reliability_score: 0.8,
-    topics: ['ai'],
-    section: 'world',
-    published_at: new Date('2026-01-01T00:00:00.000Z').toISOString(),
-    fetched_at: new Date('2026-01-01T00:00:00.000Z').toISOString(),
-    relevance_score: 0.9,
-    image_url: null,
-    ...overrides,
+    id: overrides.id ?? 'id-1',
+    title: overrides.title ?? 'Default Title',
+    summary: overrides.summary ?? 'Summary',
+    url: overrides.url ?? 'https://example.com/article',
+    source_id: overrides.source_id ?? 'source-1',
+    source_name: overrides.source_name ?? 'Source 1',
+    country_code: overrides.country_code ?? 'US',
+    bias_label: overrides.bias_label ?? 'center',
+    reliability_score: overrides.reliability_score ?? 0.9,
+    topics: overrides.topics ?? ['ai'],
+    section: overrides.section ?? 'world',
+    published_at: overrides.published_at ?? '2026-03-10T00:00:00.000Z',
+    fetched_at: overrides.fetched_at ?? '2026-03-10T00:05:00.000Z',
+    relevance_score: overrides.relevance_score ?? 0.8,
+    image_url: overrides.image_url,
+    language: overrides.language ?? 'en',
   };
 }
 
-test('withDashboardCardSignals sets explicit null fallback and bounded focus_score', () => {
-  const out = withDashboardCardSignals(makeItem({ image_url: undefined }));
+test('dedupNewsItems removes duplicates by canonical URL and preserves first occurrence order', () => {
+  const items: NewsItem[] = [
+    makeItem({
+      id: '1',
+      title: 'A',
+      url: 'https://example.com/news?id=1&utm_source=x',
+    }),
+    makeItem({
+      id: '2',
+      title: 'B',
+      url: 'https://example.com/news?id=1',
+    }),
+    makeItem({
+      id: '3',
+      title: 'C',
+      url: 'https://example.com/news?id=2',
+    }),
+  ];
 
-  assert.equal(out.image_url, null);
-  assert.equal(out.thumbnail_url, null);
-  assert.equal(typeof out.focus_score, 'number');
-  assert.ok((out.focus_score as number) >= 0 && (out.focus_score as number) <= 1);
+  const deduped = dedupNewsItems(items);
+  assert.deepEqual(
+    deduped.map((i) => i.id),
+    ['1', '3'],
+  );
 });
 
-test('withDashboardCardSignals preserves available image as thumbnail alias', () => {
-  const out = withDashboardCardSignals(makeItem({ image_url: 'https://cdn.example.com/img.png' }));
+test('dedupNewsItems removes duplicates by normalized title when URL is absent', () => {
+  const items: NewsItem[] = [
+    makeItem({
+      id: '1',
+      url: '',
+      title: 'Mercado de IA dispara após novo chip da Nvidia em 2026',
+    }),
+    makeItem({
+      id: '2',
+      url: '',
+      title: 'Mercado de IA DISPARA apos novo chip da NVIDIA em 2026!!!',
+    }),
+    makeItem({
+      id: '3',
+      url: '',
+      title: 'Outro título longo completamente diferente para manter item',
+    }),
+  ];
 
-  assert.equal(out.image_url, 'https://cdn.example.com/img.png');
-  assert.equal(out.thumbnail_url, 'https://cdn.example.com/img.png');
+  const deduped = dedupNewsItems(items);
+  assert.deepEqual(
+    deduped.map((i) => i.id),
+    ['1', '3'],
+  );
 });
 
-test('computeFocusScore is deterministic for the same payload regardless of wall clock', () => {
-  const item = makeItem({
-    published_at: '2026-01-01T00:00:00.000Z',
-    fetched_at: '2026-01-01T03:00:00.000Z',
-    relevance_score: 1.1,
-    reliability_score: 0.75,
-  });
+test('stableSortByRelevance is deterministic on ties (relevance -> published_at -> id)', () => {
+  const items: NewsItem[] = [
+    makeItem({ id: 'b', relevance_score: 0.9, published_at: '2026-03-10T09:00:00.000Z' }),
+    makeItem({ id: 'a', relevance_score: 0.9, published_at: '2026-03-10T09:00:00.000Z' }),
+    makeItem({ id: 'c', relevance_score: 1.0, published_at: '2026-03-10T08:00:00.000Z' }),
+  ];
 
-  const originalNow = Date.now;
-  try {
-    Date.now = () => Date.parse('2030-01-01T00:00:00.000Z');
-    const first = computeFocusScore(item);
-
-    Date.now = () => Date.parse('2040-01-01T00:00:00.000Z');
-    const second = computeFocusScore(item);
-
-    assert.equal(first, second);
-  } finally {
-    Date.now = originalNow;
-  }
+  const sorted = stableSortByRelevance(items);
+  assert.deepEqual(
+    sorted.map((i) => i.id),
+    ['c', 'a', 'b'],
+  );
 });

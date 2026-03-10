@@ -72,16 +72,63 @@ export function withDashboardCardSignals(item: NewsItem): NewsItem {
   };
 }
 
-export function dedupByUrl(items: NewsItem[]): NewsItem[] {
-  const map = new Map<string, NewsItem>();
+export function normalizeTitle(title: string): string {
+  return String(title || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isSafeTitleDedupCandidate(normalizedTitle: string): boolean {
+  if (!normalizedTitle) return false;
+  const words = normalizedTitle.split(' ').filter(Boolean);
+  return normalizedTitle.length >= 24 && words.length >= 4;
+}
+
+export function dedupNewsItems(items: NewsItem[]): NewsItem[] {
+  const seen = new Set<string>();
+  const result: NewsItem[] = [];
+
   for (const item of items) {
-    const key = normalizeUrl(item.url);
-    const existing = map.get(key);
-    if (!existing || item.relevance_score > existing.relevance_score) {
-      map.set(key, item);
+    const normalizedUrl = normalizeUrl(item.url || '');
+    const hasUrl = normalizedUrl.length > 0;
+    const normalizedTitle = normalizeTitle(item.title || '');
+
+    let dedupKey: string;
+    if (hasUrl) {
+      dedupKey = `url:${normalizedUrl}`;
+    } else if (isSafeTitleDedupCandidate(normalizedTitle)) {
+      dedupKey = `title:${normalizedTitle}`;
+    } else {
+      dedupKey = `fallback:${item.id}`;
     }
+
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    result.push(item);
   }
-  return [...map.values()];
+
+  return result;
+}
+
+// Backward-compatible alias used by existing code paths.
+export function dedupByUrl(items: NewsItem[]): NewsItem[] {
+  return dedupNewsItems(items);
+}
+
+export function stableSortByRelevance(items: NewsItem[]): NewsItem[] {
+  return [...items].sort((a, b) => {
+    if (b.relevance_score !== a.relevance_score) return b.relevance_score - a.relevance_score;
+
+    const ap = Date.parse(a.published_at);
+    const bp = Date.parse(b.published_at);
+    if (bp !== ap) return bp - ap;
+
+    return a.id.localeCompare(b.id);
+  });
 }
 
 export function diversityScore(items: NewsItem[]): number {

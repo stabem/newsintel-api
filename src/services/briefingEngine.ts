@@ -5,10 +5,11 @@ import { persistNewsItems } from '../lib/newsStore';
 import { getFeedbackBoost } from '../lib/feedbackModel';
 import {
   applyBasicFilters,
-  dedupByUrl,
+  dedupNewsItems,
   diversityScore,
   hoursSince,
   splitCsv,
+  stableSortByRelevance,
   withDashboardCardSignals,
 } from '../lib/newsUtils';
 import { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types/news';
@@ -77,16 +78,6 @@ function parseFilters(query: Record<string, string | undefined>): BriefingFilter
     limit: Math.max(5, Math.min(30, Number(query.limit || config.briefingSize))),
     lang: splitCsv(query.lang),
   };
-}
-
-function stableSortByRelevance(items: NewsItem[]): NewsItem[] {
-  return [...items].sort((a, b) => {
-    if (b.relevance_score !== a.relevance_score) return b.relevance_score - a.relevance_score;
-    const ap = Date.parse(a.published_at);
-    const bp = Date.parse(b.published_at);
-    if (bp !== ap) return bp - ap;
-    return a.id.localeCompare(b.id);
-  });
 }
 
 export function applyBriefingGates(items: NewsItem[], limit: number): BriefingGateResult {
@@ -237,7 +228,7 @@ export async function generateBriefing(
     const feedbackBoost = await getFeedbackBoost(userKey);
 
     const boostedItems = applyFeedbackBoost(
-      dedupByUrl(items).map((i) => classifySection(i, filters.country, filters.topics)),
+      dedupNewsItems(items).map((i) => classifySection(i, filters.country, filters.topics)),
       feedbackBoost,
     );
 
