@@ -490,7 +490,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310l"></script>
+  <script src="/portal.js?v=20260310m"></script>
 </body>
 </html>`;
 
@@ -588,6 +588,7 @@ const js = `(() => {
   let feedPage = 1;
   let feedHasMore = true;
   let loadingMore = false;
+  let consecutiveNoopLoads = 0;
   const seenIds = new Set();
 
   function cardSizeClass(score, index) {
@@ -717,10 +718,14 @@ const js = `(() => {
         });
 
         if (fresh.length > 0) {
+          consecutiveNoopLoads = 0;
           feedItems = fresh.concat(feedItems);
           renderCards(feedItems, false, 0);
+        } else {
+          consecutiveNoopLoads += 1;
         }
       } else {
+        consecutiveNoopLoads = 0;
         feedPage = page;
         feedItems = feedItems.concat(incoming);
         renderCards(incoming, true, feedItems.length - incoming.length);
@@ -735,6 +740,13 @@ const js = `(() => {
     } finally {
       loadingMore = false;
       if (feedLoader) feedLoader.classList.remove('active');
+
+      const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 900;
+      if (nearBottom && consecutiveNoopLoads < 3) {
+        setTimeout(() => {
+          loadMoreNews().catch(() => {});
+        }, 180);
+      }
     }
   }
 
@@ -769,6 +781,7 @@ const js = `(() => {
       feedItems = [];
       feedPage = 1;
       feedHasMore = true;
+      consecutiveNoopLoads = 0;
       seenIds.clear();
       for (const item of sorted) {
         if (item && item.id) seenIds.add(String(item.id));
