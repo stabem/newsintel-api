@@ -155,12 +155,14 @@ const html = `<!doctype html>
       background: #121722;
       overflow: hidden;
       min-height: 130px;
-      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease, opacity .22s ease;
+      opacity: 0;
+      animation: cardFadeIn .35s ease forwards;
     }
     .news-card:hover {
-      transform: translateY(-1px);
-      border-color: #42526e;
-      box-shadow: 0 16px 35px rgba(5, 10, 18, .35);
+      transform: translateY(-2px) scale(1.003);
+      border-color: #4f6489;
+      box-shadow: 0 18px 38px rgba(5, 10, 18, .42);
     }
     .news-card:focus-within {
       border-color: #4f8cff;
@@ -240,9 +242,20 @@ const html = `<!doctype html>
       margin: 0 0 12px;
       min-height: 170px;
     }
+    .news-card.hero { min-height: 520px; }
     .news-card.tall { min-height: 420px; }
     .news-card.medium { min-height: 300px; }
     .news-card.small { min-height: 220px; }
+
+    .news-card.hero .news-title {
+      font-size: 28px;
+      line-height: 1.12;
+      -webkit-line-clamp: 4;
+    }
+
+    .news-card.hero .news-content {
+      padding: 20px;
+    }
 
     .empty {
       border: 1px dashed #334155;
@@ -294,6 +307,7 @@ const html = `<!doctype html>
       animation: spin .75s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes cardFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
     .setting-row {
       display: flex;
@@ -324,6 +338,30 @@ const html = `<!doctype html>
       .left .label, .brand span { display:none; }
       .nav-item { justify-content:center; }
       .dashboard-grid { column-count: 2; }
+      .skeleton-grid { column-count: 2; }
+    }
+
+    .skeleton-grid {
+      column-count: 3;
+      column-gap: 14px;
+      margin-top: 2px;
+    }
+    .skeleton-card {
+      break-inside: avoid;
+      margin: 0 0 12px;
+      border-radius: 18px;
+      min-height: 240px;
+      background: linear-gradient(100deg, #131a25 20%, #1b2433 45%, #131a25 70%);
+      background-size: 220% 100%;
+      animation: skeletonShimmer 1.2s ease-in-out infinite;
+      border: 1px solid #263246;
+    }
+    .skeleton-card.tall { min-height: 420px; }
+    .skeleton-card.medium { min-height: 300px; }
+    .skeleton-card.small { min-height: 220px; }
+    @keyframes skeletonShimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
     }
 
     @media (max-width: 760px) {
@@ -335,6 +373,7 @@ const html = `<!doctype html>
       h1 { font-size: 24px; }
       .mini { grid-template-columns: 1fr; }
       .dashboard-grid { column-count: 1; }
+      .skeleton-grid { column-count: 1; }
       .news-card { min-height: 200px; }
       .news-content { padding: 13px; }
       .topbar { flex-wrap: wrap; }
@@ -443,7 +482,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310i"></script>
+  <script src="/portal.js?v=20260310j"></script>
 </body>
 </html>`;
 
@@ -518,10 +557,18 @@ const js = `(() => {
   const seenIds = new Set();
 
   function cardSizeClass(score, index) {
-    if (index < 2) return 'tall';
+    if (index === 0) return 'hero';
+    if (index < 3) return 'tall';
     if (score >= 0.74) return 'tall';
     if (score >= 0.6 || index % 5 === 0) return 'medium';
     return 'small';
+  }
+
+  function renderSkeletonCards() {
+    if (!dashboardGrid) return;
+    dashboardGrid.innerHTML = '<div class="skeleton-grid">' +
+      ['tall','medium','small','small','medium','small'].map((cls) => '<div class="skeleton-card ' + cls + '"></div>').join('') +
+      '</div>';
   }
 
   function escapeHtml(input) {
@@ -665,11 +712,7 @@ const js = `(() => {
 
     if (feedMeta) feedMeta.textContent = 'Loading feed...';
     if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'true');
-    renderStatusCard(
-      'Loading your feed',
-      'Ranking cards and preparing infinite scroll.',
-      'loading'
-    );
+    renderSkeletonCards();
 
     try {
       const first = await loadFromNews(headers, 1);
