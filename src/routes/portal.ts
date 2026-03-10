@@ -420,7 +420,7 @@ const html = `<!doctype html>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l4 4L20 4"/></svg><span class="label">Connect</span>
         </button>
         <button class="nav-item" data-view="dashboard">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span class="label">Dashboard</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span class="label">Feed</span>
         </button>
         <button class="nav-item" data-view="apikey">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 14 3-3 7-7a2.1 2.1 0 0 1 3 3l-7 7-3 3-5 1z"/></svg><span class="label">API Key</span>
@@ -518,7 +518,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310t"></script>
+  <script src="/portal.js?v=20260310u"></script>
 </body>
 </html>`;
 
@@ -673,9 +673,16 @@ const js = `(() => {
     const btn = document.getElementById('reconnectXFromStatus');
     if (btn) {
       btn.addEventListener('click', () => {
-        startConnect().catch(() => {
-          renderStatusCard('Não foi possível iniciar conexão com X', 'Tente novamente em instantes.', 'error');
-        });
+        setActiveView('connect');
+        const connectBtn = document.getElementById('connectX');
+        if (connectBtn) {
+          connectBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        setTimeout(() => {
+          startConnect().catch(() => {
+            renderStatusCard('Não foi possível iniciar conexão com X', 'Tente novamente em instantes.', 'error');
+          });
+        }, 120);
       });
     }
   }
