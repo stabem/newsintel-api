@@ -395,6 +395,7 @@ Linting:
 
 Please read:
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md)
+- [`docs/architecture.md`](./docs/architecture.md)
 - [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
 - [`SECURITY.md`](./SECURITY.md)
 - [`docs/OPEN_SOURCE_ROADMAP.md`](./docs/OPEN_SOURCE_ROADMAP.md)
