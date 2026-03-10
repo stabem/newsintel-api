@@ -121,6 +121,9 @@ test('protected endpoints return 401 without bearer token', async () => {
     { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'id-1', signal: 'like' } },
     { method: 'GET', url: '/ops/status' },
     { method: 'POST', url: '/hooks/trigger-sync', payload: { mode: 'manual' } },
+    { method: 'GET', url: '/keys' },
+    { method: 'POST', url: '/keys', payload: { name: 'my key' } },
+    { method: 'POST', url: '/keys/any-key-id/revoke' },
   ];
 
   for (const req of protectedEndpoints) {
@@ -143,6 +146,9 @@ test('protected endpoints return 401 with invalid bearer token', async () => {
     { method: 'POST', url: '/briefing/feedback', payload: { item_id: 'id-1', signal: 'like' } },
     { method: 'GET', url: '/ops/status' },
     { method: 'POST', url: '/hooks/trigger-sync', payload: { mode: 'manual' } },
+    { method: 'GET', url: '/keys' },
+    { method: 'POST', url: '/keys', payload: { name: 'my key' } },
+    { method: 'POST', url: '/keys/any-key-id/revoke' },
   ];
 
   for (const req of protectedEndpoints) {
@@ -161,6 +167,51 @@ test('workspace-scoped API key works only for its configured workspace', async (
   const denied = await request({ method: 'GET', url: '/profile' }, WORKSPACE_ONLY_TOKEN, 'default');
   assert.equal(denied.statusCode, 401);
   assert.equal(denied.json().error, 'unauthorized');
+});
+
+test('dynamic key provisioning authenticates and listing never exposes plaintext', async () => {
+  const created = await request({ method: 'POST', url: '/keys', payload: { name: 'ci-key' } }, VALID_TOKEN, 'ws-dyn-1');
+  assert.equal(created.statusCode, 201);
+  assert.equal(created.json().success, true);
+  assert.equal(typeof created.json().key, 'string');
+  assert.equal(created.json().key.startsWith('ni_live_'), true);
+
+  const dynamicKey = created.json().key as string;
+  const profileOk = await request({ method: 'GET', url: '/profile' }, dynamicKey, 'ws-dyn-1');
+  assert.equal(profileOk.statusCode, 200);
+
+  const listed = await request({ method: 'GET', url: '/keys' }, VALID_TOKEN, 'ws-dyn-1');
+  assert.equal(listed.statusCode, 200);
+  assert.equal(listed.json().success, true);
+  assert.equal(Array.isArray(listed.json().keys), true);
+  assert.ok(listed.json().keys.length >= 1);
+  for (const row of listed.json().keys as Array<Record<string, unknown>>) {
+    assert.equal(row.key, undefined);
+    assert.equal(row.key_hash, undefined);
+    assert.equal(row.key_salt, undefined);
+  }
+});
+
+test('dynamic key revoked or invalid token is rejected by bearer auth', async () => {
+  const created = await request({ method: 'POST', url: '/keys', payload: { name: 'revoke-me' } }, VALID_TOKEN, 'ws-dyn-2');
+  assert.equal(created.statusCode, 201);
+
+  const dynamicKey = created.json().key as string;
+  const keyId = created.json().meta.id as string;
+
+  const beforeRevoke = await request({ method: 'GET', url: '/profile' }, dynamicKey, 'ws-dyn-2');
+  assert.equal(beforeRevoke.statusCode, 200);
+
+  const revoked = await request({ method: 'POST', url: `/keys/${keyId}/revoke` }, VALID_TOKEN, 'ws-dyn-2');
+  assert.equal(revoked.statusCode, 200);
+  assert.equal(revoked.json().key.status, 'revoked');
+
+  const afterRevoke = await request({ method: 'GET', url: '/profile' }, dynamicKey, 'ws-dyn-2');
+  assert.equal(afterRevoke.statusCode, 401);
+  assert.equal(afterRevoke.json().error, 'unauthorized');
+
+  const invalidDyn = await request({ method: 'GET', url: '/profile' }, 'ni_live_deadbeefdeadbeef_invalidsecret', 'ws-dyn-2');
+  assert.equal(invalidDyn.statusCode, 401);
 });
 
 test('GET /profile returns normalized profile with valid auth', async () => {

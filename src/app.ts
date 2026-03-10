@@ -11,6 +11,7 @@ import { opsRoutes } from './routes/ops';
 import { oauthRoutes } from './routes/oauth';
 import { hooksRoutes } from './routes/hooks';
 import { metricsRoutes } from './routes/metrics';
+import { keyRoutes } from './routes/keys';
 
 export function buildApp() {
   const app = Fastify({ logger: true });
@@ -31,6 +32,7 @@ export function buildApp() {
   app.register(oauthRoutes);
   app.register(hooksRoutes);
   app.register(metricsRoutes);
+  app.register(keyRoutes);
 
   return app;
 }

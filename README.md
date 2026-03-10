@@ -190,6 +190,9 @@ Public:
 
 Authenticated (Bearer token required):
 
+- `POST /keys` - provision a new dynamic API key for current `workspace + user_key` scope. Response includes plaintext `key` **only in this creation response**.
+- `GET /keys` - list key metadata for current `workspace + user_key` scope (never returns plaintext/secret/hash).
+- `POST /keys/:id/revoke` - revoke one dynamic API key within current workspace scope.
 - `GET /profile` - current normalized profile
 - `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual`, `x-browser`, or `x-api`)
 - `GET /profile/sync` - list recent profile sync jobs
@@ -399,7 +402,8 @@ Linting:
 
 - `401 unauthorized` on protected endpoints:
   - Verify `Authorization: Bearer <key>` is present.
-  - If using `x-workspace-id`, ensure key exists in `WORKSPACE_API_KEYS` for that workspace.
+  - Valid keys can be: `API_KEYS` (global), `WORKSPACE_API_KEYS` for the selected `x-workspace-id`, or active dynamic keys provisioned via `POST /keys`.
+  - If using `x-workspace-id`, ensure the key scope matches the workspace.
 - `403` on `GET /ops/status`:
   - Ensure `OPS_ADMIN_KEY` is configured in server env.
   - Send `x-ops-admin-key` header matching `OPS_ADMIN_KEY`.

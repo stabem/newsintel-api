@@ -308,6 +308,75 @@
         "summary": "Trigger on-demand profile sync via async queue"
       }
     },
+    "/keys": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Metadata list (no plaintext secrets)"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          }
+        },
+        "summary": "List dynamic API key metadata for authenticated workspace/user"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "description": "Key provisioned"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          }
+        },
+        "summary": "Provision a new dynamic API key (plaintext shown only once)"
+      }
+    },
+    "/keys/{id}/revoke": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Key revoked"
+          },
+          "400": {
+            "description": "Invalid id"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "404": {
+            "description": "Key not found"
+          }
+        },
+        "summary": "Revoke one dynamic API key"
+      }
+    },
     "/metrics": {
       "get": {
         "description": "Open scrape endpoint exposing text/plain metrics in Prometheus format (version 0.0.4). Intended for internal/VPC scraping via network controls. Workspace label cardinality is bounded and over-limit values are collapsed to __overflow.",

@@ -167,6 +167,47 @@ export async function openapiRoutes(app: FastifyInstance) {
           },
         },
         '/ops/status': { get: { summary: 'Operational status of db/redis/queue/providers' } },
+        '/keys': {
+          post: {
+            summary: 'Provision a new dynamic API key (plaintext shown only once)',
+            requestBody: {
+              required: false,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string', maxLength: 120 },
+                    },
+                  },
+                },
+              },
+            },
+            responses: {
+              '201': { description: 'Key provisioned' },
+              '401': { description: 'Missing/invalid bearer token' },
+            },
+          },
+          get: {
+            summary: 'List dynamic API key metadata for authenticated workspace/user',
+            responses: {
+              '200': { description: 'Metadata list (no plaintext secrets)' },
+              '401': { description: 'Missing/invalid bearer token' },
+            },
+          },
+        },
+        '/keys/{id}/revoke': {
+          post: {
+            summary: 'Revoke one dynamic API key',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+            responses: {
+              '200': { description: 'Key revoked' },
+              '400': { description: 'Invalid id' },
+              '401': { description: 'Missing/invalid bearer token' },
+              '404': { description: 'Key not found' },
+            },
+          },
+        },
         '/metrics': {
           get: {
             summary: 'Prometheus metrics exposition for briefing and sync observability',
