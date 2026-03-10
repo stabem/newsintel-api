@@ -81,6 +81,25 @@ function selectStoryLeaders<T extends { id: string; title: string }>(items: T[])
   return out;
 }
 
+function applyHybridSourceBlend<T extends { source_id: string; reliability_score: number; relevance_score: number }>(items: T[]): T[] {
+  return items.map((item) => {
+    const isX = String(item.source_id || '').startsWith('x:');
+    const reliabilityComponent = Math.max(0, Math.min(0.25, (Number(item.reliability_score || 0.7) - 0.6) * 0.4));
+    const originBonus = isX ? 0.06 : 0.03;
+    const blended = Number((item.relevance_score + reliabilityComponent + originBonus).toFixed(4));
+
+    return {
+      ...item,
+      relevance_score: blended,
+      score_components: {
+        reliability_component: Number(reliabilityComponent.toFixed(4)),
+        origin_bonus: Number(originBonus.toFixed(4)),
+        origin_type: isX ? 'x_following' : 'external_provider',
+      },
+    } as T;
+  });
+}
+
 function applyTrendingBoost<T extends { id: string; title: string; source_id: string; relevance_score: number; published_at?: string }>(items: T[]): T[] {
   const now = Date.now();
   const clusters = new Map<string, { count: number; sources: Set<string>; recentCount: number }>();
@@ -183,7 +202,8 @@ export async function newsRoutes(app: FastifyInstance) {
     }
 
     const personalized = applyFollowingSignalsBoost(filtered, followingSignals.keywords);
-    const boosted = applyTrendingBoost(personalized);
+    const hybridBlended = applyHybridSourceBlend(personalized);
+    const boosted = applyTrendingBoost(hybridBlended);
 
     const sortedStories = stableSortByRelevance(dedupNewsItems(boosted));
     const bundles = buildStoryBundles(sortedStories);
@@ -214,6 +234,11 @@ export async function newsRoutes(app: FastifyInstance) {
     const langDistribution = items.reduce((acc: Record<string, number>, i: any) => {
       const l = String(i.language || 'unknown').toLowerCase();
       acc[l] = (acc[l] || 0) + 1;
+      return acc;
+    }, {});
+    const sourceMix = items.reduce((acc: Record<string, number>, i: any) => {
+      const origin = String(i.source_id || '').startsWith('x:') ? 'x_following' : 'external_provider';
+      acc[origin] = (acc[origin] || 0) + 1;
       return acc;
     }, {});
 
@@ -249,6 +274,7 @@ export async function newsRoutes(app: FastifyInstance) {
         unknown_bias_rate: Number(unknownBiasRate.toFixed(4)),
         duplication_rate: Number(duplicationRate.toFixed(4)),
         lang_distribution: langDistribution,
+        source_mix: sourceMix,
       },
       items,
     };
