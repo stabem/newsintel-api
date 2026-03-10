@@ -364,8 +364,8 @@
   }
 
   async function startConnect() {
-    const redirectUri = window.location.origin + '/v1/oauth/x/callback';
-    const res = await fetch('/v1/oauth/x/start', {
+    const redirectUri = window.location.origin + '/oauth/x/callback';
+    const res = await fetch('/oauth/x/start', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ redirect_uri: redirectUri }),

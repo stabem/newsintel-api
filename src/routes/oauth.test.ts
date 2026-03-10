@@ -41,7 +41,7 @@ test('self-serve happy path: start -> callback -> plaintext key success page', a
 
     const startRes = await app.inject({
       method: 'POST',
-      url: '/v1/oauth/x/start',
+      url: '/oauth/x/start',
       payload: { redirect_uri: 'https://example.com/callback' },
     });
 
@@ -51,7 +51,7 @@ test('self-serve happy path: start -> callback -> plaintext key success page', a
 
     const callbackRes = await app.inject({
       method: 'GET',
-      url: `/v1/oauth/x/callback?state=${encodeURIComponent(state)}&code=auth-code-1`,
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=auth-code-1`,
     });
 
     assert.equal(callbackRes.statusCode, 200);
@@ -77,7 +77,7 @@ test('callback rejects invalid state', async () => {
   await withApp(async (app) => {
     const res = await app.inject({
       method: 'GET',
-      url: '/v1/oauth/x/callback?state=bad-state&code=abc',
+      url: '/oauth/x/callback?state=bad-state&code=abc',
     });
 
     assert.equal(res.statusCode, 400);
@@ -94,7 +94,7 @@ test('callback rejects expired state', async () => {
       Date.now = () => now;
       const startRes = await app.inject({
         method: 'POST',
-        url: '/v1/oauth/x/start',
+        url: '/oauth/x/start',
         payload: { redirect_uri: 'https://example.com/callback' },
       });
 
@@ -103,7 +103,7 @@ test('callback rejects expired state', async () => {
 
       const res = await app.inject({
         method: 'GET',
-        url: `/v1/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
+        url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
       });
 
       assert.equal(res.statusCode, 400);
@@ -121,7 +121,7 @@ test('callback rejects replayed state', async () => {
 
     const startRes = await app.inject({
       method: 'POST',
-      url: '/v1/oauth/x/start',
+      url: '/oauth/x/start',
       payload: { redirect_uri: 'https://example.com/callback' },
     });
 
@@ -129,13 +129,13 @@ test('callback rejects replayed state', async () => {
 
     const first = await app.inject({
       method: 'GET',
-      url: `/v1/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
     });
     assert.equal(first.statusCode, 200);
 
     const replay = await app.inject({
       method: 'GET',
-      url: `/v1/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc2`,
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc2`,
     });
     assert.equal(replay.statusCode, 400);
     assert.match(replay.body, /already used OAuth state/);
@@ -150,7 +150,7 @@ test('callback returns safe provider error page on token exchange failure', asyn
 
     const startRes = await app.inject({
       method: 'POST',
-      url: '/v1/oauth/x/start',
+      url: '/oauth/x/start',
       payload: { redirect_uri: 'https://example.com/callback' },
     });
 
@@ -158,7 +158,7 @@ test('callback returns safe provider error page on token exchange failure', asyn
 
     const res = await app.inject({
       method: 'GET',
-      url: `/v1/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=abc`,
     });
 
     assert.equal(res.statusCode, 502);

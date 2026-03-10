@@ -61,12 +61,13 @@ export function buildApp() {
     skipOnError: true,
   });
 
-  // Infrastructure / UI routes — no version prefix
+  // Infrastructure / UI / user-facing routes — no version prefix
   app.register(healthzRoutes);
   app.register(openapiRoutes);
   app.register(portalRoutes);
   app.register(legalRoutes);
   app.register(docsRoutes);
+  app.register(oauthRoutes);
 
   // Versioned API routes under /v1
   app.register(profileRoutes, { prefix: '/v1' });
@@ -74,7 +75,6 @@ export function buildApp() {
   app.register(sourceRoutes, { prefix: '/v1' });
   app.register(newsRoutes, { prefix: '/v1' });
   app.register(opsRoutes, { prefix: '/v1' });
-  app.register(oauthRoutes, { prefix: '/v1' });
   app.register(hooksRoutes, { prefix: '/v1' });
   app.register(metricsRoutes, { prefix: '/v1' });
   app.register(keyRoutes, { prefix: '/v1' });
@@ -86,7 +86,6 @@ export function buildApp() {
     '/sources',
     '/news',
     '/ops',
-    '/oauth',
     '/hooks',
     '/metrics',
     '/keys',
