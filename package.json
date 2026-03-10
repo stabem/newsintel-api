@@ -8,6 +8,8 @@
   },
   "scripts": {
     "test": "API_KEYS=test-newsintel-key WORKSPACE_API_KEYS=workspace-only:workspace-only-key OPS_ADMIN_KEY=test-ops-admin-key TOKEN_ENCRYPTION_SECRET=test-token-secret X_OAUTH_CLIENT_ID=test-x-client NEWSINTEL_DISABLE_REMOTE_FETCH=true tsx --test src/*.test.ts src/**/*.test.ts",
+    "test:openapi-snapshot": "API_KEYS=test-newsintel-key WORKSPACE_API_KEYS=workspace-only:workspace-only-key OPS_ADMIN_KEY=test-ops-admin-key TOKEN_ENCRYPTION_SECRET=test-token-secret X_OAUTH_CLIENT_ID=test-x-client NEWSINTEL_DISABLE_REMOTE_FETCH=true tsx --test src/openapi.snapshot.test.ts",
+    "test:openapi-snapshot:update": "UPDATE_OPENAPI_SNAPSHOT=1 npm run test:openapi-snapshot",
     "dev": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -108,37 +108,6 @@ test('GET /readyz returns 503 with strict mode when dependencies are unavailable
   }
 });
 
-test('GET /openapi.json returns documented schema with expected paths', async () => {
-  const res = await request({ method: 'GET', url: '/openapi.json' });
-  assert.equal(res.statusCode, 200);
-  const body = res.json();
-  assert.equal(body.openapi, '3.0.3');
-
-  const expectedPaths = [
-    '/healthz',
-    '/readyz',
-    '/profile',
-    '/profile/sync',
-    '/profile/sync/{syncJobId}',
-    '/sources',
-    '/news/search',
-    '/briefing',
-    '/briefing/agent',
-    '/briefing/feedback',
-    '/ops/status',
-    '/metrics',
-    '/hooks/trigger-sync',
-  ];
-
-  for (const p of expectedPaths) {
-    assert.equal(Boolean(body.paths[p]), true, `missing OpenAPI path: ${p}`);
-  }
-
-  const sourcesSchema = body.paths['/sources']?.get?.responses?.['200']?.content?.['application/json']?.schema;
-  assert.equal(typeof sourcesSchema, 'object');
-  assert.deepEqual(sourcesSchema.required, ['success', 'count', 'sources']);
-});
-
 test('protected endpoints return 401 without bearer token', async () => {
   const protectedEndpoints: Req[] = [
     { method: 'GET', url: '/profile' },

@@ -368,6 +368,15 @@ npm test
 npm run build
 ```
 
+### OpenAPI contract snapshot
+
+- Contract check runs in CI via `npm run test:openapi-snapshot` (and also inside `npm test`).
+- If `/openapi.json` changed intentionally, update the snapshot and commit it:
+
+```bash
+npm run test:openapi-snapshot:update
+```
+
 Linting:
 
 - There is currently no lint script configured in `package.json`.

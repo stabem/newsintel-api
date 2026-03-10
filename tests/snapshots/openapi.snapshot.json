@@ -1,0 +1,561 @@
+{
+  "components": {
+    "parameters": {
+      "workspaceId": {
+        "description": "Workspace/Tenant identifier (ex.: secretaria)",
+        "in": "header",
+        "name": "x-workspace-id",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "API key",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Free-first personalized news briefing API. Multi-workspace via header x-workspace-id.",
+    "title": "NewsIntel API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/briefing": {
+      "get": {
+        "description": "Applies source-quality gate (reliability_score >= BRIEFING_SOURCE_MIN_RELIABILITY) and bias-diversity gate for configured BRIEFING_BIAS_TARGETS (default: left/center/right). In strict mode (BRIEFING_BIAS_STRICT=true), unmet targets return degraded payload with explicit meta.stale_reason/meta.note and gate diagnostics in meta.gates.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "topics",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bias",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since_hours",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "for_agent",
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "json",
+                "digest"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "summary": "Generate briefing payload/digest"
+      }
+    },
+    "/briefing/agent": {
+      "get": {
+        "description": "Uses the same quality/diversity briefing gates as /briefing and exposes gate diagnostics in meta.gates/meta.note.",
+        "summary": "Agent-optimized digest (Secretaria contract)"
+      }
+    },
+    "/briefing/feedback": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "item_id": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "signal": {
+                    "enum": [
+                      "like",
+                      "skip",
+                      "save",
+                      "irrelevant"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "item_id",
+                  "signal"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "accepted": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "accepted"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Feedback persisted"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "accepted": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    },
+                    "note": {
+                      "enum": [
+                        "db_unavailable"
+                      ],
+                      "type": "string"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "accepted",
+                    "note"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted with degraded async path"
+          }
+        },
+        "summary": "Store user feedback for ranking loop"
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Liveness health check"
+      }
+    },
+    "/hooks/trigger-sync": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "force": {
+                    "type": "boolean"
+                  },
+                  "mode": {
+                    "enum": [
+                      "manual",
+                      "x-browser",
+                      "x-api"
+                    ],
+                    "type": "string"
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "accepted": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "job_id": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "note": {
+                      "enum": [
+                        "queue_disabled_test_mode",
+                        "queue_unavailable"
+                      ],
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued"
+                      ],
+                      "type": "string"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "sync_job_id": {
+                      "type": "string"
+                    },
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "accepted",
+                    "workspace_id",
+                    "sync_job_id",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted for async processing"
+          },
+          "400": {
+            "description": "Invalid payload"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          }
+        },
+        "summary": "Trigger on-demand profile sync via async queue"
+      }
+    },
+    "/metrics": {
+      "get": {
+        "description": "Open scrape endpoint exposing text/plain metrics in Prometheus format (version 0.0.4). Intended for internal/VPC scraping via network controls. Workspace label cardinality is bounded and over-limit values are collapsed to __overflow.",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Prometheus text exposition"
+          }
+        },
+        "summary": "Prometheus metrics exposition for briefing and sync observability"
+      }
+    },
+    "/news/search": {
+      "get": {
+        "summary": "Search news with filters"
+      }
+    },
+    "/oauth/x/callback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token persisted"
+          },
+          "400": {
+            "description": "Missing/invalid state or code"
+          },
+          "502": {
+            "description": "Token exchange failed"
+          }
+        },
+        "summary": "Handle X.com OAuth2 callback, validate state and persist encrypted tokens"
+      }
+    },
+    "/oauth/x/start": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "redirect_uri": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OAuth flow started"
+          },
+          "400": {
+            "description": "Missing redirect URI"
+          },
+          "401": {
+            "description": "Missing/invalid bearer token"
+          },
+          "503": {
+            "description": "OAuth client not configured"
+          }
+        },
+        "summary": "Start X.com OAuth2 PKCE flow and return authorize URL"
+      }
+    },
+    "/ops/status": {
+      "get": {
+        "summary": "Operational status of db/redis/queue/providers"
+      }
+    },
+    "/profile": {
+      "get": {
+        "summary": "Get normalized user profile"
+      }
+    },
+    "/profile/sync": {
+      "get": {
+        "summary": "List recent profile sync jobs for current user"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "free_text": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "manual",
+                      "x-browser",
+                      "x-api"
+                    ],
+                    "type": "string"
+                  },
+                  "x_username": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "summary": "Sync profile (manual/x-browser) and enqueue refresh job"
+      }
+    },
+    "/profile/sync/{syncJobId}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "syncJobId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "summary": "Get one profile sync job status"
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Readiness check for db/redis/queue dependencies"
+      }
+    },
+    "/sources": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "sources": {
+                      "items": {
+                        "additionalProperties": true,
+                        "properties": {
+                          "bias_label": {
+                            "enum": [
+                              "left",
+                              "center",
+                              "right",
+                              "unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "country_code": {
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "homepage_url": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "language": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "reliability_score": {
+                            "type": "number"
+                          },
+                          "rss_url": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "bias_label",
+                          "reliability_score",
+                          "enabled",
+                          "tags"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "count",
+                    "sources"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Source registry payload"
+          }
+        },
+        "summary": "List current source registry"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Thanks for contributing to NewsIntel API 👋
 
-This guide is optimized for first-time contributors and aligned with the current CI gates (`typecheck`, `test`, `build`).
+This guide is optimized for first-time contributors and aligned with the current CI gates (`typecheck`, `test:openapi-snapshot`, `test`, `build`).
 
 ---
 
@@ -42,8 +42,9 @@ curl -sS http://localhost:8090/healthz
 
 CI runs these gates in order:
 1. `npm run typecheck`
-2. `npm test`
-3. `npm run build`
+2. `npm run test:openapi-snapshot`
+3. `npm test`
+4. `npm run build`
 
 Use the same gates locally before pushing.
 
@@ -65,10 +66,17 @@ Run full suite:
 npm test
 ```
 
+When the OpenAPI contract changes intentionally, refresh the committed snapshot:
+
+```bash
+npm run test:openapi-snapshot:update
+```
+
 Run CI-equivalent validation before PR:
 
 ```bash
 npm run typecheck
+npm run test:openapi-snapshot
 npm test
 npm run build
 ```
