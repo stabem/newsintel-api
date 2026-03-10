@@ -13,6 +13,7 @@ import { hooksRoutes } from './routes/hooks';
 import { metricsRoutes } from './routes/metrics';
 import { keyRoutes } from './routes/keys';
 import { portalRoutes } from './routes/portal';
+import { legalRoutes } from './routes/legal';
 
 function sanitizeUrlForLogs(inputUrl: string) {
   try {
@@ -60,6 +61,7 @@ export function buildApp() {
   app.register(metricsRoutes);
   app.register(keyRoutes);
   app.register(portalRoutes);
+  app.register(legalRoutes);
 
   return app;
 }
