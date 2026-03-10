@@ -10,6 +10,7 @@ export async function newsRoutes(app: FastifyInstance) {
   app.get('/news/search', { preHandler: bearerAuth }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
     const limit = Math.max(5, Math.min(50, Number(query.limit || 20)));
+    const page = Math.max(1, Number(query.page || 1));
 
     const filters = {
       country: query.country?.toUpperCase(),
@@ -19,11 +20,12 @@ export async function newsRoutes(app: FastifyInstance) {
       lang: splitCsv(query.lang),
     };
 
+    const fetchLimit = Math.max(limit, Math.min(200, limit * page));
     const { items: rawItems, sourcesQueried } = await fetchNewsBatch({
       country: filters.country,
       topics: filters.topics,
       lang: filters.lang,
-      limit,
+      limit: fetchLimit,
     });
 
     await persistNewsItems(rawItems);
@@ -52,8 +54,9 @@ export async function newsRoutes(app: FastifyInstance) {
       filtered = baseItems;
     }
 
+    const offset = (page - 1) * limit;
     const normalizedItems = stableSortByRelevance(dedupNewsItems(filtered))
-      .slice(0, limit)
+      .slice(offset, offset + limit)
       .map(normalizeNewsItemText)
       .map(normalizeNewsItemFinalPass);
 
@@ -62,6 +65,7 @@ export async function newsRoutes(app: FastifyInstance) {
 
     return {
       success: true,
+      page,
       count: items.length,
       total_sources_queried: sourcesQueried,
       items,
