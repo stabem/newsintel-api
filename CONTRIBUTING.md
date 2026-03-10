@@ -53,6 +53,7 @@ Use the same gates locally before pushing.
 | Area | Main files | What to run locally |
 |---|---|---|
 | End-to-end API routes | `src/app.test.ts` | `npm test -- src/app.test.ts` |
+| Self-service E2E journey (portal + generated keys) | `src/e2e.user-journey.test.ts` | `npm test -- src/e2e.user-journey.test.ts` |
 | OAuth routes | `src/routes/oauth.test.ts` | `npm test -- src/routes/oauth.test.ts` |
 | Scheduler | `src/jobs/scheduler.test.ts` | `npm test -- src/jobs/scheduler.test.ts` |
 | Briefing engine | `src/services/briefingEngine.test.ts` | `npm test -- src/services/briefingEngine.test.ts` |
