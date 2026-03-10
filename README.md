@@ -52,42 +52,54 @@ Optional:
 
 - Guardian Open Platform API key (`GUARDIAN_API_KEY`)
 
-## Local Setup
+## Quickstart (5 minutes, Docker Compose)
 
-1. Install dependencies:
-
-```bash
-npm ci
-```
-
-2. Create local environment file:
+Copy/paste:
 
 ```bash
 cp .env.example .env
+docker compose up --build -d
 ```
 
-3. Start PostgreSQL and Redis (choose one):
+This stack starts:
+- API: `http://localhost:8090`
+- Postgres: `localhost:5436`
+- Redis: `localhost:6386`
 
-- Option A: local services already running
-- Option B: Docker Compose:
+> For the 5-minute smoke flow, migrations are optional. If you want full DB-backed features locally, run `npm ci && npm run migrate:up` on host after stack is up.
+
+### Smoke checks (happy path)
+
+1) Health check
 
 ```bash
+curl -sS http://localhost:8090/healthz
+# expected: {"success":true,"data":{"status":"ok","service":"newsintel-api",...}}
+```
+
+2) Authenticated briefing check
+
+```bash
+curl -sS "http://localhost:8090/briefing?format=digest&limit=6" \
+  -H "Authorization: Bearer dev-newsintel-key"
+# expected: JSON com success=true, status="ok" e sections.world com itens
+```
+
+Optional helper (runs both checks):
+
+```bash
+./scripts/smoke-local.sh
+```
+
+### Local dev (without Docker for API)
+
+```bash
+npm ci
+cp .env.example .env
 docker compose up -d postgres redis
-```
-
-4. Run database migrations:
-
-```bash
 npm run migrate:up
-```
-
-5. Start development server:
-
-```bash
 npm run dev
 ```
-
-Server defaults to `http://0.0.0.0:8090`.
 
 ## Environment Variables
 
@@ -97,7 +109,7 @@ Based on `.env.example`:
 |---|---|---|---|
 | `PORT` | No | `8090` | HTTP server port |
 | `HOST` | No | `0.0.0.0` | HTTP bind host |
-| `API_KEYS` | Yes | _(none)_ | Comma-separated global API keys (required in non-test env) |
+| `API_KEYS` | Yes | `dev-newsintel-key` | Comma-separated global API keys (required in non-test env) |
 | `WORKSPACE_API_KEYS` | No | _(empty)_ | Per-workspace keys in format `workspace:key1|key2,workspace2:key3` |
 | `DEFAULT_WORKSPACE_ID` | No | `default` | Workspace used when `x-workspace-id` header is absent |
 | `NEWS_BRIEFING_SIZE` | No | `15` | Default briefing item limit |
@@ -111,10 +123,10 @@ Based on `.env.example`:
 | `REDIS_URL` | Yes (for caching) | _(empty)_ | Redis connection string |
 | `GUARDIAN_API_KEY` | No | _(empty)_ | Enables Guardian provider when set |
 | `NITTER_BASE_URLS` | No | `https://nitter.net,https://nitter.poast.org` | Nitter mirrors for `x-browser` profile sync |
-| `NEWSINTEL_DISABLE_REMOTE_FETCH` | No | `false` | If `true`, uses deterministic mock/news fallback and bypasses remote fetch |
-| `OPS_ADMIN_KEY` | Yes (for `/ops/status`) | _(empty)_ | Dedicated admin secret required by `x-ops-admin-key` header for `/ops/status` |
-| `TOKEN_ENCRYPTION_SECRET` | Yes (non-test) | _(empty)_ | Secret used to derive AES-256-GCM key for encrypting OAuth tokens at rest |
-| `X_OAUTH_CLIENT_ID` | Yes (for OAuth flow) | _(empty)_ | X.com OAuth2 client id |
+| `NEWSINTEL_DISABLE_REMOTE_FETCH` | No | `true` | If `true`, uses deterministic mock/news fallback and bypasses remote fetch |
+| `OPS_ADMIN_KEY` | Yes (for `/ops/status`) | `dev-ops-admin-key` | Dedicated admin secret required by `x-ops-admin-key` header for `/ops/status` |
+| `TOKEN_ENCRYPTION_SECRET` | Yes (non-test) | `dev-token-encryption-secret-change-me` | Secret used to derive AES-256-GCM key for encrypting OAuth tokens at rest |
+| `X_OAUTH_CLIENT_ID` | Yes (for OAuth flow) | `dev-x-client-id` | X.com OAuth2 client id |
 | `X_OAUTH_CLIENT_SECRET` | Optional | _(empty)_ | X.com OAuth2 client secret (if confidential client) |
 | `X_OAUTH_REDIRECT_URI` | Recommended | _(empty)_ | Default callback URI when not provided in `/oauth/x/start` body |
 | `X_OAUTH_AUTHORIZE_URL` | No | `https://x.com/i/oauth2/authorize` | Authorization endpoint |
