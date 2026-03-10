@@ -151,7 +151,8 @@ function successPage(input: { key: string; username?: string; workspaceId: strin
     p { color:#a3a3a3; margin: 0 0 18px; }
     .key { background:#050505; border:1px solid #303030; border-radius:14px; padding:14px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .hint { margin-top:14px; font-size:13px; color:#9ca3af; }
-    button { margin-top:12px; background:#fff; color:#000; border:none; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+    button, a.btn { background:#fff; color:#000; border:none; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
   </style>
 </head>
 <body>
@@ -160,15 +161,24 @@ function successPage(input: { key: string; username?: string; workspaceId: strin
       <h1>Connected with X ✅</h1>
       <p>API key issued for ${username} in workspace <strong>${input.workspaceId}</strong>. This key is shown only once.</p>
       <div class="key" id="key">${input.key}</div>
-      <button id="copyBtn">Copy API key</button>
-      <div class="hint">Use it as: Authorization: Bearer &lt;api_key&gt;</div>
+      <div class="row">
+        <button id="copyBtn">Copy API key</button>
+        <a class="btn" href="/portal">Back to portal</a>
+      </div>
+      <div class="hint">Use it as: Authorization: Bearer &lt;api_key&gt;. Key is also cached locally in this browser only.</div>
     </div>
   </div>
   <script>
-    document.getElementById('copyBtn').addEventListener('click', async () => {
+    (function(){
       const txt = document.getElementById('key').textContent || '';
-      try { await navigator.clipboard.writeText(txt); document.getElementById('copyBtn').textContent = 'Copied'; } catch {}
-    });
+      try { localStorage.setItem('newsintel_api_key', txt); } catch {}
+      document.getElementById('copyBtn').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(txt);
+          document.getElementById('copyBtn').textContent = 'Copied';
+        } catch {}
+      });
+    })();
   </script>
 </body>
 </html>`;

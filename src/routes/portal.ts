@@ -165,6 +165,14 @@ const html = `<!doctype html>
           <div class="mini-card">3) Copy your API key</div>
           <div class="mini-card">4) Use Bearer key in requests</div>
         </div>
+        <div id="cachedKeyCard" class="mini-card" style="margin-top:12px; display:none;">
+          <div style="font-weight:600; margin-bottom:8px;">Your cached API key (this browser only)</div>
+          <div id="cachedKey" style="word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;"></div>
+          <div style="margin-top:10px; display:flex; gap:8px;">
+            <button id="copyCachedKey" class="cta" style="padding:8px 14px; font-size:13px;">Copy key</button>
+            <button id="clearCachedKey" class="cta" style="padding:8px 14px; font-size:13px; background:#27272a; color:#fff;">Clear</button>
+          </div>
+        </div>
         <div id="console" class="console" aria-live="polite">Ready.</div>
       </section>
     </main>
@@ -185,7 +193,7 @@ const html = `<!doctype html>
     </aside>
   </div>
 
-  <script src="/portal.js?v=20260310b"></script>
+  <script src="/portal.js?v=20260310c"></script>
 </body>
 </html>`;
 
@@ -207,6 +215,20 @@ const js = `(() => {
       healthText.textContent = ok ? 'Online' : 'Unavailable';
     } catch {
       healthText.textContent = 'Unavailable';
+    }
+  }
+
+  function updateCachedKeyUi() {
+    const card = document.getElementById('cachedKeyCard');
+    const el = document.getElementById('cachedKey');
+    if (!card || !el) return;
+    const k = localStorage.getItem('newsintel_api_key') || '';
+    if (k) {
+      card.style.display = 'block';
+      el.textContent = k;
+    } else {
+      card.style.display = 'none';
+      el.textContent = '';
     }
   }
 
@@ -238,7 +260,25 @@ const js = `(() => {
     });
   });
 
+  document.getElementById('copyCachedKey')?.addEventListener('click', async () => {
+    const key = localStorage.getItem('newsintel_api_key') || '';
+    if (!key) return;
+    try {
+      await navigator.clipboard.writeText(key);
+      log('Cached key copied.');
+    } catch {
+      log('Could not copy key automatically.');
+    }
+  });
+
+  document.getElementById('clearCachedKey')?.addEventListener('click', () => {
+    localStorage.removeItem('newsintel_api_key');
+    updateCachedKeyUi();
+    log('Cached key cleared from this browser.');
+  });
+
   checkHealth().catch(() => {});
+  updateCachedKeyUi();
 })();`;
 
 export async function portalRoutes(app: FastifyInstance) {
