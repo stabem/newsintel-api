@@ -87,7 +87,8 @@ export async function briefingRoutes(app: FastifyInstance) {
         [randomUUID(), userKey, itemId, signal],
       );
       return { success: true, accepted: true };
-    } catch {
+    } catch (err) {
+      console.warn('[briefing] feedback database insert failed', err);
       return reply.code(202).send({ success: true, accepted: false, note: 'db_unavailable' });
     }
   });

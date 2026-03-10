@@ -41,6 +41,10 @@ type UserInfoFetcher = (input: { accessToken: string }) => Promise<XUserInfoResu
 let tokenExchanger: TokenExchanger | null = null;
 let userInfoFetcher: UserInfoFetcher | null = null;
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function base64Url(input: Buffer) {
   return input.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
@@ -197,10 +201,12 @@ function portalLikePage(title: string, body: string, actionsHtml: string, extraS
 }
 
 function successPage(input: { key: string; username?: string; workspaceId: string }) {
-  const username = input.username ? `@${input.username}` : 'your account';
-  const body = `Key issued for ${username} in workspace <strong>${input.workspaceId}</strong>. Redirecting to dashboard in <strong id="count">2</strong>s.`;
+  const username = input.username ? `@${escapeHtml(input.username)}` : 'your account';
+  const wsId = escapeHtml(input.workspaceId);
+  const key = escapeHtml(input.key);
+  const body = `Key issued for ${username} in workspace <strong>${wsId}</strong>. Redirecting to dashboard in <strong id="count">2</strong>s.`;
   const actions = `
-    <div class="key" id="key">${input.key}</div>
+    <div class="key" id="key">${key}</div>
     <div class="row">
       <button id="copyBtn" class="btn">Copy token</button>
       <a class="btn ghost" href="/portal">Go to dashboard now</a>
@@ -231,7 +237,7 @@ function errorPage(message: string) {
       <a class="btn ghost" href="/portal#connect">Try again</a>
     </div>
   `;
-  return portalLikePage('Could not complete the connection', message, actions);
+  return portalLikePage('Could not complete the connection', escapeHtml(message), actions);
 }
 
 export function setOAuthTokenExchangerForTests(fn: TokenExchanger | null) {
@@ -253,6 +259,17 @@ export async function oauthRoutes(app: FastifyInstance) {
     if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
 
     purgeExpiredStates(config.oauthStateTtlSec * 1000);
+
+    // Cap pendingStates to prevent unbounded memory growth
+    if (pendingStates.size > 10_000) {
+      console.warn(`[oauth] pendingStates exceeded 10k entries (${pendingStates.size}), evicting oldest 1000`);
+      let evicted = 0;
+      for (const key of pendingStates.keys()) {
+        if (evicted >= 1000) break;
+        pendingStates.delete(key);
+        evicted++;
+      }
+    }
 
     const state = base64Url(randomBytes(24));
     const codeVerifier = base64Url(randomBytes(64));

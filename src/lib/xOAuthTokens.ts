@@ -84,8 +84,8 @@ export async function upsertXOAuthTokens(input: {
         record.refresh_expires_at,
       ],
     );
-  } catch {
-    // fallback already in-memory
+  } catch (err) {
+    console.warn('[xOAuthTokens] upsertXOAuthTokens database unavailable, using in-memory fallback', err);
   }
 
   return {
@@ -128,8 +128,8 @@ export async function getXOAuthTokens(userKey: string) {
         updatedAt: toIso(row.updated_at),
       };
     }
-  } catch {
-    // fallback below
+  } catch (err) {
+    console.warn('[xOAuthTokens] getXOAuthTokens database unavailable, using in-memory fallback', err);
   }
 
   const row = inMemoryTokens.get(userKey);

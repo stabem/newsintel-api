@@ -53,8 +53,8 @@ async function checkRedis() {
     if ((redis as any).status === 'wait') {
       await redis.connect();
     }
-  } catch {
-    // ignore connect race/already-open errors
+  } catch (err) {
+    console.warn('[healthz] redis connect race/already-open error', err);
   }
   const pong = await redis.ping();
   if (pong !== 'PONG') {
@@ -81,7 +81,7 @@ export async function healthzRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get('/readyz', async (_request, reply) => {
+  app.get('/readyz', async (request, reply) => {
     const timestamp = new Date().toISOString();
 
     if (config.disableRemoteFetch) {
@@ -106,6 +106,21 @@ export async function healthzRoutes(app: FastifyInstance) {
     const statusCode = ready ? 200 : 503;
 
     reply.code(statusCode);
+
+    // Only expose component details to authenticated requests
+    const auth = request.headers.authorization || '';
+    const hasAuth = auth.startsWith('Bearer ') && auth.length > 7;
+
+    if (!hasAuth) {
+      return {
+        success: ready,
+        data: {
+          status: ready ? 'ready' : 'not_ready',
+          timestamp,
+        },
+      };
+    }
+
     return {
       success: ready,
       data: {

@@ -5,360 +5,511 @@ const html = `<!doctype html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NewsIntel Portal</title>
+  <title>NewsIntel</title>
   <style>
     :root {
-      --bg: #07080a;
-      --panel: #101216;
-      --panel-2: #161a20;
-      --line: #252b35;
-      --text: #f5f7fa;
-      --muted: #9aa3b2;
+      --bg: #000000;
+      --elevated: #16181c;
+      --line: #2f3336;
+      --text: #e7e9ea;
+      --muted: #71767b;
       --focus: #1d9bf0;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --radius: 18px;
+      --focus-hover: #1a8cd8;
+      --ok: #00ba7c;
+      --hover: #080808;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; }
     body {
-      margin: 0;
-      background: radial-gradient(circle at top, #10151d 0%, var(--bg) 46%);
+      background: var(--bg);
       color: var(--text);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.35;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.3125;
     }
     a { color: inherit; text-decoration: none; }
+
+    /* === 3-COLUMN LAYOUT === */
     .app {
-      max-width: 1400px;
+      max-width: 1265px;
       margin: 0 auto;
       min-height: 100vh;
       display: grid;
-      grid-template-columns: 250px minmax(0, 1fr);
-      gap: 14px;
-      padding: 14px;
+      grid-template-columns: 275px minmax(0, 600px) 350px;
+      gap: 0;
     }
-    .shell {
-      background: color-mix(in oklab, var(--panel) 90%, #000 10%);
-      border: 1px solid var(--line);
-      border-radius: 24px;
-      min-height: calc(100vh - 28px);
+
+    /* === LEFT SIDEBAR === */
+    .left {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 4px 12px 20px;
+      overflow-y: auto;
     }
-    .left { padding: 16px 10px; }
-    .brand { display:flex; align-items:center; gap:10px; font-weight:700; margin: 2px 10px 16px; }
-    .brand svg { width:22px; height:22px; }
-    .nav { display:grid; gap:6px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      font-weight: 700;
+      font-size: 18px;
+      border-radius: 9999px;
+      width: fit-content;
+      cursor: pointer;
+      transition: background-color .2s;
+    }
+    .brand:hover { background: var(--hover); }
+    .brand svg { width: 28px; height: 28px; }
+    .nav { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; flex: 1; }
     .nav-item {
-      display:flex; align-items:center; gap:12px;
-      padding: 11px 12px;
-      border-radius: 14px;
-      color: #d4dae3;
-      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 20px;
+      padding: 12px;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 400;
       cursor: pointer;
       text-align: left;
       text-decoration: none;
-      background: transparent;
-      font: inherit;
-      width: 100%;
-      transition: background-color .18s ease, border-color .18s ease, transform .16s ease;
+      font-family: inherit;
+      width: auto;
+      transition: background-color .2s;
     }
-    .nav-item:hover { background: #141924; transform: translateX(1px); }
-    .nav-item.active { background:#171f2d; border-color:#2e3a52; color:#fff; }
-    .nav-item svg { width:18px; height:18px; opacity: .95; }
+    .nav-item:hover { background: var(--hover); }
+    .nav-item.active { font-weight: 700; }
+    .nav-item svg { width: 26px; height: 26px; stroke-width: 2; }
+    .nav-item.active svg { stroke-width: 2.5; }
+    .nav-action {
+      background: var(--focus);
+      color: #fff;
+      border: none;
+      border-radius: 9999px;
+      padding: 16px 0;
+      width: 90%;
+      font-size: 17px;
+      font-weight: 700;
+      margin: 16px auto 0;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background-color .2s;
+    }
+    .nav-action:hover { background: var(--focus-hover); }
 
-    .main { padding: 18px; }
-    .topbar {
+    /* === CENTER FEED === */
+    .main {
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      min-height: 100vh;
+    }
+    .feed-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      padding: 0 16px;
+    }
+    .feed-header-top {
       display: flex;
-      gap: 12px;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
+      padding: 12px 0 0;
     }
-    .title { font-size: 24px; font-weight: 750; letter-spacing: -0.01em; }
-    .quick {
+    .feed-header-title {
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .feed-header-status {
       display: flex;
       align-items: center;
-      gap: 10px;
-      border: 1px solid var(--line);
-      background: #0d1118;
-      border-radius: 999px;
-      padding: 7px 12px;
-      color: #d7deea;
+      gap: 8px;
       font-size: 13px;
+      color: var(--muted);
     }
-    .status-dot { display:inline-block; width:9px; height:9px; border-radius:999px; background:#6b7280; }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
     .status-dot.ok { background: var(--ok); }
-
-    .btn {
-      border: 1px solid #2d3748;
-      border-radius: 999px;
-      padding: 9px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      background: #111827;
-      color: #f8fafc;
+    .feed-tabs {
+      display: flex;
+      border-bottom: none;
+    }
+    .feed-tab {
+      flex: 1;
+      padding: 16px 0;
+      text-align: center;
+      font-size: 15px;
+      color: var(--muted);
+      font-weight: 500;
       cursor: pointer;
-      transition: transform .18s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
-    }
-    .btn:hover {
-      transform: translateY(-1px);
-      border-color: #41506a;
-      box-shadow: 0 10px 22px rgba(2, 8, 18, .28);
-    }
-    .btn.primary { background: #fff; color: #111; border-color: transparent; }
-    .btn.primary:hover { background: #f1f5f9; }
-    .btn.ghost { background: transparent; }
-    .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-
-    .view { display: none; }
-    .view.active {
-      display: block;
-      animation: fadeSlideIn .22s ease-out;
-    }
-
-    .panel {
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: var(--panel-2);
-      padding: 16px;
-      margin-bottom: 12px;
-    }
-
-    h1 { margin:0 0 8px; font-size: 30px; letter-spacing: -0.01em; }
-    .muted { color: var(--muted); font-size: 14px; }
-
-    .mini {
-      margin-top: 16px;
-      display: grid;
-      gap: 10px;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .mini-card {
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 12px;
-      background: #11151d;
-      font-size: 13px;
-      color: #d4d9e2;
-    }
-
-
-    .dashboard-grid {
-      column-count: 3;
-      column-gap: 14px;
-      transition: opacity .2s ease, filter .25s ease;
-    }
-    .dashboard-grid.status-mode {
-      column-count: 1;
-    }
-    .dashboard-grid.is-swapping {
-      opacity: .78;
-      filter: blur(1px);
-    }
-    .dashboard-grid.loading {
-      pointer-events: none;
-    }
-    .news-card {
+      border: none;
+      background: transparent;
+      font-family: inherit;
       position: relative;
+      transition: background-color .2s, color .2s;
+    }
+    .feed-tab:hover { background: var(--hover); }
+    .feed-tab.active { font-weight: 700; color: var(--text); }
+    .feed-tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 56px;
+      height: 4px;
+      border-radius: 4px;
+      background: var(--focus);
+    }
+    .feed-meta {
+      padding: 4px 16px 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* === VIEW SYSTEM === */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* === NEWS POSTS === */
+    .post-list {
       display: flex;
       flex-direction: column;
-      justify-content: flex-end;
-      border-radius: 18px;
-      border: 1px solid #2f3a4c;
-      background: #121722;
-      overflow: hidden;
-      min-height: 130px;
-      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease, opacity .22s ease;
-      opacity: 0;
-      animation: cardFadeIn .35s ease forwards;
     }
-    .news-card:hover {
-      transform: translateY(-2px) scale(1.003);
-      border-color: #4f6489;
-      box-shadow: 0 18px 38px rgba(5, 10, 18, .42);
+    .post {
+      display: flex;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      transition: background-color .2s;
+      text-decoration: none;
+      color: inherit;
     }
-    .news-card:focus-within {
-      border-color: #4f8cff;
-      box-shadow: 0 0 0 3px rgba(79, 140, 255, .2);
-    }
-    .news-card::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(5,8,12,0.1) 0%, rgba(5,8,12,0.85) 70%, rgba(5,8,12,0.98) 100%);
-      z-index: 1;
-      pointer-events: none;
-    }
-    .news-bg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      filter: saturate(0.9) contrast(1.04);
-    }
-    .news-fallback {
-      position: absolute;
-      inset: 0;
+    .post:hover { background: var(--hover); }
+    .post-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--elevated);
       display: grid;
       place-items: center;
-      color: #8a97ad;
-      font-size: 12px;
-      background: radial-gradient(circle at 20% 10%, #20304a 0%, #151a22 42%, #0f1319 100%);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      flex-shrink: 0;
     }
-    .news-content {
-      position: relative;
-      z-index: 2;
-      padding: 14px;
-      display: grid;
-      gap: 8px;
-    }
-    .news-title {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 650;
-      letter-spacing: -0.01em;
-      line-height: 1.32;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .news-meta {
+    .post-body { flex: 1; min-width: 0; }
+    .post-header {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      color: #bdc7d9;
-      font-size: 12px;
+      gap: 4px;
+      font-size: 15px;
+      line-height: 1.2;
     }
-    .news-source {
-      opacity: .88;
-      font-weight: 500;
+    .post-source { font-weight: 700; }
+    .post-handle { color: var(--muted); font-weight: 400; }
+    .post-sep { color: var(--muted); }
+    .post-time { color: var(--muted); font-weight: 400; }
+    .post-title {
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.3125;
     }
-    .news-divider {
-      opacity: .55;
-      font-size: 10px;
-    }
-    .pill {
-      border: 1px solid #344764;
-      border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 650;
-      color: #e0e8f7;
-      background: rgba(18,24,36,.45);
-      backdrop-filter: blur(3px);
-    }
-    .news-card {
-      break-inside: avoid;
-      margin: 0 0 12px;
-      min-height: 170px;
-    }
-    .news-card.hero { min-height: 520px; }
-    .news-card.tall { min-height: 420px; }
-    .news-card.medium { min-height: 300px; }
-    .news-card.small { min-height: 220px; }
-
-    .news-card.hero .news-title {
-      font-size: 28px;
-      line-height: 1.12;
-      -webkit-line-clamp: 4;
-    }
-
-    .news-card.hero .news-content {
-      padding: 20px;
-    }
-
-    .empty {
-      border: 1px dashed #334155;
+    .post-image {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
       border-radius: 16px;
-      padding: 22px;
+      margin-top: 12px;
+      object-fit: cover;
+      border: 1px solid var(--line);
+    }
+    .post-actions {
+      display: flex;
+      justify-content: space-between;
+      max-width: 425px;
+      margin-top: 12px;
       color: var(--muted);
-      text-align: center;
-      background: #0f141d;
-    }
-    .status-card {
-      border: 1px dashed #334155;
-      border-radius: 16px;
-      padding: 22px;
-      text-align: center;
-      background: linear-gradient(180deg, #0f141d 0%, #0d1219 100%);
-      display: grid;
-      gap: 8px;
-      justify-items: center;
-    }
-    .status-icon { font-size: 20px; opacity: .95; }
-    .status-title { font-size: 15px; font-weight: 650; color: #e5eaf3; }
-    .status-help { color: var(--muted); font-size: 13px; max-width: 540px; }
-
-    .feed-loader {
-      display: none;
-      position: fixed;
-      left: 50%;
-      bottom: 26px;
-      transform: translateX(-50%);
-      z-index: 40;
-      align-items: center;
-      gap: 10px;
-      color: #dbe7ff;
       font-size: 13px;
-      padding: 11px 16px;
-      border: 1px solid #344764;
-      border-radius: 999px;
-      background: rgba(11, 16, 24, 0.88);
-      backdrop-filter: blur(10px);
-      box-shadow: 0 14px 30px rgba(2, 8, 20, 0.38);
     }
-    .feed-loader.active { display: inline-flex; }
-    .feed-loader.done {
-      display: inline-flex;
-      border-color: #2e4b3a;
-      color: #bde8cc;
+    .post-action {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      transition: color .2s, background .2s;
+      cursor: pointer;
     }
-    .feed-loader .dots { display: inline-flex; gap: 4px; }
-    .feed-loader .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 999px;
-      background: #9bb6e5;
-      animation: dotPulse 1s ease-in-out infinite;
-    }
-    .feed-loader .dot:nth-child(2) { animation-delay: .12s; }
-    .feed-loader .dot:nth-child(3) { animation-delay: .24s; }
+    .post-action:hover { color: var(--focus); background: rgba(29, 155, 240, 0.1); }
+    .post-action svg { width: 18px; height: 18px; }
 
-    .news-card.reveal {
-      opacity: 0;
-      transform: translateY(10px) scale(.995);
-      transition: opacity .35s ease, transform .35s ease;
-      animation: none;
+    /* === RIGHT SIDEBAR === */
+    .right {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 4px 16px;
     }
-    .news-card.reveal.in-view {
-      opacity: 1;
-      transform: translateY(0) scale(1);
+    .search-box {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      padding: 12px 0;
+      background: var(--bg);
     }
+    .search-box input {
+      width: 100%;
+      background: #202327;
+      border: 1px solid transparent;
+      border-radius: 9999px;
+      padding: 12px 16px 12px 44px;
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .2s, background .2s, box-shadow .2s;
+    }
+    .search-box input:focus {
+      background: transparent;
+      border-color: var(--focus);
+      box-shadow: 0 0 0 1px var(--focus);
+    }
+    .search-box .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-box .search-icon svg { width: 18px; height: 18px; }
+    .trending-panel {
+      background: var(--elevated);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .trending-panel h2 {
+      font-size: 20px;
+      font-weight: 700;
+      padding: 12px 16px;
+    }
+    .trending-item {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background-color .2s;
+      cursor: pointer;
+    }
+    .trending-item:hover { background: rgba(255, 255, 255, 0.03); }
+    .trending-label { font-size: 13px; color: var(--muted); }
+    .trending-title { font-size: 15px; font-weight: 700; }
+    .trending-count { font-size: 13px; color: var(--muted); }
+    .trending-show-more {
+      padding: 16px;
+      color: var(--focus);
+      font-size: 15px;
+      cursor: pointer;
+      transition: background-color .2s;
+    }
+    .trending-show-more:hover { background: rgba(255, 255, 255, 0.03); }
+    .footer-links {
+      padding: 16px 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .footer-links a { color: var(--muted); }
+    .footer-links a:hover { text-decoration: underline; }
 
-    @keyframes dotPulse {
-      0%, 80%, 100% { opacity: .35; transform: translateY(0); }
-      40% { opacity: 1; transform: translateY(-2px); }
+    /* === BUTTONS === */
+    .btn {
+      background: transparent;
+      border: 1px solid #536471;
+      border-radius: 9999px;
+      padding: 8px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      transition: background-color .2s, border-color .2s;
     }
-    @keyframes cardFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .btn:hover { background: rgba(239, 243, 244, 0.1); border-color: var(--muted); }
+    .btn.primary { background: var(--focus); color: #fff; border-color: transparent; }
+    .btn.primary:hover { background: var(--focus-hover); }
+    .btn.ghost { border-color: transparent; }
+    .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+    /* === PANELS (connect, apikey, settings) === */
+    .panel {
+      padding: 20px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel h1 { font-size: 23px; font-weight: 700; margin-bottom: 8px; }
+    .panel .muted { color: var(--muted); font-size: 15px; line-height: 1.4; }
+    .panel .mini {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .panel .mini-card {
+      padding: 16px;
+      font-size: 15px;
+      color: var(--text);
+      border-bottom: 1px solid var(--line);
+    }
+    .panel .mini-card:last-child { border-bottom: none; }
+    .token-card {
+      margin-top: 12px;
+      background: var(--elevated);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .token-mono {
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      margin-top: 10px;
+      color: var(--muted);
+    }
     .setting-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 15px; }
+    .setting-desc { font-size: 13px; color: var(--muted); }
+    .pill {
       border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 12px;
-      background: #0f141d;
-      margin-top: 10px;
+      border-radius: 9999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--elevated);
     }
 
-    @keyframes fadeSlideIn {
-      from { opacity: .0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
+    /* === STATUS CARDS === */
+    .status-card {
+      padding: 32px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
     }
+    .status-title { font-size: 15px; font-weight: 700; }
+    .status-help { color: var(--muted); font-size: 15px; max-width: 400px; }
+
+    /* === SKELETON === */
+    .post.skeleton { pointer-events: none; }
+    .skeleton-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--line); }
+    .skeleton-line { height: 14px; border-radius: 4px; background: var(--line); margin-top: 8px; }
+    .skeleton-line.short { width: 40%; }
+    .skeleton-line.medium { width: 70%; }
+    .skeleton-line.long { width: 100%; }
+    .skeleton-line.image { height: 200px; border-radius: 16px; margin-top: 12px; }
+
+    /* === FEED LOADER === */
+    .feed-loader {
+      display: none;
+      padding: 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .feed-loader.active { display: block; }
+
+    /* === PROGRESS BAR === */
+    .progress-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: transparent;
+      overflow: hidden;
+      z-index: 20;
+    }
+    .progress-bar.active::after {
+      content: '';
+      display: block;
+      width: 30%;
+      height: 100%;
+      background: var(--focus);
+      border-radius: 4px;
+      animation: progressSlide 1.2s ease-in-out infinite;
+    }
+    @keyframes progressSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(430%); }
+    }
+
+    /* === RESPONSIVE === */
+    @media (max-width: 1265px) {
+      .app { grid-template-columns: 88px minmax(0, 1fr) 290px; }
+      .nav-item .label { display: none; }
+      .nav-item { justify-content: center; padding: 12px; }
+      .brand span { display: none; }
+      .nav-action { width: 50px; height: 50px; padding: 0; font-size: 0; border-radius: 50%; }
+      .nav-action::after { content: '↻'; font-size: 20px; }
+    }
+    @media (max-width: 1004px) {
+      .app { grid-template-columns: 72px minmax(0, 1fr); }
+      .right { display: none; }
+      .nav-item .label { display: none; }
+      .brand span { display: none; }
+    }
+    @media (max-width: 690px) {
+      .app { grid-template-columns: 1fr; }
+      .left { display: none; }
+      .right { display: none; }
+      .mobile-nav {
+        display: flex !important;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(12px);
+        border-top: 1px solid var(--line);
+        justify-content: space-around;
+        padding: 8px 0;
+        z-index: 50;
+      }
+      .mobile-nav button {
+        background: transparent;
+        border: none;
+        color: var(--muted);
+        padding: 8px 12px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+      .mobile-nav button.active { color: var(--text); }
+      .mobile-nav button svg { width: 24px; height: 24px; }
+      .main { border: none; padding-bottom: 70px; }
+    }
+    .mobile-nav { display: none; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -366,102 +517,78 @@ const html = `<!doctype html>
         transition: none !important;
       }
     }
-
-    @media (max-width: 1180px) {
-      .app { grid-template-columns: 88px minmax(0, 1fr); }
-      .left .label, .brand span { display:none; }
-      .nav-item { justify-content:center; }
-      .dashboard-grid { column-count: 2; }
-    }
-
-    .news-card.skeleton {
-      border-color: #263246;
-      background: linear-gradient(100deg, #131a25 20%, #1b2433 45%, #131a25 70%);
-      background-size: 220% 100%;
-      animation: skeletonShimmer 1.2s ease-in-out infinite;
-      opacity: 1;
-    }
-    .news-card.skeleton::after {
-      content: '';
-      position: absolute;
-      inset: auto 14px 14px 14px;
-      height: 36%;
-      border-radius: 12px;
-      background: linear-gradient(to top, rgba(3,8,16,.48), rgba(3,8,16,.18));
-    }
-    @keyframes skeletonShimmer {
-      0% { background-position: 100% 0; }
-      100% { background-position: -100% 0; }
-    }
-
-    @media (max-width: 760px) {
-      .app { grid-template-columns: 1fr; padding: 10px; }
-      .shell { min-height: auto; }
-      .left { display:none; }
-      .main { padding: 14px; }
-      .title { font-size: 20px; }
-      h1 { font-size: 24px; }
-      .mini { grid-template-columns: 1fr; }
-      .dashboard-grid { column-count: 1; }
-      .news-card { min-height: 200px; }
-      .news-content { padding: 13px; }
-      .topbar { flex-wrap: wrap; }
-    }
   </style>
 </head>
 <body>
   <div class="app">
-    <aside class="shell left" aria-label="Navigation">
-      <div class="brand">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M12 4v16"/></svg>
+    <aside class="left" aria-label="Navigation">
+      <div class="brand" onclick="document.querySelector('[data-view=dashboard]').click()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         <span>NewsIntel</span>
       </div>
       <nav class="nav">
-        <button class="nav-item active" data-view="connect">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l4 4L20 4"/></svg><span class="label">Connect</span>
-        </button>
         <button class="nav-item" data-view="dashboard">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span class="label">Feed</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z"/></svg>
+          <span class="label">Home</span>
+        </button>
+        <button class="nav-item" data-view="connect">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          <span class="label">Connect</span>
         </button>
         <button class="nav-item" data-view="apikey">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 14 3-3 7-7a2.1 2.1 0 0 1 3 3l-7 7-3 3-5 1z"/></svg><span class="label">API Key</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          <span class="label">API Key</span>
         </button>
         <a class="nav-item" href="/docs">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5V4.5A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="label">Docs</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span class="label">Docs</span>
         </a>
         <button class="nav-item" data-view="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="M3 12h2m14 0h2M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M18.4 5.6 17 7m-10 10-1.4 1.4"/></svg><span class="label">Settings</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="label">Settings</span>
         </button>
       </nav>
+      <button id="refreshBtn" class="nav-action" aria-label="Refresh feed">Refresh Feed</button>
     </aside>
 
-    <main class="shell main">
-      <header class="topbar">
-        <div>
-          <div class="title">NewsIntel Portal</div>
-          <div class="muted">Masonry feed with infinite scroll, prioritized by focus score.</div>
+    <main class="main">
+      <header class="feed-header">
+        <div class="progress-bar" id="progressBar"></div>
+        <div class="feed-header-top">
+          <span class="feed-header-title">NewsIntel</span>
+          <div class="feed-header-status">
+            <span id="healthDot" class="status-dot"></span>
+            <span id="healthText">Checking...</span>
+          </div>
         </div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <div class="quick"><span id="healthDot" class="status-dot"></span><span id="healthText">Checking service...</span></div>
-          <button id="refreshBtn" class="btn" aria-label="Refresh feed now">Refresh feed</button>
+        <div class="feed-tabs">
+          <button class="feed-tab active" data-tab="foryou">For you</button>
+          <button class="feed-tab" data-tab="following">Following</button>
         </div>
       </header>
+      <div id="feedMeta" class="feed-meta"></div>
 
-      <section id="view-connect" class="view active">
+      <section id="view-dashboard" class="view active">
+        <div id="dashboardGrid" class="post-list" aria-live="polite"></div>
+        <div id="scrollSentinel" style="height:1px"></div>
+        <div id="feedLoader" class="feed-loader" aria-live="polite"></div>
+      </section>
+
+      <section id="view-connect" class="view">
         <div class="panel">
           <h1>Connect your X account</h1>
           <p class="muted">One quick OAuth step: authorize on X, then keep your API key cached in this browser for faster access.</p>
-          <button id="connectX" class="btn primary" aria-label="Connect with X" style="margin-top:10px;">
-            Connect with X now
-          </button>
-          <div id="connectTokenCard" class="mini-card" style="margin-top:12px; display:none;">
-            <div style="display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap;">
-              <strong>Valid token cached in this browser</strong>
-              <button id="toggleTokenVisibility" class="btn" type="button">Show token</button>
-            </div>
-            <div id="connectTokenValue" style="margin-top:10px; word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;"></div>
+          <div style="margin-top:16px;">
+            <button id="connectX" class="btn primary" aria-label="Connect with X">Connect with X now</button>
           </div>
-          <div class="mini">
+          <div id="connectTokenCard" class="token-card" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+              <strong>Valid token cached in this browser</strong>
+              <button id="toggleTokenVisibility" class="btn" type="button" style="font-size:13px; padding:6px 12px;">Show token</button>
+            </div>
+            <div id="connectTokenValue" class="token-mono"></div>
+          </div>
+          <div class="mini" style="margin-top:20px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden;">
             <div class="mini-card">1) Click <strong>Connect with X now</strong></div>
             <div class="mini-card">2) Approve access on X</div>
             <div class="mini-card">3) Copy your local API key</div>
@@ -470,59 +597,80 @@ const html = `<!doctype html>
         </div>
       </section>
 
-      <section id="view-dashboard" class="view">
-        <div class="panel">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
-            <strong style="font-size:16px; letter-spacing:-0.01em;">News Feed</strong>
-            <span id="feedMeta" class="muted">Connect with X to load your feed</span>
-          </div>
-          <div id="dashboardGrid" class="dashboard-grid" aria-live="polite"></div>
-          <div id="scrollSentinel" style="height:1px"></div>
-          <div id="feedLoader" class="feed-loader" aria-live="polite">
-            <span class="spinner" aria-hidden="true"></span>
-            <span>Loading more news...</span>
-          </div>
-        </div>
-      </section>
-
       <section id="view-apikey" class="view">
         <div class="panel">
-          <strong>Cached API key (local only)</strong>
-          <div id="cachedKeyCard" class="mini-card" style="margin-top:10px; display:none;">
-            <div id="cachedKey" style="word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;"></div>
-            <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="copyCachedKey" class="btn" aria-label="Copy cached API key">Copy API key</button>
-              <button id="clearCachedKey" class="btn ghost" aria-label="Clear cached API key">Clear local key</button>
+          <h1>API Key</h1>
+          <p class="muted">Cached locally in this browser only.</p>
+          <div id="cachedKeyCard" class="token-card" style="margin-top:12px; display:none;">
+            <div id="cachedKey" class="token-mono"></div>
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="copyCachedKey" class="btn primary" style="font-size:13px; padding:8px 16px;" aria-label="Copy">Copy</button>
+              <button id="clearCachedKey" class="btn" style="font-size:13px; padding:8px 16px;" aria-label="Clear">Clear</button>
             </div>
           </div>
-          <p id="noKeyHint" class="muted" style="margin-top:10px;">No local API key yet. Connect with X first, then return here to copy it.</p>
+          <p id="noKeyHint" class="muted" style="margin-top:12px;">No local API key yet. Connect with X first.</p>
         </div>
       </section>
 
       <section id="view-settings" class="view">
         <div class="panel">
-          <strong>Settings</strong>
+          <h1>Settings</h1>
           <div class="setting-row">
             <div>
-              <div>Auto-refresh dashboard</div>
-              <div class="muted" style="font-size:12px;">When enabled, refreshes every 2 minutes</div>
+              <div class="setting-label">Auto-refresh dashboard</div>
+              <div class="setting-desc">Refreshes every 2 minutes when enabled</div>
             </div>
             <label><input id="autoRefresh" type="checkbox" /></label>
           </div>
           <div class="setting-row">
             <div>
-              <div>Preferred source endpoint</div>
-              <div class="muted" style="font-size:12px;">Try briefing sections first, then fallback to /news/search</div>
+              <div class="setting-label">Preferred source endpoint</div>
+              <div class="setting-desc">Uses briefing sections first, fallback to /news/search</div>
             </div>
             <span class="pill">Auto</span>
           </div>
         </div>
       </section>
-
     </main>
+
+    <aside class="right" aria-label="Trending and search">
+      <div class="search-box" style="position:relative;">
+        <span class="search-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        </span>
+        <input id="searchInput" type="text" placeholder="Search news" />
+      </div>
+      <div id="trendingPanel" class="trending-panel">
+        <h2>Trending</h2>
+        <div id="trendingList"></div>
+      </div>
+      <div class="footer-links">
+        <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/docs">Docs</a> · <a href="https://github.com/stabem/newsintel-api">GitHub</a>
+        <div style="margin-top:4px;">© 2026 NewsIntel</div>
+      </div>
+    </aside>
   </div>
 
-  <script src="/portal.js?v=20260310w"></script>
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button data-view="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0h-2v-4h2v4z"/></svg>
+      Home
+    </button>
+    <button data-view="connect">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+      Connect
+    </button>
+    <button data-view="apikey">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+      Key
+    </button>
+    <button data-view="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+      Settings
+    </button>
+  </nav>
+
+  <script src="/portal.js?v=20260310x"></script>
 </body>
 </html>`;
 
@@ -534,29 +682,28 @@ const js = `(() => {
   const autoRefresh = document.getElementById('autoRefresh');
   const feedLoader = document.getElementById('feedLoader');
   const scrollSentinel = document.getElementById('scrollSentinel');
+  const progressBar = document.getElementById('progressBar');
+  const trendingList = document.getElementById('trendingList');
+  const searchInput = document.getElementById('searchInput');
 
   let refreshTimer = null;
-
-  function log(message) {
-    void message;
-  }
+  let allItems = [];
 
   function getApiKey() {
-    try {
-      return localStorage.getItem('newsintel_api_key') || '';
-    } catch {
-      return '';
-    }
+    try { return localStorage.getItem('newsintel_api_key') || ''; } catch { return ''; }
   }
 
   function setActiveView(view) {
-    document.querySelectorAll('.nav-item').forEach((item) => {
+    document.querySelectorAll('.nav-item').forEach(item => {
       const active = item.getAttribute('data-view') === view;
       item.classList.toggle('active', active);
       if (active) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     });
-    document.querySelectorAll('.view').forEach((panel) => panel.classList.remove('active'));
+    document.querySelectorAll('.mobile-nav button').forEach(item => {
+      item.classList.toggle('active', item.getAttribute('data-view') === view);
+    });
+    document.querySelectorAll('.view').forEach(p => p.classList.remove('active'));
     const panel = document.getElementById('view-' + view);
     if (panel) panel.classList.add('active');
   }
@@ -567,9 +714,9 @@ const js = `(() => {
       const body = await res.json();
       const ok = Boolean(body && body.success);
       if (healthDot) healthDot.classList.toggle('ok', ok);
-      if (healthText) healthText.textContent = ok ? 'Service online' : 'Service unavailable';
+      if (healthText) healthText.textContent = ok ? 'Online' : 'Offline';
     } catch {
-      if (healthText) healthText.textContent = 'Service unavailable';
+      if (healthText) healthText.textContent = 'Offline';
     }
   }
 
@@ -588,27 +735,21 @@ const js = `(() => {
     const connectCard = document.getElementById('connectTokenCard');
     const connectValue = document.getElementById('connectTokenValue');
     const toggleBtn = document.getElementById('toggleTokenVisibility');
-
     if (!card || !el || !hint) return;
     const key = getApiKey();
-
     if (key) {
       card.style.display = 'block';
       el.textContent = key;
       hint.style.display = 'none';
-
       if (connectCard && connectValue) {
         connectCard.style.display = 'block';
         connectValue.textContent = tokenVisible ? key : maskToken(key);
       }
-      if (toggleBtn) {
-        toggleBtn.textContent = tokenVisible ? 'Hide token' : 'Show token';
-      }
+      if (toggleBtn) toggleBtn.textContent = tokenVisible ? 'Hide token' : 'Show token';
     } else {
       card.style.display = 'none';
       el.textContent = '';
       hint.style.display = 'block';
-
       if (connectCard) connectCard.style.display = 'none';
       if (connectValue) connectValue.textContent = '';
       if (toggleBtn) toggleBtn.textContent = 'Show token';
@@ -618,188 +759,154 @@ const js = `(() => {
 
   let feedItems = [];
   let feedPage = 1;
-  let feedHasMore = true;
   let loadingMore = false;
   let authBlocked = false;
   let consecutiveNoopLoads = 0;
   const seenIds = new Set();
 
-  function cardSizeClass(score, index) {
-    if (index === 0) return 'hero';
-    if (index < 3) return 'tall';
-    if (score >= 0.74) return 'tall';
-    if (score >= 0.6 || index % 5 === 0) return 'medium';
-    return 'small';
-  }
-
-  function renderSkeletonCards() {
-    if (!dashboardGrid) return;
-    dashboardGrid.classList.remove('status-mode');
-    dashboardGrid.classList.add('loading');
-    dashboardGrid.innerHTML = ['hero','tall','medium','small','medium','small']
-      .map((cls) => '<article class="news-card skeleton ' + cls + '"></article>')
-      .join('');
-  }
-
   function escapeHtml(input) {
-    return String(input || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return String(input || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
   }
 
-  function renderStatusCard(title, helpText, tone) {
-    if (!dashboardGrid) return;
-    const role = tone === 'error' ? 'alert' : 'status';
-    const live = tone === 'error' ? 'assertive' : 'polite';
-    dashboardGrid.classList.remove('loading');
-    dashboardGrid.classList.add('status-mode');
-    dashboardGrid.innerHTML =
-      '<div class="status-card" role="' + role + '" aria-live="' + live + '">' +
-        '<div class="status-title">' + escapeHtml(title) + '</div>' +
-        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
-      '</div>';
-  }
-
-  function renderConnectRequiredCard(title, helpText) {
-    if (!dashboardGrid) return;
-    dashboardGrid.classList.remove('loading');
-    dashboardGrid.classList.add('status-mode');
-    dashboardGrid.innerHTML =
-      '<div class="status-card" role="alert" aria-live="assertive">' +
-        '<div class="status-title">' + escapeHtml(title) + '</div>' +
-        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
-        '<div style="margin-top:8px">' +
-          '<button id="reconnectXFromStatus" class="btn primary" type="button">Connect with X</button>' +
-        '</div>' +
-      '</div>';
-
-    const btn = document.getElementById('reconnectXFromStatus');
-    if (btn) {
-      btn.addEventListener('click', () => {
-        setActiveView('connect');
-        const connectBtn = document.getElementById('connectX');
-        if (connectBtn) {
-          connectBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        setTimeout(() => {
-          startConnect().catch(() => {
-            renderStatusCard('Could not start X connection', 'Please try again in a few seconds.', 'error');
-          });
-        }, 120);
-      });
-    }
-  }
-
-  function formatPublishedAt(value) {
+  function timeAgo(value) {
     if (!value) return '';
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return '';
-
-    try {
-      return new Intl.DateTimeFormat(undefined, {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(d);
-    } catch {
-      return d.toLocaleString();
-    }
+    const diff = Date.now() - d.getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'now';
+    if (mins < 60) return mins + 'm';
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return hours + 'h';
+    const days = Math.floor(hours / 24);
+    return days + 'd';
   }
 
-  let cardRevealObserver = null;
-  function ensureCardRevealObserver() {
-    if (cardRevealObserver || !('IntersectionObserver' in window)) return;
-    cardRevealObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('in-view');
-          cardRevealObserver.unobserve(entry.target);
-        }
-      }
-    }, { root: null, rootMargin: '0px 0px -12% 0px', threshold: 0.12 });
+  function sourceInitial(name) {
+    return String(name || 'N').charAt(0).toUpperCase();
   }
 
-  function bindCardReveal() {
-    ensureCardRevealObserver();
-    if (!dashboardGrid || !cardRevealObserver) return;
-    dashboardGrid.querySelectorAll('.news-card:not(.skeleton):not(.in-view)').forEach((el) => {
-      el.classList.add('reveal');
-      cardRevealObserver.observe(el);
+  function renderSkeletonPosts() {
+    if (!dashboardGrid) return;
+    dashboardGrid.innerHTML = Array(6).fill(0).map(() =>
+      '<div class="post skeleton">' +
+        '<div class="skeleton-avatar"></div>' +
+        '<div class="post-body" style="flex:1">' +
+          '<div class="skeleton-line short"></div>' +
+          '<div class="skeleton-line medium"></div>' +
+          '<div class="skeleton-line long"></div>' +
+          '<div class="skeleton-line image"></div>' +
+        '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  function renderStatusCard(title, helpText) {
+    if (!dashboardGrid) return;
+    dashboardGrid.innerHTML =
+      '<div class="status-card">' +
+        '<div class="status-title">' + escapeHtml(title) + '</div>' +
+        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
+      '</div>';
+  }
+
+  function renderConnectCard(title, helpText) {
+    if (!dashboardGrid) return;
+    dashboardGrid.innerHTML =
+      '<div class="status-card">' +
+        '<div class="status-title">' + escapeHtml(title) + '</div>' +
+        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
+        '<div style="margin-top:12px"><button id="reconnectBtn" class="btn primary">Connect with X</button></div>' +
+      '</div>';
+    document.getElementById('reconnectBtn')?.addEventListener('click', () => {
+      setActiveView('connect');
+      setTimeout(() => startConnect().catch(() => {}), 120);
     });
   }
 
-  function smoothSwapGrid(html, append = false) {
+  function renderPosts(items, append) {
     if (!dashboardGrid) return;
+    if (!items.length && !append) {
+      renderStatusCard('No stories found', 'Try refreshing in a minute.');
+      return;
+    }
+    const html = items.map(item => {
+      const title = escapeHtml(item.title || 'Untitled');
+      const source = escapeHtml(item.source_name || item.source || 'News');
+      const score = Number(item.focus_score || 0);
+      const scoreLabel = (score * 100).toFixed(0) + '%';
+      const image = item.image_url || item.thumbnail_url || null;
+      const href = item.url ? escapeHtml(String(item.url)) : '#';
+      const time = timeAgo(item.published_at || item.fetched_at);
+      const country = escapeHtml(item.country_code || item.country || '');
+      const initial = sourceInitial(item.source_name || item.source);
+
+      const imageHtml = image
+        ? '<img class="post-image" src="' + escapeHtml(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
+        : '';
+
+      return (
+        '<a class="post" href="' + href + '" target="_blank" rel="noopener noreferrer">' +
+          '<div class="post-avatar">' + initial + '</div>' +
+          '<div class="post-body">' +
+            '<div class="post-header">' +
+              '<span class="post-source">' + source + '</span>' +
+              (country ? '<span class="post-sep"> · </span><span class="post-handle">' + country + '</span>' : '') +
+              (time ? '<span class="post-sep"> · </span><span class="post-time">' + time + '</span>' : '') +
+            '</div>' +
+            '<div class="post-title">' + title + '</div>' +
+            imageHtml +
+            '<div class="post-actions">' +
+              '<span class="post-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg> ' + scoreLabel + '</span>' +
+              '<span class="post-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg> Source</span>' +
+            '</div>' +
+          '</div>' +
+        '</a>'
+      );
+    }).join('');
+
     if (append) {
       dashboardGrid.insertAdjacentHTML('beforeend', html);
-      requestAnimationFrame(() => bindCardReveal());
-      return;
-    }
-
-    dashboardGrid.classList.add('is-swapping');
-    requestAnimationFrame(() => {
+    } else {
       dashboardGrid.innerHTML = html;
-      dashboardGrid.classList.remove('loading');
-      requestAnimationFrame(() => {
-        dashboardGrid.classList.remove('is-swapping');
-        bindCardReveal();
-      });
-    });
+    }
   }
 
-  function renderCards(items, append = false, startIndex = 0) {
-    if (!dashboardGrid) return;
-    dashboardGrid.classList.remove('status-mode');
-
-    if (!items.length && !append) {
-      renderStatusCard(
-        'No stories found right now',
-        'Try Refresh feed in a minute. If this keeps happening, verify your API key and source availability.',
-        'empty'
-      );
+  function renderTrending(items) {
+    if (!trendingList) return;
+    const topItems = items.slice(0, 6);
+    if (!topItems.length) {
+      trendingList.innerHTML = '<div style="padding:12px 16px; color:var(--muted); font-size:13px;">No trending stories yet</div>';
       return;
     }
-
-    const html = items
-      .map((item, localIndex) => {
-        const title = escapeHtml(item.title || 'Untitled');
-        const source = escapeHtml(item.source_name || item.source || 'News Source');
-        const score = Number(item.focus_score || 0);
-        const scoreLabel = (score * 100).toFixed(0) + '% focus';
-        const image = item.image_url || item.thumbnail_url || null;
-        const href = item.url ? String(item.url) : '#';
-        const published = formatPublishedAt(item.published_at || item.created_at || item.fetched_at);
-        const globalIndex = startIndex + localIndex;
-        const sizeClass = cardSizeClass(score, globalIndex);
-
-        const media = image
-          ? '<img class="news-bg" src="' + escapeHtml(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
-          : '<div class="news-fallback">No image available</div>';
-
-        return (
-          '<article class="news-card ' + sizeClass + '">' +
-            media +
-            '<a class="news-content" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' +
-              '<h3 class="news-title">' + title + '</h3>' +
-              '<div class="news-meta">' +
-                '<span class="pill">' + scoreLabel + '</span>' +
-                '<span class="news-source">' + source + '</span>' +
-                (published ? ('<span class="news-divider">•</span><span>' + escapeHtml(published) + '</span>') : '') +
-              '</div>' +
-            '</a>' +
-          '</article>'
-        );
-      })
-      .join('');
-
-    smoothSwapGrid(html, append);
+    trendingList.innerHTML = topItems.map((item, i) => {
+      const source = escapeHtml(item.source_name || item.source || 'News');
+      const title = escapeHtml((item.title || '').slice(0, 60));
+      const score = (Number(item.focus_score || 0) * 100).toFixed(0);
+      return (
+        '<div class="trending-item" onclick="window.open(\\'' + escapeHtml(item.url || '#') + '\\',\\'_blank\\')">' +
+          '<span class="trending-label">' + (i + 1) + ' · ' + source + '</span>' +
+          '<span class="trending-title">' + title + '</span>' +
+          '<span class="trending-count">' + score + '% focus score</span>' +
+        '</div>'
+      );
+    }).join('');
   }
 
-  async function loadFromNews(headers, page = 1) {
+  function filterPosts(query) {
+    if (!query) {
+      renderPosts(feedItems, false);
+      return;
+    }
+    const q = query.toLowerCase();
+    const filtered = feedItems.filter(item => {
+      const text = ((item.title || '') + ' ' + (item.source_name || item.source || '')).toLowerCase();
+      return text.includes(q);
+    });
+    renderPosts(filtered, false);
+  }
+
+  async function loadFromNews(headers, page) {
     const res = await fetch('/news/search?limit=24&page=' + page + '&lang=pt,en', { headers });
     if (!res.ok) {
       let payload = null;
@@ -810,29 +917,21 @@ const js = `(() => {
       throw err;
     }
     const body = await res.json();
-    return {
-      items: Array.isArray(body && body.items) ? body.items : [],
-      count: Number((body && body.count) || 0),
-    };
+    return { items: Array.isArray(body && body.items) ? body.items : [] };
   }
 
   async function loadMoreNews() {
     if (loadingMore || authBlocked) return;
-
     const key = getApiKey();
     if (!key) return;
     const headers = { Authorization: 'Bearer ' + key };
-
     loadingMore = true;
-    if (feedLoader) {
-      feedLoader.classList.remove('done');
-      feedLoader.classList.add('active');
-      feedLoader.innerHTML = '<span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span><span>Loading more stories...</span>';
-    }
+    if (feedLoader) { feedLoader.classList.add('active'); feedLoader.textContent = 'Loading more stories...'; }
+
     try {
       const page = feedPage + 1;
       const next = await loadFromNews(headers, page);
-      const incoming = (next.items || []).filter((item) => {
+      const incoming = (next.items || []).filter(item => {
         const id = String(item && item.id ? item.id : '');
         if (!id || seenIds.has(id)) return false;
         seenIds.add(id);
@@ -840,20 +939,18 @@ const js = `(() => {
       });
 
       if (incoming.length === 0) {
-        // reached current tail: probe latest page to append newly published stories
         feedPage = 0;
         const latest = await loadFromNews(headers, 1);
-        const fresh = (latest.items || []).filter((item) => {
+        const fresh = (latest.items || []).filter(item => {
           const id = String(item && item.id ? item.id : '');
           if (!id || seenIds.has(id)) return false;
           seenIds.add(id);
           return true;
         });
-
         if (fresh.length > 0) {
           consecutiveNoopLoads = 0;
           feedItems = fresh.concat(feedItems);
-          renderCards(feedItems, false, 0);
+          renderPosts(feedItems, false);
         } else {
           consecutiveNoopLoads += 1;
         }
@@ -861,46 +958,31 @@ const js = `(() => {
         consecutiveNoopLoads = 0;
         feedPage = page;
         feedItems = feedItems.concat(incoming);
-        renderCards(incoming, true, feedItems.length - incoming.length);
+        renderPosts(incoming, true);
       }
 
       if (feedMeta) {
-        const now = new Date();
-        feedMeta.textContent = feedItems.length + ' cards • updated ' + now.toLocaleTimeString();
+        feedMeta.textContent = feedItems.length + ' stories · updated ' + new Date().toLocaleTimeString();
       }
       authBlocked = false;
     } catch (error) {
       if (error && error.status === 401) {
         authBlocked = true;
         consecutiveNoopLoads = 3;
-        renderConnectRequiredCard(
-          'Your session has expired',
-          'Reconnect your X account to continue with your personalized feed.'
-        );
+        renderConnectCard('Session expired', 'Reconnect your X account to continue.');
         if (feedMeta) feedMeta.textContent = 'Reconnect required';
-      } else if (error && error.status === 429 && feedLoader) {
-        const msg = String((error.payload && error.payload.message) || 'Too many requests. Please retry shortly.');
-        const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
-        const secs = m ? m[1] : null;
-        feedLoader.classList.add('done');
-        feedLoader.innerHTML = '<span>⏳</span><span>Hold on, syncing your feed. ' + (secs ? ('Try again in ' + secs + 's.') : 'Please retry in a moment.') + '</span>';
       }
-      // keep infinite flow alive; next scroll attempt retries
     } finally {
       loadingMore = false;
       if (feedLoader) feedLoader.classList.remove('active');
-
       if (consecutiveNoopLoads >= 3 && feedLoader) {
-        feedLoader.classList.add('done');
-        feedLoader.innerHTML = '<span>✔</span><span>You are up to date</span>';
-        setTimeout(() => feedLoader.classList.remove('done'), 1800);
+        feedLoader.classList.add('active');
+        feedLoader.textContent = 'You are up to date';
+        setTimeout(() => feedLoader.classList.remove('active'), 2000);
       }
-
       const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 900;
       if (nearBottom && consecutiveNoopLoads < 3 && !authBlocked) {
-        setTimeout(() => {
-          loadMoreNews().catch(() => {});
-        }, 180);
+        setTimeout(() => loadMoreNews().catch(() => {}), 180);
       }
     }
   }
@@ -909,25 +991,15 @@ const js = `(() => {
     const key = getApiKey();
     if (!key) {
       authBlocked = true;
-      renderConnectRequiredCard(
-        'Connect your X account',
-        'Connect once to unlock your personalized feed.'
-      );
-      if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
+      renderConnectCard('Connect your X account', 'Connect once to unlock your personalized feed.');
       if (feedMeta) feedMeta.textContent = 'Connect with X first';
-      log('No API key found in local cache. Connect with X first.');
       return;
     }
-
     authBlocked = false;
-
-    const headers = {
-      Authorization: 'Bearer ' + key,
-    };
-
-    if (feedMeta) feedMeta.textContent = 'Loading feed...';
-    if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'true');
-    renderSkeletonCards();
+    const headers = { Authorization: 'Bearer ' + key };
+    if (feedMeta) feedMeta.textContent = 'Loading...';
+    if (progressBar) progressBar.classList.add('active');
+    renderSkeletonPosts();
 
     try {
       const first = await loadFromNews(headers, 1);
@@ -937,93 +1009,61 @@ const js = `(() => {
 
       feedItems = [];
       feedPage = 1;
-      feedHasMore = true;
       consecutiveNoopLoads = 0;
       seenIds.clear();
       for (const item of sorted) {
         if (item && item.id) seenIds.add(String(item.id));
       }
       feedItems = sorted;
+      allItems = sorted;
 
-      renderCards(feedItems, false, 0);
-      if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
+      renderPosts(feedItems, false);
+      renderTrending(feedItems);
 
       if (feedMeta) {
-        const now = new Date();
-        feedMeta.textContent = feedItems.length + ' cards • updated ' + now.toLocaleTimeString();
+        feedMeta.textContent = feedItems.length + ' stories · updated ' + new Date().toLocaleTimeString();
       }
-
-      log('Feed refreshed successfully. Scroll down to load more news.');
     } catch (error) {
-      if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
-
-      if (error && error.status === 429) {
-        const msg = String((error.payload && error.payload.message) || 'Rate limit exceeded');
-        const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
-        const secs = m ? m[1] : null;
-        renderStatusCard(
-          'Please wait a moment',
-          secs
-            ? ('We are receiving many requests right now. Try again in ' + secs + ' seconds.')
-            : 'We are receiving many requests right now. Try again in a few seconds.',
-          'error'
-        );
-        if (feedMeta) feedMeta.textContent = 'Waiting for request window';
-      } else if (error && error.status === 401) {
-        renderConnectRequiredCard(
-          'Your session has expired',
-          'Reconnect your X account to continue with your personalized feed.'
-        );
+      if (error && error.status === 401) {
+        renderConnectCard('Session expired', 'Reconnect your X account to continue.');
         if (feedMeta) feedMeta.textContent = 'Reconnect required';
+      } else if (error && error.status === 429) {
+        renderStatusCard('Rate limited', 'Too many requests. Try again in a few seconds.');
+        if (feedMeta) feedMeta.textContent = 'Rate limited';
       } else {
-        renderStatusCard(
-          'We could not load your feed',
-          'Check service status and try again.',
-          'error'
-        );
+        renderStatusCard('Could not load feed', 'Check service status and try again.');
         if (feedMeta) feedMeta.textContent = 'Feed unavailable';
       }
-
-      log('Could not load dashboard data. Check API key or service status.\\n\\n' + String((error && error.message) || error));
+    } finally {
+      if (progressBar) progressBar.classList.remove('active');
     }
   }
 
   async function startConnect() {
     const redirectUri = window.location.origin + '/oauth/x/callback';
-    log('Starting secure X connection...');
-
     const res = await fetch('/oauth/x/start', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ redirect_uri: redirectUri }),
     });
-
     const bodyText = await res.text();
     let body = null;
     try { body = JSON.parse(bodyText); } catch {}
-
     if (!res.ok || !(body && body.authorize_url)) {
-      throw new Error((body && body.error) || bodyText || 'oauth_start_failed');
+      throw new Error((body && body.error) || 'oauth_start_failed');
     }
-
-    log('Redirecting to X for authorization...');
     window.location.href = body.authorize_url;
   }
 
   function syncAutoRefresh() {
-    if (refreshTimer) {
-      clearInterval(refreshTimer);
-      refreshTimer = null;
-    }
-
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
     if (autoRefresh && autoRefresh.checked) {
-      refreshTimer = setInterval(() => {
-        refreshDashboard().catch(() => {});
-      }, 120000);
+      refreshTimer = setInterval(() => refreshDashboard().catch(() => {}), 120000);
     }
   }
 
-  document.querySelectorAll('.nav-item').forEach((item) => {
+  // Nav click handlers
+  document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
       const view = item.getAttribute('data-view');
       if (!view) return;
@@ -1032,10 +1072,37 @@ const js = `(() => {
     });
   });
 
-  document.getElementById('connectX')?.addEventListener('click', () => {
-    startConnect().catch((err) => {
-      log('Could not start X connection. Please try again.\\n\\n' + String((err && err.message) || err));
+  // Mobile nav
+  document.querySelectorAll('.mobile-nav button').forEach(item => {
+    item.addEventListener('click', () => {
+      const view = item.getAttribute('data-view');
+      if (!view) return;
+      setActiveView(view);
+      if (view === 'dashboard') refreshDashboard().catch(() => {});
     });
+  });
+
+  // Feed tabs
+  document.querySelectorAll('.feed-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.feed-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      setActiveView('dashboard');
+      refreshDashboard().catch(() => {});
+    });
+  });
+
+  // Search
+  if (searchInput) {
+    let debounce = null;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => filterPosts(searchInput.value.trim()), 250);
+    });
+  }
+
+  document.getElementById('connectX')?.addEventListener('click', () => {
+    startConnect().catch(() => {});
   });
 
   document.getElementById('refreshBtn')?.addEventListener('click', () => {
@@ -1046,12 +1113,7 @@ const js = `(() => {
   document.getElementById('copyCachedKey')?.addEventListener('click', async () => {
     const key = getApiKey();
     if (!key) return;
-    try {
-      await navigator.clipboard.writeText(key);
-      log('API key copied to clipboard.');
-    } catch {
-      log('Could not copy automatically. Select and copy the key manually.');
-    }
+    try { await navigator.clipboard.writeText(key); } catch {}
   });
 
   document.getElementById('toggleTokenVisibility')?.addEventListener('click', () => {
@@ -1062,33 +1124,25 @@ const js = `(() => {
   document.getElementById('clearCachedKey')?.addEventListener('click', () => {
     try { localStorage.removeItem('newsintel_api_key'); } catch {}
     updateCachedKeyUi();
-    renderStatusCard(
-      'Local API key removed',
-      'Use Connect with X again to create a new local key, then refresh your feed.',
-      'empty'
-    );
-    log('Cached key cleared from this browser.');
+    renderStatusCard('Local key removed', 'Connect with X again to get a new key.');
   });
 
-  autoRefresh?.addEventListener('change', () => {
-    syncAutoRefresh();
-    log(autoRefresh.checked ? 'Auto-refresh enabled (2min).' : 'Auto-refresh disabled.');
-  });
+  autoRefresh?.addEventListener('change', () => syncAutoRefresh());
 
+  // Infinite scroll
   if (scrollSentinel && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
+    new IntersectionObserver(entries => {
       for (const e of entries) {
         if (e.isIntersecting) loadMoreNews().catch(() => {});
       }
-    }, { root: null, rootMargin: '900px 0px 900px 0px', threshold: 0.01 });
-    io.observe(scrollSentinel);
+    }, { root: null, rootMargin: '900px', threshold: 0.01 }).observe(scrollSentinel);
   } else {
     window.addEventListener('scroll', () => {
-      const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 900;
-      if (nearBottom) loadMoreNews().catch(() => {});
+      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 900) loadMoreNews().catch(() => {});
     }, { passive: true });
   }
 
+  // Init
   checkHealth().catch(() => {});
   updateCachedKeyUi();
   refreshDashboard().catch(() => {});

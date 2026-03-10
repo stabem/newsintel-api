@@ -79,8 +79,8 @@ const privacyHtml = page(
 );
 
 export async function legalRoutes(app: FastifyInstance) {
-  app.get('/terms', async (_, reply) => reply.type('text/html; charset=utf-8').send(termsHtml));
-  app.get('/privacy', async (_, reply) => reply.type('text/html; charset=utf-8').send(privacyHtml));
+  app.get('/terms', async (_, reply) => reply.redirect('/legal/terms'));
+  app.get('/privacy', async (_, reply) => reply.redirect('/legal/privacy'));
   app.get('/legal/terms', async (_, reply) => reply.type('text/html; charset=utf-8').send(termsHtml));
   app.get('/legal/privacy', async (_, reply) => reply.type('text/html; charset=utf-8').send(privacyHtml));
 }

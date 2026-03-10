@@ -101,7 +101,15 @@ test('GET /readyz returns 503 with strict mode when dependencies are unavailable
 
   try {
     const startedAt = Date.now();
-    const res = await request({ method: 'GET', url: '/readyz' });
+    // Without auth, /readyz hides component details
+    const resNoAuth = await request({ method: 'GET', url: '/readyz' });
+    assert.equal(resNoAuth.statusCode, 503);
+    const bodyNoAuth = resNoAuth.json();
+    assert.equal(bodyNoAuth.data.status, 'not_ready');
+    assert.equal(bodyNoAuth.data.checks, undefined);
+
+    // With auth, /readyz shows full component details
+    const res = await request({ method: 'GET', url: '/readyz' }, VALID_TOKEN);
     const elapsedMs = Date.now() - startedAt;
 
     assert.equal(res.statusCode, 503);
@@ -149,7 +157,7 @@ test('protected endpoints return 401 without bearer token', async () => {
   for (const req of protectedEndpoints) {
     const res = await request(req);
     assert.equal(res.statusCode, 401, `${req.method} ${req.url} should reject missing token`);
-    assert.equal(res.json().error, 'unauthorized');
+    assert.equal(res.json().error.code, 'unauthorized');
   }
 });
 
@@ -174,7 +182,7 @@ test('protected endpoints return 401 with invalid bearer token', async () => {
   for (const req of protectedEndpoints) {
     const res = await request(req, INVALID_TOKEN);
     assert.equal(res.statusCode, 401, `${req.method} ${req.url} should reject invalid token`);
-    assert.equal(res.json().error, 'unauthorized');
+    assert.equal(res.json().error.code, 'unauthorized');
   }
 });
 
@@ -186,7 +194,7 @@ test('workspace-scoped API key works only for its configured workspace', async (
 
   const denied = await request({ method: 'GET', url: '/profile' }, WORKSPACE_ONLY_TOKEN, 'default');
   assert.equal(denied.statusCode, 401);
-  assert.equal(denied.json().error, 'unauthorized');
+  assert.equal(denied.json().error.code, 'unauthorized');
 });
 
 test('dynamic key provisioning authenticates and listing never exposes plaintext', async () => {
@@ -228,7 +236,7 @@ test('dynamic key revoked or invalid token is rejected by bearer auth', async ()
 
   const afterRevoke = await request({ method: 'GET', url: '/profile' }, dynamicKey, 'ws-dyn-2');
   assert.equal(afterRevoke.statusCode, 401);
-  assert.equal(afterRevoke.json().error, 'unauthorized');
+  assert.equal(afterRevoke.json().error.code, 'unauthorized');
 
   const invalidDyn = await request({ method: 'GET', url: '/profile' }, 'ni_live_deadbeefdeadbeef_invalidsecret', 'ws-dyn-2');
   assert.equal(invalidDyn.statusCode, 401);
@@ -415,16 +423,15 @@ test('GET /news/search respects limit bounds and returns deterministic fallback 
   assert.equal(low.json().success, true);
   assert.ok(low.json().items.length >= 1);
   assert.ok(low.json().items.length <= 5, 'limit should clamp to minimum of 5');
+  assert.ok(low.json().pagination, 'response must include pagination envelope');
+  assert.equal(typeof low.json().pagination.has_more, 'boolean');
   const firstLow = low.json().items[0] as Record<string, unknown>;
   assert.equal(Object.prototype.hasOwnProperty.call(firstLow, 'image_url'), true);
   assert.ok(firstLow.image_url === null || typeof firstLow.image_url === 'string');
-  assert.equal(firstLow.thumbnail_url, firstLow.image_url);
-  assert.equal(typeof firstLow.focus_score, 'number');
-  assert.ok((firstLow.focus_score as number) >= 0 && (firstLow.focus_score as number) <= 1);
   assert.equal(typeof firstLow.title, 'string');
-  assert.equal(typeof firstLow.summary, 'string');
-  assert.equal(/[ÃÂâð�]/.test(String(firstLow.title)), false);
-  assert.equal(/[ÃÂâð�]/.test(String(firstLow.summary)), false);
+  // Ensure no debug/internal fields leak through
+  assert.equal(firstLow.score_components, undefined);
+  assert.equal(firstLow.story_key, undefined);
 
   const high = await request({ method: 'GET', url: '/news/search?topics=ai&limit=999' }, VALID_TOKEN);
   assert.equal(high.statusCode, 200);
@@ -576,7 +583,10 @@ test('GET /metrics exposes Prometheus-format baseline metrics', async () => {
   );
   assert.equal(syncQueueDegraded.statusCode, 200);
 
-  const metrics = await request({ method: 'GET', url: '/metrics' });
+  const metricsUnauth = await request({ method: 'GET', url: '/metrics' });
+  assert.equal(metricsUnauth.statusCode, 401, '/metrics requires auth');
+
+  const metrics = await request({ method: 'GET', url: '/metrics' }, VALID_TOKEN);
   assert.equal(metrics.statusCode, 200);
   assert.match(String(metrics.headers['content-type']), /text\/plain/);
 
@@ -610,7 +620,7 @@ test('sync metrics reflect queue enqueue result (degraded or success)', async ()
 
     assert.equal(res.statusCode, 200);
 
-    const metrics = await request({ method: 'GET', url: '/metrics' });
+    const metrics = await request({ method: 'GET', url: '/metrics' }, VALID_TOKEN);
     assert.equal(metrics.statusCode, 200);
 
     const body = metrics.body;

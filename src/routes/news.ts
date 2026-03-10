@@ -269,36 +269,26 @@ export async function newsRoutes(app: FastifyInstance) {
       .map(normalizeNewsItemFinalPass);
 
     const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
-    const items = enrichedItems.map((item) => {
-      const b = bundles.get(item.id);
-      return {
-        ...withDashboardCardSignals(item),
-        story_key: b?.story_key || item.id,
-        related_count: b?.related_count || 1,
-        source_count: b?.source_count || 1,
-        related_headlines: b?.related_headlines || [item.title],
-        related_links: b?.related_links || [{ title: item.title, source: item.source_name, url: item.url }],
-        event_summary: b?.event_summary || item.title,
-        event_card: {
-          story_key: b?.story_key || item.id,
-          summary: b?.event_summary || item.title,
-          links: b?.related_links || [{ title: item.title, source: item.source_name, url: item.url }],
-        },
-      } as any;
-    });
+    const items = enrichedItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      url: item.url,
+      source: item.source_name || item.source_id,
+      published_at: item.published_at,
+      image_url: item.image_url || null,
+      summary: item.summary || null,
+      topics: item.topics || [],
+      country: item.country_code || null,
+      language: item.language || null,
+    }));
 
     const total = Math.max(1, items.length);
-    const noImageRate = items.filter((i: any) => !i.image_url).length / total;
-    const unknownBiasRate = items.filter((i: any) => i.bias_label === 'unknown').length / total;
+    const noImageRate = items.filter((i) => !i.image_url).length / total;
+    const unknownBiasRate = enrichedItems.filter((i) => i.bias_label === 'unknown').length / total;
     const duplicationRate = Math.max(0, 1 - leaders.length / Math.max(1, sortedStories.length));
-    const langDistribution = items.reduce((acc: Record<string, number>, i: any) => {
+    const langDistribution = items.reduce((acc: Record<string, number>, i) => {
       const l = String(i.language || 'unknown').toLowerCase();
       acc[l] = (acc[l] || 0) + 1;
-      return acc;
-    }, {});
-    const sourceMix = items.reduce((acc: Record<string, number>, i: any) => {
-      const origin = String(i.source_id || '').startsWith('x:') ? 'x_following' : 'external_provider';
-      acc[origin] = (acc[origin] || 0) + 1;
       return acc;
     }, {});
 
@@ -314,29 +304,18 @@ export async function newsRoutes(app: FastifyInstance) {
       lang_distribution: langDistribution,
     });
 
+    const hasMore = leaders.length > offset + limit;
+
     return {
       success: true,
-      page,
-      count: items.length,
-      total_sources_queried: sourcesQueried,
-      personalization: {
-        country: filters.country,
-        topics: filters.topics,
-        lang: filters.lang,
-        x_following_signals: {
-          follows_count: followingSignals.count,
-          keywords_used: followingSignals.keywords.slice(0, 10),
-          x_posts_ingested: xSignalItems.length,
-        },
-      },
-      quality: {
-        no_image_rate: Number(noImageRate.toFixed(4)),
-        unknown_bias_rate: Number(unknownBiasRate.toFixed(4)),
-        duplication_rate: Number(duplicationRate.toFixed(4)),
-        lang_distribution: langDistribution,
-        source_mix: sourceMix,
-      },
       items,
+      pagination: {
+        page,
+        limit,
+        offset,
+        has_more: hasMore,
+        count: items.length,
+      },
     };
   });
 }

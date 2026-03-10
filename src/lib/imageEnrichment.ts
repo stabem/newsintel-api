@@ -24,8 +24,8 @@ function unwrapKnownRedirectUrl(raw: string): string {
         return candidate;
       }
     }
-  } catch {
-    // ignore
+  } catch (err) {
+    console.warn('[imageEnrichment] unwrapKnownRedirectUrl URL parse failed', err);
   }
 
   return trimmed;
@@ -105,7 +105,8 @@ async function readRedis(key: string): Promise<Enrichment | null> {
       imageUrl: normalizeImageCandidate(parsed.imageUrl),
       ogTitle: parsed.ogTitle || null,
     };
-  } catch {
+  } catch (err) {
+    console.warn('[imageEnrichment] readRedis cache read failed', err);
     return null;
   }
 }
@@ -117,8 +118,8 @@ async function writeRedis(key: string, value: Enrichment): Promise<void> {
     const redis = getRedis();
     await redis.connect();
     await redis.set(key, JSON.stringify(value), 'EX', config.imageEnrichmentCacheTtlSec);
-  } catch {
-    // best effort
+  } catch (err) {
+    console.warn('[imageEnrichment] writeRedis cache write failed', err);
   }
 }
 
@@ -146,7 +147,8 @@ async function enrichFromUrl(url: string): Promise<Enrichment> {
 
     const html = (await res.text()).slice(0, 200_000);
     return extractOpenGraph(html);
-  } catch {
+  } catch (err) {
+    console.warn('[imageEnrichment] enrichFromUrl fetch failed', err);
     return { imageUrl: null, ogTitle: null };
   } finally {
     clearTimeout(timer);

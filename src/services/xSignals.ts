@@ -85,8 +85,8 @@ export async function fetchXFollowingSignalsAsNews(userKey: string, limit = 8): 
     try {
       const item = await fetchLatestTweetForFollow(token.accessToken, follow);
       if (item) out.push(item);
-    } catch {
-      // best effort
+    } catch (err) {
+      console.warn('[xSignals] fetchLatestTweetForFollow failed', err);
     }
   }
 

@@ -123,11 +123,6 @@ export function dedupNewsItems(items: NewsItem[]): NewsItem[] {
   return result;
 }
 
-// Backward-compatible alias used by existing code paths.
-export function dedupByUrl(items: NewsItem[]): NewsItem[] {
-  return dedupNewsItems(items);
-}
-
 export function stableSortByRelevance(items: NewsItem[]): NewsItem[] {
   return [...items].sort((a, b) => {
     if (b.relevance_score !== a.relevance_score) return b.relevance_score - a.relevance_score;

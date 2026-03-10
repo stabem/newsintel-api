@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { config } from './config';
 import { healthzRoutes } from './routes/healthz';
@@ -42,6 +44,15 @@ export function buildApp() {
         },
       },
     },
+  });
+
+  app.register(cors, {
+    origin: config.corsOrigin || true,
+    credentials: true,
+  });
+
+  app.register(helmet, {
+    contentSecurityPolicy: false,
   });
 
   app.register(rateLimit, {

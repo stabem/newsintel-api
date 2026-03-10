@@ -55,8 +55,8 @@ export async function loadSourceRegistry(): Promise<SourceEntry[]> {
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
       }
-    } catch {
-      // try next path
+    } catch (err) {
+      console.warn(`[sourceRegistry] loadSourceRegistry failed to read ${filePath}`, err);
     }
   }
 

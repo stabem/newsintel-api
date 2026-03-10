@@ -8,10 +8,10 @@ services:
       # Local-dev defaults only (override via .env for any shared/staging/prod context)
       PORT: ${PORT:-8090}
       HOST: ${HOST:-0.0.0.0}
-      API_KEYS: ${API_KEYS:-dev-newsintel-key}
-      OPS_ADMIN_KEY: ${OPS_ADMIN_KEY:-dev-ops-admin-key}
-      TOKEN_ENCRYPTION_SECRET: ${TOKEN_ENCRYPTION_SECRET:-dev-token-encryption-secret-change-me}
-      X_OAUTH_CLIENT_ID: ${X_OAUTH_CLIENT_ID:-dev-x-client-id}
+      API_KEYS: ${API_KEYS:?API_KEYS must be set}
+      OPS_ADMIN_KEY: ${OPS_ADMIN_KEY:?OPS_ADMIN_KEY must be set}
+      TOKEN_ENCRYPTION_SECRET: ${TOKEN_ENCRYPTION_SECRET:?TOKEN_ENCRYPTION_SECRET must be set}
+      X_OAUTH_CLIENT_ID: ${X_OAUTH_CLIENT_ID:?X_OAUTH_CLIENT_ID must be set}
       DATABASE_URL: ${DATABASE_URL:-postgresql://newsintel:newsintel@postgres:5432/newsintel}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       NEWSINTEL_DISABLE_REMOTE_FETCH: ${NEWSINTEL_DISABLE_REMOTE_FETCH:-true}
