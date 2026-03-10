@@ -398,6 +398,37 @@ test('GET /briefing/agent returns contract-ready digest', async () => {
   assert.equal(body.agent_contract?.ready, true);
 });
 
+test('GET /briefing returns explicit strict diversity note when gate fails', async () => {
+  const prevStrict = config.briefingBiasStrict;
+  const prevTargets = [...config.briefingBiasTargets];
+
+  (config as { briefingBiasStrict: boolean }).briefingBiasStrict = true;
+  (config as { briefingBiasTargets: string[] }).briefingBiasTargets = ['left', 'center', 'right'];
+
+  try {
+    const apiRes = await request({ method: 'GET', url: '/briefing?limit=6' }, VALID_TOKEN);
+    assert.equal(apiRes.statusCode, 200);
+    const apiBody = apiRes.json();
+    assert.equal(apiBody.status, 'degraded');
+    assert.equal(apiBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
+    assert.equal(typeof apiBody.meta?.note, 'string');
+    assert.equal(apiBody.meta?.gates?.bias_diversity?.strict_mode, true);
+    assert.equal(apiBody.meta?.gates?.bias_diversity?.passed, false);
+
+    const agentRes = await request({ method: 'GET', url: '/briefing/agent?limit=6' }, VALID_TOKEN);
+    assert.equal(agentRes.statusCode, 200);
+    const agentBody = agentRes.json();
+    assert.equal(agentBody.status, 'degraded');
+    assert.equal(agentBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
+    assert.equal(typeof agentBody.meta?.note, 'string');
+    assert.equal(agentBody.meta?.gates?.bias_diversity?.strict_mode, true);
+    assert.equal(agentBody.meta?.gates?.bias_diversity?.passed, false);
+  } finally {
+    (config as { briefingBiasStrict: boolean }).briefingBiasStrict = prevStrict;
+    (config as { briefingBiasTargets: string[] }).briefingBiasTargets = prevTargets;
+  }
+});
+
 test('POST /briefing/feedback validates schema and enforces response contract', async () => {
   const invalidCases: Array<Record<string, unknown>> = [
     { item_id: 'item-123' },

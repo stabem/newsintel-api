@@ -98,6 +98,9 @@ Based on `.env.example`:
 | `DEFAULT_WORKSPACE_ID` | No | `default` | Workspace used when `x-workspace-id` header is absent |
 | `NEWS_BRIEFING_SIZE` | No | `15` | Default briefing item limit |
 | `BRIEFING_CACHE_TTL_SEC` | No | `3600` | Redis cache TTL for briefing payloads |
+| `BRIEFING_SOURCE_MIN_RELIABILITY` | No | `0.7` | Source-quality gate threshold for briefing items (`reliability_score >= threshold`) |
+| `BRIEFING_BIAS_TARGETS` | No | `left,center,right` | Target bias labels required by diversity gate |
+| `BRIEFING_BIAS_STRICT` | No | `false` | If `true`, briefing returns degraded payload with explicit note when diversity targets are unmet |
 | `RATE_LIMIT_MAX` | No | `120` | Max requests in rate-limit window |
 | `RATE_LIMIT_WINDOW_SEC` | No | `60` | Rate-limit window in seconds |
 | `DATABASE_URL` | Yes (for persistence/queue) | _(empty)_ | PostgreSQL connection string |
@@ -160,6 +163,15 @@ Authenticated (Bearer token required):
 - `GET /briefing/agent` - agent-optimized digest/contract response
 - `POST /briefing/feedback` - store interaction feedback signal (`item_id` non-empty + `signal` in `like|skip|save|irrelevant`). Returns `200 { success: true, accepted: true }` when persisted, or `202 { success: true, accepted: false, note: "db_unavailable" }` in degraded mode.
 - `GET /ops/status` - DB/Redis/queue/provider operational status (requires bearer token + `x-ops-admin-key`)
+
+Briefing gates (applied to both `/briefing` and `/briefing/agent`):
+- **Source quality gate:** removes items with `reliability_score < BRIEFING_SOURCE_MIN_RELIABILITY` (default `0.7`).
+- **Bias diversity gate:** tries to guarantee at least one item for each configured target label (`left/center/right`) whenever available.
+- **Strict diversity mode:** when `BRIEFING_BIAS_STRICT=true` and targets are missing, response stays backward-compatible (`200` + normal envelope) but becomes explicit degraded contract:
+  - `status: "degraded"`
+  - `meta.stale_reason: "bias_diversity_unmet_strict"`
+  - `meta.note: "strict_bias_diversity_failed:<missing_labels>"`
+  - `meta.gates.*` with deterministic diagnostics (`removed_count`, `missing_labels`, `strict_mode`, `passed`).
 - `POST /oauth/x/start` - inicia OAuth2 PKCE da X.com (gera `state` + `code_verifier/challenge` e URL de autorização)
 - `GET /oauth/x/callback` - valida `state`, troca `code` por token e persiste tokens criptografados
 

@@ -32,6 +32,17 @@ function parseApiKeys(raw: string): string[] {
     .filter(Boolean);
 }
 
+function parseBiasTargets(raw: string): Array<'left' | 'center' | 'right'> {
+  const seen = new Set<'left' | 'center' | 'right'>();
+  for (const token of (raw || '').split(',')) {
+    const normalized = token.trim().toLowerCase();
+    if (normalized === 'left' || normalized === 'center' || normalized === 'right') {
+      seen.add(normalized);
+    }
+  }
+  return [...seen];
+}
+
 const workspaceApiKeys = parseWorkspaceApiKeys(process.env.WORKSPACE_API_KEYS || '');
 const apiKeys = parseApiKeys(process.env.API_KEYS || process.env.API_KEY || '');
 const isTestMode = process.env.NODE_ENV === 'test' || Boolean(process.env.TAP);
@@ -59,6 +70,9 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   briefingCacheTtlSec: Number(process.env.BRIEFING_CACHE_TTL_SEC || 3600),
+  briefingSourceMinReliability: Number(process.env.BRIEFING_SOURCE_MIN_RELIABILITY || 0.7),
+  briefingBiasTargets: parseBiasTargets(process.env.BRIEFING_BIAS_TARGETS || 'left,center,right'),
+  briefingBiasStrict: process.env.BRIEFING_BIAS_STRICT === 'true',
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX || 120),
   rateLimitWindowSec: Number(process.env.RATE_LIMIT_WINDOW_SEC || 60),
   disableRemoteFetch:

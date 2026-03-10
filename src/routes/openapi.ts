@@ -91,6 +91,8 @@ export async function openapiRoutes(app: FastifyInstance) {
         '/briefing': {
           get: {
             summary: 'Generate briefing payload/digest',
+            description:
+              'Applies source-quality gate (reliability_score >= BRIEFING_SOURCE_MIN_RELIABILITY) and bias-diversity gate for configured BRIEFING_BIAS_TARGETS (default: left/center/right). In strict mode (BRIEFING_BIAS_STRICT=true), unmet targets return degraded payload with explicit meta.stale_reason/meta.note and gate diagnostics in meta.gates.',
             parameters: [
               { name: 'country', in: 'query', schema: { type: 'string' } },
               { name: 'topics', in: 'query', schema: { type: 'string' } },
@@ -103,7 +105,13 @@ export async function openapiRoutes(app: FastifyInstance) {
             ],
           },
         },
-        '/briefing/agent': { get: { summary: 'Agent-optimized digest (Secretaria contract)' } },
+        '/briefing/agent': {
+          get: {
+            summary: 'Agent-optimized digest (Secretaria contract)',
+            description:
+              'Uses the same quality/diversity briefing gates as /briefing and exposes gate diagnostics in meta.gates/meta.note.',
+          },
+        },
         '/briefing/feedback': {
           post: {
             summary: 'Store user feedback for ranking loop',

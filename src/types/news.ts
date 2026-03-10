@@ -50,6 +50,19 @@ export type BriefingEnvelope = {
     diversity_score: number;
     stale_reason: string | null;
     personalization_applied?: boolean;
+    gates?: {
+      source_quality: {
+        min_reliability_score: number;
+        removed_count: number;
+      };
+      bias_diversity: {
+        targets: Array<'left' | 'center' | 'right'>;
+        missing_labels: Array<'left' | 'center' | 'right'>;
+        strict_mode: boolean;
+        passed: boolean;
+      };
+    };
+    note?: string | null;
   };
   sections: {
     breaking: NewsItem[];
