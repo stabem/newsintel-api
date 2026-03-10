@@ -73,7 +73,7 @@ export async function fetchStoredNewsPage(input: {
 }): Promise<NewsItem[]> {
   try {
     const pool = getDbPool();
-    const where: string[] = [];
+    const where: string[] = ["source_id <> 'mock'", "title NOT ILIKE 'Mock headline %'"];
     const params: any[] = [];
 
     if (input.country) {
@@ -108,7 +108,7 @@ export async function fetchStoredNewsPage(input: {
     const res = await pool.query(sql, params);
     return (res.rows || [])
       .map((r: any) => r.raw_json as NewsItem)
-      .filter(Boolean);
+      .filter((row) => row && row.source_id !== 'mock' && !/^Mock headline\s+\d+/i.test(String(row.title || '')));
   } catch {
     return [];
   }
