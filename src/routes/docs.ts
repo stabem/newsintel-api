@@ -30,63 +30,63 @@ const endpointDocs: EndpointDoc[] = [
   },
   {
     method: 'GET',
-    path: '/news/search',
+    path: '/v1/news/search',
     auth: 'Bearer API key',
     purpose: 'Main ranked feed endpoint (supports pagination + language filters).',
     query: ['limit:number', 'page:number', 'lang:string csv', 'country:string', 'topics:string csv'],
     response: ['success:boolean', 'count:number', 'quality:object', 'items:NewsItem[]'],
     sample:
       `curl -s -H "Authorization: Bearer <API_KEY>" \\
-  "https://newsintelapi.com/news/search?limit=24&page=1&lang=pt,en"`,
+  "https://newsintelapi.com/v1/news/search?limit=24&page=1&lang=pt,en"`,
   },
   {
     method: 'GET',
-    path: '/briefing',
+    path: '/v1/briefing',
     auth: 'Bearer API key',
     purpose: 'Generates briefing payload or digest for end-user and agent usage.',
     query: ['format: json|digest', 'for_agent:1', 'country', 'topics', 'bias', 'since_hours', 'limit'],
     response: ['success:boolean', 'status:string', 'sections:object', 'digest_markdown?:string'],
     sample:
       `curl -s -H "Authorization: Bearer <API_KEY>" \\
-  "https://newsintelapi.com/briefing?format=digest&country=BR"`,
+  "https://newsintelapi.com/v1/briefing?format=digest&country=BR"`,
   },
   {
     method: 'GET',
-    path: '/briefing/agent',
+    path: '/v1/briefing/agent',
     auth: 'Bearer API key',
     purpose: 'Agent-optimized contract payload for automated workflows.',
     response: ['success:boolean', 'agent_contract:object', 'sections:object'],
-    sample: `curl -s -H "Authorization: Bearer <API_KEY>" "https://newsintelapi.com/briefing/agent"`,
+    sample: `curl -s -H "Authorization: Bearer <API_KEY>" "https://newsintelapi.com/v1/briefing/agent"`,
   },
   {
     method: 'POST',
-    path: '/profile/sync',
+    path: '/v1/profile/sync',
     auth: 'Bearer API key',
     purpose: 'Triggers profile sync from manual/x-browser/x-api modes.',
     body: ['mode: manual|x-browser|x-api', 'free_text?: string', 'x_username?: string'],
     response: ['success:boolean', 'sync_job_id:string', 'status:string'],
     sample:
       `curl -s -X POST -H "Authorization: Bearer <API_KEY>" -H "content-type: application/json" \\
-  -d '{"mode":"manual","free_text":"crypto macro AI"}' https://newsintelapi.com/profile/sync`,
+  -d '{"mode":"manual","free_text":"crypto macro AI"}' https://newsintelapi.com/v1/profile/sync`,
   },
   {
     method: 'GET',
-    path: '/sources',
+    path: '/v1/sources',
     auth: 'Bearer API key',
     purpose: 'Lists source registry used in ranking and ingestion.',
     response: ['success:boolean', 'count:number', 'sources:Source[]'],
-    sample: `curl -s -H "Authorization: Bearer <API_KEY>" https://newsintelapi.com/sources`,
+    sample: `curl -s -H "Authorization: Bearer <API_KEY>" https://newsintelapi.com/v1/sources`,
   },
   {
     method: 'POST',
-    path: '/oauth/x/start',
+    path: '/v1/oauth/x/start',
     auth: 'None',
     purpose: 'Starts X OAuth PKCE flow for self-serve onboarding.',
     body: ['redirect_uri:string', 'workspace_id?:string'],
     response: ['success:boolean', 'authorize_url:string'],
     sample:
       `curl -s -X POST -H "content-type: application/json" \\
-  -d '{"redirect_uri":"https://newsintelapi.com/oauth/x/callback"}' https://newsintelapi.com/oauth/x/start`,
+  -d '{"redirect_uri":"https://newsintelapi.com/v1/oauth/x/callback"}' https://newsintelapi.com/v1/oauth/x/start`,
   },
   {
     method: 'GET',

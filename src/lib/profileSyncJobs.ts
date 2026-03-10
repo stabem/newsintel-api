@@ -223,7 +223,7 @@ export async function getProfileSyncJob(syncJobId: string) {
       [syncJobId],
     );
     if (res.rows[0]) {
-      const row = res.rows[0] as any;
+      const row = res.rows[0] as InMemoryProfileSyncJob;
       return {
         ...row,
         completed_at: row.finished_at || null,
@@ -253,7 +253,7 @@ export async function listProfileSyncJobs(userKey: string, limit = 20) {
       [userKey, bounded],
     );
     if (res.rows.length > 0) {
-      return res.rows.map((row: any) => ({
+      return res.rows.map((row: InMemoryProfileSyncJob) => ({
         ...row,
         completed_at: row.finished_at || null,
       }));

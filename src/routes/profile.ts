@@ -13,8 +13,41 @@ import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
 import { getProfile, syncProfile } from '../services/profileProvider';
 import { incSyncFailures, observeSyncDuration } from '../lib/metrics';
 
+const profileSyncBodySchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      mode: { type: 'string', maxLength: 50 },
+      x_username: { type: 'string', maxLength: 200 },
+      free_text: { type: 'string', maxLength: 2000 },
+    },
+  },
+} as const;
+
+const profileSyncListQuerySchema = {
+  querystring: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      limit: { type: 'string', pattern: '^[0-9]+$' },
+    },
+  },
+} as const;
+
+const profileSyncJobParamsSchema = {
+  params: {
+    type: 'object',
+    required: ['syncJobId'],
+    additionalProperties: false,
+    properties: {
+      syncJobId: { type: 'string', minLength: 1 },
+    },
+  },
+} as const;
+
 export async function profileRoutes(app: FastifyInstance) {
-  app.post('/profile/sync', { preHandler: bearerAuth }, async (request, reply) => {
+  app.post('/profile/sync', { preHandler: bearerAuth, schema: profileSyncBodySchema }, async (request, reply) => {
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
     const body = (request.body || {}) as Record<string, string | undefined>;
@@ -116,7 +149,7 @@ export async function profileRoutes(app: FastifyInstance) {
     }
   });
 
-  app.get('/profile/sync/:syncJobId', { preHandler: bearerAuth }, async (request, reply) => {
+  app.get('/profile/sync/:syncJobId', { preHandler: bearerAuth, schema: profileSyncJobParamsSchema }, async (request, reply) => {
     await reconcileProfileSyncJobsFromQueue();
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
@@ -134,7 +167,7 @@ export async function profileRoutes(app: FastifyInstance) {
     return { success: true, workspace_id: workspaceId, job };
   });
 
-  app.get('/profile/sync', { preHandler: bearerAuth }, async (request) => {
+  app.get('/profile/sync', { preHandler: bearerAuth, schema: profileSyncListQuerySchema }, async (request) => {
     await reconcileProfileSyncJobsFromQueue();
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);

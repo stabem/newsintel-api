@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { FastifyInstance } from 'fastify';
 import { config } from '../config';
+import { getRedis } from '../lib/cache';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
 import { userKeyFromAuth, userKeyFromXIdentity } from '../lib/userKey';
 import { upsertXOAuthTokens } from '../lib/xOAuthTokens';
@@ -13,7 +14,46 @@ type PendingState = {
   createdAt: number;
 };
 
+/* In-memory fallback when Redis is unavailable */
 const pendingStates = new Map<string, PendingState>();
+
+const OAUTH_STATE_PREFIX = 'oauth:state:';
+const OAUTH_STATE_TTL_SEC = 600;
+
+async function storeState(state: string, entry: PendingState): Promise<void> {
+  try {
+    const redis = getRedis();
+    await redis.set(
+      `${OAUTH_STATE_PREFIX}${state}`,
+      JSON.stringify(entry),
+      'EX',
+      OAUTH_STATE_TTL_SEC,
+    );
+    return;
+  } catch {
+    /* Redis unavailable — fall back to in-memory */
+  }
+  pendingStates.set(state, entry);
+}
+
+async function consumeState(state: string): Promise<PendingState | null> {
+  try {
+    const redis = getRedis();
+    const key = `${OAUTH_STATE_PREFIX}${state}`;
+    const raw = await redis.get(key);
+    if (raw) {
+      await redis.del(key);
+      return JSON.parse(raw) as PendingState;
+    }
+    /* Key not found in Redis — could have been stored in-memory (mixed mode) */
+  } catch {
+    /* Redis unavailable — fall back to in-memory */
+  }
+
+  const entry = pendingStates.get(state) ?? null;
+  if (entry) pendingStates.delete(state);
+  return entry;
+}
 
 type TokenExchangeResult = {
   access_token: string;
@@ -119,7 +159,8 @@ function getUserInfoFetcher(): UserInfoFetcher {
 
     if (!res.ok) throw new Error(`userinfo_fetch_failed:${res.status}`);
 
-    const json = (await res.json()) as any;
+    type XUserMeResponse = { data?: { id?: string; username?: string; name?: string } };
+    const json = (await res.json()) as XUserMeResponse;
     const data = json?.data || {};
     const id = String(data.id || '').trim();
     if (!id) throw new Error('userinfo_missing_id');
@@ -248,8 +289,31 @@ export function setOAuthUserInfoFetcherForTests(fn: UserInfoFetcher | null) {
   userInfoFetcher = fn;
 }
 
+const oauthStartBodySchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      redirect_uri: { type: 'string', maxLength: 2000 },
+      workspace_id: { type: 'string', maxLength: 100 },
+    },
+  },
+} as const;
+
+const oauthCallbackQuerySchema = {
+  querystring: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      state: { type: 'string', maxLength: 500 },
+      code: { type: 'string', maxLength: 2000 },
+      error: { type: 'string', maxLength: 200 },
+    },
+  },
+} as const;
+
 export async function oauthRoutes(app: FastifyInstance) {
-  app.post('/oauth/x/start', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (request, reply) => {
+  app.post('/oauth/x/start', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } }, schema: oauthStartBodySchema }, async (request, reply) => {
     if (!config.xOAuthClientId) return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
 
     const body = (request.body || {}) as { redirect_uri?: string; workspace_id?: string };
@@ -260,22 +324,11 @@ export async function oauthRoutes(app: FastifyInstance) {
 
     purgeExpiredStates(config.oauthStateTtlSec * 1000);
 
-    // Cap pendingStates to prevent unbounded memory growth
-    if (pendingStates.size > 10_000) {
-      console.warn(`[oauth] pendingStates exceeded 10k entries (${pendingStates.size}), evicting oldest 1000`);
-      let evicted = 0;
-      for (const key of pendingStates.keys()) {
-        if (evicted >= 1000) break;
-        pendingStates.delete(key);
-        evicted++;
-      }
-    }
-
     const state = base64Url(randomBytes(24));
     const codeVerifier = base64Url(randomBytes(64));
     const codeChallenge = codeChallengeFromVerifier(codeVerifier);
 
-    pendingStates.set(state, {
+    await storeState(state, {
       state,
       codeVerifier,
       redirectUri,
@@ -295,7 +348,7 @@ export async function oauthRoutes(app: FastifyInstance) {
     return { success: true, provider: 'x', authorize_url: authUrl.toString(), state };
   });
 
-  app.get('/oauth/x/callback', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
+  app.get('/oauth/x/callback', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, schema: oauthCallbackQuerySchema }, async (request, reply) => {
     const query = (request.query || {}) as Record<string, string | undefined>;
     const state = (query.state || '').trim();
     const code = (query.code || '').trim();
@@ -304,12 +357,10 @@ export async function oauthRoutes(app: FastifyInstance) {
       return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing state parameter.'));
     }
 
-    const pending = pendingStates.get(state);
+    const pending = await consumeState(state);
     if (!pending) {
       return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Invalid or already used OAuth state.'));
     }
-
-    pendingStates.delete(state);
 
     if (Date.now() - pending.createdAt > config.oauthStateTtlSec * 1000) {
       return reply.code(400).type('text/html; charset=utf-8').send(errorPage('OAuth state expired. Please try again.'));

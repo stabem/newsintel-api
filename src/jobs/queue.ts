@@ -1,19 +1,13 @@
-import * as PgBossModule from 'pg-boss';
+import { PgBoss } from 'pg-boss';
 import { config } from '../config';
 
-let boss: any = null;
+let boss: PgBoss | null = null;
 
 export async function getBoss() {
   if (!config.databaseUrl) return null;
   if (!boss) {
-    const PgBossCtor: any =
-      (PgBossModule as any).PgBoss || (PgBossModule as any).default || PgBossModule;
-    boss = new PgBossCtor({
+    boss = new PgBoss({
       connectionString: config.databaseUrl,
-      retentionDays: 7,
-      archiveCompletedAfterSeconds: 86_400,
-      deleteAfterDays: 14,
-      expireInMinutes: 15,
     });
     boss.on('error', (err: unknown) => {
       // eslint-disable-next-line no-console

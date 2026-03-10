@@ -36,7 +36,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
 
     const created = await inject({
       method: 'POST',
-      url: '/keys',
+      url: '/v1/keys',
       token: BOOTSTRAP_TOKEN,
       payload: { name: 'self-service-e2e-key' },
     });
@@ -55,7 +55,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
 
     const withGeneratedKey = await inject({
       method: 'GET',
-      url: '/profile',
+      url: '/v1/profile',
       token: generatedKey,
     });
 
@@ -67,7 +67,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
 
     const sync = await inject({
       method: 'POST',
-      url: '/profile/sync',
+      url: '/v1/profile/sync',
       token: generatedKey,
       payload: {
         mode: 'manual',
@@ -84,7 +84,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
     assert.equal(syncBody.note, 'queue_disabled_test_mode');
     assert.equal(syncBody.execution?.status, 'completed');
 
-    const profileAfterSync = await inject({ method: 'GET', url: '/profile', token: generatedKey });
+    const profileAfterSync = await inject({ method: 'GET', url: '/v1/profile', token: generatedKey });
     assert.equal(profileAfterSync.statusCode, 200);
     const profileBody = profileAfterSync.json();
     assert.equal(profileBody.success, true);
@@ -92,7 +92,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
 
     const briefing = await inject({
       method: 'GET',
-      url: '/briefing/agent?limit=6',
+      url: '/v1/briefing/agent?limit=6',
       token: generatedKey,
     });
 
@@ -104,7 +104,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
 
     const invalidKey = await inject({
       method: 'GET',
-      url: '/profile',
+      url: '/v1/profile',
       token: 'ni_live_deadbeefdeadbeef_invalidsecret',
     });
 
@@ -113,7 +113,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
 
     const revoked = await inject({
       method: 'POST',
-      url: `/keys/${generatedKeyId}/revoke`,
+      url: `/v1/keys/${generatedKeyId}/revoke`,
       token: BOOTSTRAP_TOKEN,
     });
 
@@ -124,7 +124,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
 
     const revokedKeyAccess = await inject({
       method: 'GET',
-      url: '/profile',
+      url: '/v1/profile',
       token: generatedKey,
     });
 

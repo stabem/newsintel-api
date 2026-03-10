@@ -12,6 +12,49 @@
       }
     },
     "schemas": {
+      "ComponentReadiness": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "latency_ms": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "up",
+              "down",
+              "skipped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "latency_ms"
+        ],
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "type": "number"
+          },
+          "success": {
+            "enum": [
+              false
+            ],
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "NewsItemCard": {
         "properties": {
           "bias_label": {
@@ -110,11 +153,56 @@
           "focus_score"
         ],
         "type": "object"
+      },
+      "NewsSearchItem": {
+        "description": "Simplified news item returned by /news/search",
+        "properties": {
+          "country": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image_url": {
+            "nullable": true,
+            "type": "string"
+          },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "summary": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
       "bearerAuth": {
         "bearerFormat": "API key",
+        "description": "API key obtained via OAuth flow or /keys endpoint",
         "scheme": "bearer",
         "type": "http"
       }
@@ -127,10 +215,307 @@
   },
   "openapi": "3.0.3",
   "paths": {
-    "/briefing": {
+    "/docs": {
+      "get": {
+        "operationId": "getDocs",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Documentation HTML page"
+          }
+        },
+        "summary": "Interactive API documentation page (HTML)",
+        "tags": [
+          "Docs"
+        ]
+      }
+    },
+    "/favicon.ico": {
+      "get": {
+        "operationId": "getFavicon",
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        },
+        "summary": "Favicon (empty 204)",
+        "tags": [
+          "Portal"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "getHealthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "now": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "service": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "ok"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "service",
+                        "now"
+                      ],
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Service is alive"
+          }
+        },
+        "summary": "Liveness health check",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/legal/privacy": {
+      "get": {
+        "operationId": "getLegalPrivacy",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Privacy policy HTML"
+          }
+        },
+        "summary": "Privacy policy page (HTML)",
+        "tags": [
+          "Legal"
+        ]
+      }
+    },
+    "/legal/terms": {
+      "get": {
+        "operationId": "getLegalTerms",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Terms of service HTML"
+          }
+        },
+        "summary": "Terms of service page (HTML)",
+        "tags": [
+          "Legal"
+        ]
+      }
+    },
+    "/portal": {
+      "get": {
+        "operationId": "getPortal",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Portal HTML page"
+          }
+        },
+        "summary": "Web portal dashboard (HTML)",
+        "tags": [
+          "Portal"
+        ]
+      }
+    },
+    "/portal.js": {
+      "get": {
+        "operationId": "getPortalJs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "JavaScript file"
+          }
+        },
+        "summary": "Portal client-side JavaScript bundle",
+        "tags": [
+          "Portal"
+        ]
+      }
+    },
+    "/privacy": {
+      "get": {
+        "operationId": "redirectPrivacy",
+        "responses": {
+          "302": {
+            "description": "Redirect to /legal/privacy"
+          }
+        },
+        "summary": "Redirect to /legal/privacy",
+        "tags": [
+          "Legal"
+        ]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "description": "Returns component-level detail when a bearer token is provided. Without auth, only aggregate status is returned.",
+        "operationId": "getReadyz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "checks": {
+                          "properties": {
+                            "db": {
+                              "$ref": "#/components/schemas/ComponentReadiness"
+                            },
+                            "queue": {
+                              "$ref": "#/components/schemas/ComponentReadiness"
+                            },
+                            "redis": {
+                              "$ref": "#/components/schemas/ComponentReadiness"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "ready",
+                            "not_ready"
+                          ],
+                          "type": "string"
+                        },
+                        "timestamp": {
+                          "format": "date-time",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "timestamp"
+                      ],
+                      "type": "object"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "All dependencies ready"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One or more dependencies not ready"
+          }
+        },
+        "summary": "Readiness check for db/redis/queue dependencies",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/terms": {
+      "get": {
+        "operationId": "redirectTerms",
+        "responses": {
+          "302": {
+            "description": "Redirect to /legal/terms"
+          }
+        },
+        "summary": "Redirect to /legal/terms",
+        "tags": [
+          "Legal"
+        ]
+      }
+    },
+    "/v1/briefing": {
       "get": {
         "description": "Applies source-quality gate (reliability_score >= BRIEFING_SOURCE_MIN_RELIABILITY) and bias-diversity gate for configured BRIEFING_BIAS_TARGETS (default: left/center/right). In strict mode (BRIEFING_BIAS_STRICT=true), unmet targets return degraded payload with explicit meta.stale_reason/meta.note and gate diagnostics in meta.gates.",
+        "operationId": "getBriefing",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          },
           {
             "in": "query",
             "name": "country",
@@ -286,14 +671,82 @@
               }
             },
             "description": "Briefing payload"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
-        "summary": "Generate briefing payload/digest"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Generate briefing payload/digest",
+        "tags": [
+          "Briefing"
+        ]
       }
     },
-    "/briefing/agent": {
+    "/v1/briefing/agent": {
       "get": {
         "description": "Uses the same quality/diversity briefing gates as /briefing and exposes gate diagnostics in meta.gates/meta.note.",
+        "operationId": "getBriefingAgent",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -339,13 +792,81 @@
               }
             },
             "description": "Agent-ready briefing payload"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
-        "summary": "Agent-optimized digest (Secretaria contract)"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Agent-optimized digest (Secretaria contract)",
+        "tags": [
+          "Briefing"
+        ]
       }
     },
-    "/briefing/feedback": {
+    "/v1/briefing/feedback": {
       "post": {
+        "operationId": "postBriefingFeedback",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -439,18 +960,81 @@
               }
             },
             "description": "Accepted with degraded async path"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid request payload"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
           }
         },
-        "summary": "Store user feedback for ranking loop"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Store user feedback for ranking loop",
+        "tags": [
+          "Briefing"
+        ]
       }
     },
-    "/healthz": {
-      "get": {
-        "summary": "Liveness health check"
-      }
-    },
-    "/hooks/trigger-sync": {
+    "/v1/hooks/trigger-sync": {
       "post": {
+        "operationId": "triggerSync",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -540,28 +1124,185 @@
             "description": "Accepted for async processing"
           },
           "400": {
-            "description": "Invalid payload"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid request payload"
           },
           "401": {
-            "description": "Missing/invalid bearer token"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
           }
         },
-        "summary": "Trigger on-demand profile sync via async queue"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Trigger on-demand profile sync via async queue",
+        "tags": [
+          "Hooks"
+        ]
       }
     },
-    "/keys": {
+    "/v1/keys": {
       "get": {
+        "operationId": "listKeys",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "keys": {
+                      "items": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "count",
+                    "keys"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": "Metadata list (no plaintext secrets)"
           },
           "401": {
-            "description": "Missing/invalid bearer token"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
-        "summary": "List dynamic API key metadata for authenticated workspace/user"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List dynamic API key metadata for authenticated workspace/user",
+        "tags": [
+          "Keys"
+        ]
       },
       "post": {
+        "operationId": "createKey",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -580,17 +1321,105 @@
         },
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "key": {
+                      "description": "Plaintext key (shown only once)",
+                      "type": "string"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "key",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": "Key provisioned"
           },
           "401": {
-            "description": "Missing/invalid bearer token"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
-        "summary": "Provision a new dynamic API key (plaintext shown only once)"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Provision a new dynamic API key (plaintext shown only once)",
+        "tags": [
+          "Keys"
+        ]
       }
     },
-    "/keys/{id}/revoke": {
-      "post": {
+    "/v1/keys/{id}": {
+      "delete": {
+        "operationId": "deleteKey",
         "parameters": [
           {
             "in": "path",
@@ -599,28 +1428,272 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/workspaceId"
           }
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "key": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "key"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": "Key revoked"
           },
           "400": {
-            "description": "Invalid id"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid request payload"
           },
           "401": {
-            "description": "Missing/invalid bearer token"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Key not found or already revoked"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete (revoke) one dynamic API key",
+        "tags": [
+          "Keys"
+        ]
+      }
+    },
+    "/v1/keys/{id}/revoke": {
+      "post": {
+        "deprecated": true,
+        "operationId": "revokeKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "key": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "key"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Key revoked"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid request payload"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
             "description": "Key not found"
           }
         },
-        "summary": "Revoke one dynamic API key"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Revoke one dynamic API key (deprecated, use DELETE /keys/{id})",
+        "tags": [
+          "Keys"
+        ]
       }
     },
-    "/metrics": {
+    "/v1/metrics": {
       "get": {
         "description": "Open scrape endpoint exposing text/plain metrics in Prometheus format (version 0.0.4). Intended for internal/VPC scraping via network controls. Workspace label cardinality is bounded and over-limit values are collapsed to __overflow.",
+        "operationId": "getMetrics",
         "responses": {
           "200": {
             "content": {
@@ -631,56 +1704,242 @@
               }
             },
             "description": "Prometheus text exposition"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
           }
         },
-        "summary": "Prometheus metrics exposition for briefing and sync observability"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Prometheus metrics exposition for briefing and sync observability",
+        "tags": [
+          "Metrics"
+        ]
       }
     },
-    "/news/search": {
+    "/v1/news/search": {
       "get": {
+        "description": "Main ranked feed endpoint supporting pagination, language, country, topic, and bias filters. Applies profile-aware ranking, trending boost, and story clustering.",
+        "operationId": "searchNews",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 5,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Country code (e.g. BR, US)",
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated topic list",
+            "in": "query",
+            "name": "topics",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated bias labels",
+            "in": "query",
+            "name": "bias",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only items published within N hours",
+            "in": "query",
+            "name": "since_hours",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "description": "Comma-separated language codes (e.g. pt,en)",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
-                    "count": {
-                      "type": "number"
-                    },
                     "items": {
                       "items": {
-                        "$ref": "#/components/schemas/NewsItemCard"
+                        "$ref": "#/components/schemas/NewsSearchItem"
                       },
                       "type": "array"
+                    },
+                    "pagination": {
+                      "properties": {
+                        "count": {
+                          "type": "number"
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        },
+                        "limit": {
+                          "type": "number"
+                        },
+                        "offset": {
+                          "type": "number"
+                        },
+                        "page": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "offset",
+                        "has_more",
+                        "count"
+                      ],
+                      "type": "object"
                     },
                     "success": {
                       "enum": [
                         true
                       ],
                       "type": "boolean"
-                    },
-                    "total_sources_queried": {
-                      "type": "number"
                     }
                   },
                   "required": [
                     "success",
-                    "count",
-                    "total_sources_queried",
-                    "items"
+                    "items",
+                    "pagination"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "Search payload for dashboard cards"
+            "description": "Paginated news items with ranking metadata"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
-        "summary": "Search news with filters"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Search news with filters",
+        "tags": [
+          "News"
+        ]
       }
     },
-    "/oauth/x/callback": {
+    "/v1/oauth/x/callback": {
       "get": {
+        "operationId": "callbackOAuthX",
         "parameters": [
           {
             "in": "query",
@@ -701,23 +1960,48 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "description": "HTML success page with plaintext key (shown once)"
           },
           "400": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "description": "Missing/invalid/expired/replayed state or missing code"
           },
           "429": {
             "description": "Rate limited"
           },
           "502": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "description": "Provider exchange/userinfo failure"
           }
         },
-        "summary": "Handle X callback, derive stable identity, rotate/provision API key and show plaintext once in success page"
+        "summary": "Handle X callback, derive stable identity, rotate/provision API key and show plaintext once in success page",
+        "tags": [
+          "OAuth"
+        ]
       }
     },
-    "/oauth/x/start": {
+    "/v1/oauth/x/start": {
       "post": {
+        "operationId": "startOAuthX",
         "requestBody": {
           "content": {
             "application/json": {
@@ -738,36 +2022,656 @@
         },
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "authorize_url": {
+                      "format": "uri",
+                      "type": "string"
+                    },
+                    "provider": {
+                      "enum": [
+                        "x"
+                      ],
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "provider",
+                    "authorize_url",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": "OAuth flow started"
           },
           "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
             "description": "Missing redirect URI"
           },
           "429": {
             "description": "Rate limited"
           },
           "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
             "description": "OAuth client not configured"
           }
         },
-        "summary": "Public self-serve start for X OAuth2 PKCE (no bearer bootstrap required)"
+        "summary": "Public self-serve start for X OAuth2 PKCE (no bearer bootstrap required)",
+        "tags": [
+          "OAuth"
+        ]
       }
     },
-    "/ops/status": {
+    "/v1/ops/feed-quality": {
       "get": {
-        "summary": "Operational status of db/redis/queue/providers"
+        "description": "Requires both bearer auth and x-ops-admin-key header.",
+        "operationId": "getOpsFeedQuality",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          },
+          {
+            "description": "Admin key for ops endpoints",
+            "in": "header",
+            "name": "x-ops-admin-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "quality": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "workspace_id",
+                    "quality"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Feed quality snapshot"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Forbidden - invalid or missing ops admin key"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Feed quality metrics for the current workspace",
+        "tags": [
+          "Ops"
+        ]
       }
     },
-    "/profile": {
+    "/v1/ops/status": {
       "get": {
-        "summary": "Get normalized user profile"
+        "description": "Requires both bearer auth and x-ops-admin-key header.",
+        "operationId": "getOpsStatus",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          },
+          {
+            "description": "Admin key for ops endpoints",
+            "in": "header",
+            "name": "x-ops-admin-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "note": {
+                      "type": "string"
+                    },
+                    "now": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "providers": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "services": {
+                      "properties": {
+                        "db": {
+                          "enum": [
+                            "up",
+                            "down"
+                          ],
+                          "type": "string"
+                        },
+                        "queue": {
+                          "enum": [
+                            "up",
+                            "down"
+                          ],
+                          "type": "string"
+                        },
+                        "redis": {
+                          "enum": [
+                            "up",
+                            "down"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "now",
+                    "services"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Operational status"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Forbidden - invalid or missing ops admin key"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Operational status of db/redis/queue/providers",
+        "tags": [
+          "Ops"
+        ]
       }
     },
-    "/profile/sync": {
+    "/v1/profile": {
       "get": {
-        "summary": "List recent profile sync jobs for current user"
+        "operationId": "getProfile",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "profile": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "schema_version": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "schema_version",
+                    "workspace_id",
+                    "profile"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "User profile"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get normalized user profile",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/v1/profile/sync": {
+      "get": {
+        "operationId": "listProfileSyncJobs",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          },
+          {
+            "description": "Max jobs to return",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "jobs": {
+                      "items": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "workspace_id",
+                    "count",
+                    "jobs"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Sync job list"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List recent profile sync jobs for current user",
+        "tags": [
+          "Profile"
+        ]
       },
       "post": {
+        "operationId": "syncProfile",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/workspaceId"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -793,11 +2697,152 @@
             }
           }
         },
-        "summary": "Sync profile (manual/x-browser) and enqueue refresh job"
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "accepted": {
+                      "type": "boolean"
+                    },
+                    "execution": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "job_id": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "note": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "profile": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "sync_job_id": {
+                      "type": "string"
+                    },
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "accepted",
+                    "workspace_id",
+                    "sync_job_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Sync completed or queued"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid request payload"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sync profile (manual/x-browser/x-api) and enqueue refresh job",
+        "tags": [
+          "Profile"
+        ]
       }
     },
-    "/profile/sync/{syncJobId}": {
+    "/v1/profile/sync/{syncJobId}": {
       "get": {
+        "operationId": "getProfileSyncJob",
         "parameters": [
           {
             "in": "path",
@@ -806,18 +2851,165 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/workspaceId"
           }
         ],
-        "summary": "Get one profile sync job status"
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "job": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "workspace_id",
+                    "job"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Sync job detail"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Forbidden - job belongs to another user"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Sync job not found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get one profile sync job status",
+        "tags": [
+          "Profile"
+        ]
       }
     },
-    "/readyz": {
+    "/v1/sources": {
       "get": {
-        "summary": "Readiness check for db/redis/queue dependencies"
-      }
-    },
-    "/sources": {
-      "get": {
+        "operationId": "listSources",
         "responses": {
           "200": {
             "content": {
@@ -901,15 +3093,131 @@
               }
             },
             "description": "Source registry payload"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number"
+                    },
+                    "success": {
+                      "enum": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
-        "summary": "List current source registry"
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List current source registry",
+        "tags": [
+          "Sources"
+        ]
       }
     }
   },
   "servers": [
     {
       "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Service health and readiness checks",
+      "name": "Health"
+    },
+    {
+      "description": "News search and feed endpoints",
+      "name": "News"
+    },
+    {
+      "description": "Briefing generation and feedback",
+      "name": "Briefing"
+    },
+    {
+      "description": "User profile and sync management",
+      "name": "Profile"
+    },
+    {
+      "description": "Source registry",
+      "name": "Sources"
+    },
+    {
+      "description": "Dynamic API key management",
+      "name": "Keys"
+    },
+    {
+      "description": "X (Twitter) OAuth2 PKCE flow",
+      "name": "OAuth"
+    },
+    {
+      "description": "Webhook-style trigger endpoints",
+      "name": "Hooks"
+    },
+    {
+      "description": "Operational status and diagnostics",
+      "name": "Ops"
+    },
+    {
+      "description": "Prometheus metrics exposition",
+      "name": "Metrics"
+    },
+    {
+      "description": "Web portal and static assets",
+      "name": "Portal"
+    },
+    {
+      "description": "Legal pages (terms, privacy)",
+      "name": "Legal"
+    },
+    {
+      "description": "API documentation",
+      "name": "Docs"
     }
   ]
 }
