@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeBrokenUtf8Text } from './textNormalization';
+import { finalPassPtBrTextCleanup, normalizeBrokenUtf8Text } from './textNormalization';
 
 test('normalizeBrokenUtf8Text corrige padrões comuns de mojibake', () => {
   assert.equal(normalizeBrokenUtf8Text('nÃ£o'), 'não');
@@ -15,4 +15,12 @@ test('normalizeBrokenUtf8Text corrige resíduos com replacement char conhecidos'
 test('normalizeBrokenUtf8Text preserva texto já correto', () => {
   const original = 'Notícia sobre economia e inovação no Brasil';
   assert.equal(normalizeBrokenUtf8Text(original), original);
+});
+
+test('finalPassPtBrTextCleanup corrige resíduos com replacement char sem degradar texto correto', () => {
+  assert.equal(
+    finalPassPtBrTextCleanup('S�o Paulo lidera an�lise de inova��o e sa�de pública'),
+    'São Paulo lidera análise de inovação e saúde pública',
+  );
+  assert.equal(finalPassPtBrTextCleanup('Texto correto sem ruído'), 'Texto correto sem ruído');
 });

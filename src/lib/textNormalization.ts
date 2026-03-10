@@ -15,6 +15,33 @@ const RESIDUAL_PT_BR_FIXES: Array<[RegExp, string]> = [
   [/\bmanh�\b/gi, 'manhã'],
 ];
 
+const FINAL_PASS_PT_BR_FIXES: Array<[RegExp, string]> = [
+  [/\bS�o\b/g, 'São'],
+  [/\bn�o\b/g, 'não'],
+  [/\bpa�s\b/g, 'país'],
+  [/\bAmaz�nia\b/g, 'Amazônia'],
+  [/\bgoverna��o\b/g, 'governação'],
+  [/\bpopula��o\b/g, 'população'],
+  [/\beduca��o\b/g, 'educação'],
+  [/\bsa�de\b/g, 'saúde'],
+  [/\binova��o\b/g, 'inovação'],
+  [/\btecnologia\b/g, 'tecnologia'],
+  [/\bmilh�es\b/g, 'milhões'],
+  [/\bmilh�o\b/g, 'milhão'],
+  [/\bbilh�es\b/g, 'bilhões'],
+  [/\bbilh�o\b/g, 'bilhão'],
+  [/\bpre�o\b/g, 'preço'],
+  [/\bprodu��o\b/g, 'produção'],
+  [/\bavalia��o\b/g, 'avaliação'],
+  [/\brela��o\b/g, 'relação'],
+  [/\bopera��o\b/g, 'operação'],
+  [/\ban�lise\b/g, 'análise'],
+  [/\bpol�tica\b/g, 'política'],
+  [/\bcr�dito\b/g, 'crédito'],
+  [/\bneg�cios\b/g, 'negócios'],
+  [/\beconomia\b/g, 'economia'],
+];
+
 function mojibakeScore(text: string): number {
   if (!text) return 0;
 
@@ -89,10 +116,29 @@ export function normalizeBrokenUtf8Text(input: string): string {
   return mojibakeScore(repaired) <= mojibakeScore(compact) ? repaired : compact;
 }
 
+export function finalPassPtBrTextCleanup(input: string): string {
+  let out = normalizeBrokenUtf8Text(input);
+  if (!out.includes('�')) return out;
+
+  for (const [pattern, replacement] of FINAL_PASS_PT_BR_FIXES) {
+    out = out.replace(pattern, replacement);
+  }
+
+  return out;
+}
+
 export function normalizeNewsItemText(item: NewsItem): NewsItem {
   return {
     ...item,
     title: normalizeBrokenUtf8Text(item.title),
     summary: normalizeBrokenUtf8Text(item.summary),
+  };
+}
+
+export function normalizeNewsItemFinalPass(item: NewsItem): NewsItem {
+  return {
+    ...item,
+    title: finalPassPtBrTextCleanup(item.title),
+    summary: finalPassPtBrTextCleanup(item.summary),
   };
 }

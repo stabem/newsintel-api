@@ -81,6 +81,9 @@ export const config = {
   briefingSourceMinReliability: Number(process.env.BRIEFING_SOURCE_MIN_RELIABILITY || 0.7),
   briefingBiasTargets: parseBiasTargets(process.env.BRIEFING_BIAS_TARGETS || 'left,center,right'),
   briefingBiasStrict: process.env.BRIEFING_BIAS_STRICT === 'true',
+  imageEnrichmentTimeoutMs: Math.max(200, Number(process.env.IMAGE_ENRICHMENT_TIMEOUT_MS || 1200)),
+  imageEnrichmentMaxItemsPerResponse: Math.max(0, Number(process.env.IMAGE_ENRICHMENT_MAX_ITEMS_PER_RESPONSE || 6)),
+  imageEnrichmentCacheTtlSec: Math.max(30, Number(process.env.IMAGE_ENRICHMENT_CACHE_TTL_SEC || 900)),
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX || 120),
   rateLimitWindowSec: Number(process.env.RATE_LIMIT_WINDOW_SEC || 60),
   disableRemoteFetch:

@@ -1,7 +1,7 @@
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
 import { incBriefingGenerated, observeBriefingLatency, trackBriefingCacheLookup } from '../lib/metrics';
-import { normalizeBrokenUtf8Text, normalizeNewsItemText } from '../lib/textNormalization';
+import { normalizeBrokenUtf8Text, normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
 import { persistNewsItems } from '../lib/newsStore';
 import { getFeedbackBoost } from '../lib/feedbackModel';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../lib/newsUtils';
 import { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types/news';
 import { fetchNewsBatch } from './newsProviders';
+import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 
 type TargetBias = 'left' | 'center' | 'right';
 
@@ -152,10 +153,10 @@ function normalizeBriefingSections(payload: BriefingEnvelope): BriefingEnvelope 
   return {
     ...payload,
     sections: {
-      breaking: payload.sections.breaking.map(normalizeNewsItemText),
-      local: payload.sections.local.map(normalizeNewsItemText),
-      world: payload.sections.world.map(normalizeNewsItemText),
-      topics: payload.sections.topics.map(normalizeNewsItemText),
+      breaking: payload.sections.breaking.map(normalizeNewsItemText).map(normalizeNewsItemFinalPass),
+      local: payload.sections.local.map(normalizeNewsItemText).map(normalizeNewsItemFinalPass),
+      world: payload.sections.world.map(normalizeNewsItemText).map(normalizeNewsItemFinalPass),
+      topics: payload.sections.topics.map(normalizeNewsItemText).map(normalizeNewsItemFinalPass),
     },
   };
 }
@@ -288,7 +289,9 @@ export async function generateBriefing(
     );
 
     const gateResult = applyBriefingGates(boostedItems, filters.limit);
-    items = gateResult.items.map(normalizeNewsItemText).map(withDashboardCardSignals);
+    const normalizedItems = gateResult.items.map(normalizeNewsItemText).map(normalizeNewsItemFinalPass);
+    const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
+    items = enrichedItems.map(withDashboardCardSignals);
 
     const breaking = items.filter((i) => hoursSince(i.published_at) <= 6).slice(0, 5);
     const local = items.filter((i) => i.section === 'local').slice(0, 8);
