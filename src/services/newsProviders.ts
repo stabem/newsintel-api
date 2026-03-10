@@ -166,13 +166,42 @@ function makeItem(args: {
   });
 }
 
+function replacementCharCount(text: string): number {
+  return (text.match(/�/g) || []).length;
+}
+
+async function parseRssWithEncodingFallback(url: string) {
+  const res = await fetch(url, {
+    headers: {
+      'user-agent': 'newsintel-api/1.0',
+      accept: 'application/rss+xml, application/xml, text/xml;q=0.9,*/*;q=0.8',
+    },
+  });
+
+  if (!res.ok) throw new Error(`rss_fetch_failed:${res.status}`);
+
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const utf8 = bytes.toString('utf8');
+  const latin1 = bytes.toString('latin1');
+
+  const head = utf8.slice(0, 240).toLowerCase();
+  const hintsLatin = /encoding=["'](iso-8859-1|windows-1252|latin1)/i.test(head);
+
+  let chosen = utf8;
+  if (hintsLatin || replacementCharCount(latin1) < replacementCharCount(utf8)) {
+    chosen = latin1;
+  }
+
+  return rssParser.parseString(chosen);
+}
+
 async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): Promise<NewsItem[]> {
   if (!source.rss_url) return [];
 
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const feed = await rssParser.parseURL(source.rss_url);
+      const feed = await parseRssWithEncodingFallback(source.rss_url);
       const items = (feed.items || []).slice(0, perSourceLimit);
       const mapped = items
         .filter((it) => Boolean(it.link) && Boolean(it.title))
