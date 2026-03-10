@@ -393,8 +393,14 @@ Linting:
 
 ## Contributing
 
-Please read:
-- [`CONTRIBUTING.md`](./CONTRIBUTING.md)
+Start with [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the full first-contribution playbook:
+- fast local setup
+- test-location matrix + subset commands
+- issue triage/labels/priority flow
+- PR checklist aligned with CI gates
+- short walkthrough for `good first issue`
+
+Also read:
 - [`docs/architecture.md`](./docs/architecture.md)
 - [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
 - [`SECURITY.md`](./SECURITY.md)
@@ -403,16 +409,17 @@ Please read:
 Quick flow:
 1. Fork and create a feature branch.
 2. Keep changes scoped and include/update tests when behavior changes.
-3. Run:
+3. Run CI-equivalent checks locally:
 
 ```bash
+npm run typecheck
 npm test
 npm run build
 ```
 
 4. Ensure migrations are added for schema changes.
 5. For every new/changed endpoint, include E2E coverage and keep docs in sync in the same PR.
-6. Open a PR with a clear summary, API impact, and any operational notes.
+6. Open a PR with a clear summary, API impact, and validation evidence.
 
 ## Roadmap / Known Limitations
 
