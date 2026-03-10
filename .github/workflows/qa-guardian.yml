@@ -42,13 +42,25 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          use_sticky_comment: true
+          track_progress: true
           prompt: |
-            QA pass for this PR:
-            - Run `npm test`.
-            - Summarize test result and regression risk in a short PR comment.
-            - If coverage is missing for changed behavior, list the exact missing tests.
-            Keep this concise.
+            You are the QA guard for this PR. Perform a real QA pass.
+
+            Required actions:
+            1) Read the changed files and identify feature/behavior changes.
+            2) Execute `npm test`.
+            3) If behavior changed and coverage is missing, propose exact test cases in PR comment.
+            4) Post a concise QA comment with:
+               - tests executed
+               - result (pass/fail)
+               - top risks
+               - missing tests (if any)
+
+            Do not stay generic.
           claude_args: |
             --model claude-sonnet-4-6
             --max-turns 40
             --dangerously-skip-permissions
+            --allowedTools Read,Glob,Grep,LS,Edit,Write,MultiEdit,Bash(npm test)
+            --disallowedTools TaskOutput,KillTask
