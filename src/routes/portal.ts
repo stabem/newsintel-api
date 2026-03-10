@@ -60,8 +60,7 @@ const html = `<!doctype html>
           </div>
         </div>
         <div class="feed-tabs">
-          <button class="feed-tab active" data-tab="foryou">For you</button>
-          <button class="feed-tab" data-tab="following">Following</button>
+          <button class="feed-tab active" data-tab="foryou">Feed</button>
         </div>
       </header>
       <div id="feedMeta" class="feed-meta"></div>

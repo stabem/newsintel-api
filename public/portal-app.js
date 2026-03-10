@@ -410,15 +410,14 @@
     });
   });
 
-  // Feed tabs
-  document.querySelectorAll('.feed-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.feed-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
+  // Feed tab
+  const feedTab = document.querySelector('.feed-tab');
+  if (feedTab) {
+    feedTab.addEventListener('click', () => {
       setActiveView('dashboard');
       refreshDashboard().catch(() => {});
     });
-  });
+  }
 
   // Search
   if (searchInput) {
