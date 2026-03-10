@@ -58,8 +58,9 @@ const html = `<!doctype html>
       background: transparent;
       font: inherit;
       width: 100%;
+      transition: background-color .18s ease, border-color .18s ease, transform .16s ease;
     }
-    .nav-item:hover { background: #141924; }
+    .nav-item:hover { background: #141924; transform: translateX(1px); }
     .nav-item.active { background:#171f2d; border-color:#2e3a52; color:#fff; }
     .nav-item svg { width:18px; height:18px; opacity: .95; }
 
@@ -95,13 +96,23 @@ const html = `<!doctype html>
       background: #111827;
       color: #f8fafc;
       cursor: pointer;
+      transition: transform .18s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: #41506a;
+      box-shadow: 0 10px 22px rgba(2, 8, 18, .28);
     }
     .btn.primary { background: #fff; color: #111; border-color: transparent; }
+    .btn.primary:hover { background: #f1f5f9; }
     .btn.ghost { background: transparent; }
     .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
     .view { display: none; }
-    .view.active { display: block; }
+    .view.active {
+      display: block;
+      animation: fadeSlideIn .22s ease-out;
+    }
 
     .panel {
       border: 1px solid var(--line);
@@ -281,6 +292,19 @@ const html = `<!doctype html>
       text-align: center;
       background: #0f141d;
     }
+    .status-card {
+      border: 1px dashed #334155;
+      border-radius: 16px;
+      padding: 22px;
+      text-align: center;
+      background: linear-gradient(180deg, #0f141d 0%, #0d1219 100%);
+      display: grid;
+      gap: 8px;
+      justify-items: center;
+    }
+    .status-icon { font-size: 20px; opacity: .95; }
+    .status-title { font-size: 15px; font-weight: 650; color: #e5eaf3; }
+    .status-help { color: var(--muted); font-size: 13px; max-width: 540px; }
 
     .setting-row {
       display: flex;
@@ -292,6 +316,18 @@ const html = `<!doctype html>
       padding: 12px;
       background: #0f141d;
       margin-top: 10px;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: .0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
     }
 
     @media (max-width: 1180px) {
@@ -359,27 +395,27 @@ const html = `<!doctype html>
     <main class="shell main">
       <header class="topbar">
         <div>
-          <div class="title">Portal v2 Dashboard</div>
-          <div class="muted">Hierarquia visual hero / medium / small baseada em focus_score para leitura rápida.</div>
+          <div class="title">NewsIntel Portal</div>
+          <div class="muted">Ranked visual layout (hero, medium, small) based on focus score for fast scanning.</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <div class="quick"><span id="healthDot" class="status-dot"></span><span id="healthText">Checking service...</span></div>
-          <button id="refreshBtn" class="btn">Refresh</button>
+          <button id="refreshBtn" class="btn" aria-label="Refresh feed now">Refresh feed</button>
         </div>
       </header>
 
       <section id="view-connect" class="view active">
         <div class="panel">
-          <h1>Connect with X</h1>
-          <p class="muted">Fluxo self-serve em 1 clique: autorize no X e cache local da API key neste navegador.</p>
+          <h1>Connect your X account</h1>
+          <p class="muted">One quick OAuth step: authorize on X, then keep your API key cached in this browser for faster access.</p>
           <button id="connectX" class="btn primary" aria-label="Connect with X" style="margin-top:10px;">
-            Connect with X
+            Connect with X now
           </button>
           <div class="mini">
-            <div class="mini-card">1) Click connect</div>
-            <div class="mini-card">2) Authorize on X</div>
-            <div class="mini-card">3) Copy your API key</div>
-            <div class="mini-card">4) Explore dashboard / API</div>
+            <div class="mini-card">1) Click <strong>Connect with X now</strong></div>
+            <div class="mini-card">2) Approve access on X</div>
+            <div class="mini-card">3) Copy your local API key</div>
+            <div class="mini-card">4) Refresh and explore your feed</div>
           </div>
         </div>
       </section>
@@ -388,7 +424,7 @@ const html = `<!doctype html>
         <div class="panel">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
             <strong style="font-size:16px; letter-spacing:-0.01em;">News Feed</strong>
-            <span id="feedMeta" class="muted">No data loaded yet</span>
+            <span id="feedMeta" class="muted">Connect with X to load your feed</span>
           </div>
           <div id="dashboardGrid" class="dashboard-grid" aria-live="polite"></div>
         </div>
@@ -400,11 +436,11 @@ const html = `<!doctype html>
           <div id="cachedKeyCard" class="mini-card" style="margin-top:10px; display:none;">
             <div id="cachedKey" style="word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;"></div>
             <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="copyCachedKey" class="btn">Copy key</button>
-              <button id="clearCachedKey" class="btn ghost">Clear</button>
+              <button id="copyCachedKey" class="btn" aria-label="Copy cached API key">Copy API key</button>
+              <button id="clearCachedKey" class="btn ghost" aria-label="Clear cached API key">Clear local key</button>
             </div>
           </div>
-          <p id="noKeyHint" class="muted" style="margin-top:10px;">No local key yet. Use Connect first.</p>
+          <p id="noKeyHint" class="muted" style="margin-top:10px;">No local API key yet. Connect with X first, then return here to copy it.</p>
         </div>
       </section>
 
@@ -421,7 +457,7 @@ const html = `<!doctype html>
           <div class="setting-row">
             <div>
               <div>Preferred source endpoint</div>
-              <div class="muted" style="font-size:12px;">Briefing sections first, /news/search fallback</div>
+              <div class="muted" style="font-size:12px;">Try briefing sections first, then fallback to /news/search</div>
             </div>
             <span class="pill">Auto</span>
           </div>
@@ -460,7 +496,10 @@ const js = `(() => {
 
   function setActiveView(view) {
     document.querySelectorAll('.nav-item').forEach((item) => {
-      item.classList.toggle('active', item.getAttribute('data-view') === view);
+      const active = item.getAttribute('data-view') === view;
+      item.classList.toggle('active', active);
+      if (active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
     });
     document.querySelectorAll('.view').forEach((panel) => panel.classList.remove('active'));
     const panel = document.getElementById('view-' + view);
@@ -515,16 +554,28 @@ const js = `(() => {
       .replace(/'/g, '&#039;');
   }
 
-  function renderStatusCard(message) {
+  function renderStatusCard(title, helpText, tone) {
     if (!dashboardGrid) return;
-    dashboardGrid.innerHTML = '<div class="empty" style="grid-column:1/-1">' + escapeHtml(message) + '</div>';
+    const icon = tone === 'error' ? '⚠️' : tone === 'loading' ? '⏳' : '🧭';
+    const role = tone === 'error' ? 'alert' : 'status';
+    const live = tone === 'error' ? 'assertive' : 'polite';
+    dashboardGrid.innerHTML =
+      '<div class="status-card" style="grid-column:1/-1" role="' + role + '" aria-live="' + live + '">' +
+        '<div class="status-icon" aria-hidden="true">' + icon + '</div>' +
+        '<div class="status-title">' + escapeHtml(title) + '</div>' +
+        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
+      '</div>';
   }
 
   function renderCards(items) {
     if (!dashboardGrid) return;
 
     if (!items.length) {
-      renderStatusCard('No news yet. Add API key and refresh.');
+      renderStatusCard(
+        'No stories found right now',
+        'Try Refresh feed in a minute. If this keeps happening, verify your API key and source availability.',
+        'empty'
+      );
       return;
     }
 
@@ -586,8 +637,13 @@ const js = `(() => {
   async function refreshDashboard() {
     const key = getApiKey();
     if (!key) {
-      renderStatusCard('Connect first to load personalized feed.');
-      if (feedMeta) feedMeta.textContent = 'Connect first to load personalized feed';
+      renderStatusCard(
+        'Connect with X to unlock your feed',
+        'Open the Connect tab, finish X authorization, then come back and click Refresh feed.',
+        'empty'
+      );
+      if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
+      if (feedMeta) feedMeta.textContent = 'Connect with X first';
       log('No API key found in local cache. Connect with X first.');
       return;
     }
@@ -596,8 +652,13 @@ const js = `(() => {
       Authorization: 'Bearer ' + key,
     };
 
-    if (feedMeta) feedMeta.textContent = 'Loading feed...';
-    renderStatusCard('Loading feed...');
+    if (feedMeta) feedMeta.textContent = 'Loading personalized feed...';
+    if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'true');
+    renderStatusCard(
+      'Loading your personalized feed',
+      'This may take a few seconds while we fetch briefing and ranking data.',
+      'loading'
+    );
 
     try {
       let items = [];
@@ -612,23 +673,29 @@ const js = `(() => {
         .sort((a, b) => Number(b.focus_score || 0) - Number(a.focus_score || 0));
 
       renderCards(sorted);
+      if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
 
       if (feedMeta) {
         const now = new Date();
         feedMeta.textContent = sorted.length + ' cards • updated ' + now.toLocaleTimeString();
       }
 
-      log('Dashboard refreshed with data-weighted cards.');
+      log('Feed refreshed successfully with focus-ranked cards.');
     } catch (error) {
-      renderStatusCard('Could not load feed. Check API key and service status, then try Refresh.');
-      if (feedMeta) feedMeta.textContent = 'Could not load feed';
+      if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
+      renderStatusCard(
+        'We could not load your feed',
+        'Check service status and confirm your API key is still valid, then click Refresh feed.',
+        'error'
+      );
+      if (feedMeta) feedMeta.textContent = 'Feed unavailable';
       log('Could not load dashboard data. Check API key or service status.\\n\\n' + String((error && error.message) || error));
     }
   }
 
   async function startConnect() {
     const redirectUri = window.location.origin + '/oauth/x/callback';
-    log('Starting OAuth flow...');
+    log('Starting secure X connection...');
 
     const res = await fetch('/oauth/x/start', {
       method: 'POST',
@@ -644,7 +711,7 @@ const js = `(() => {
       throw new Error((body && body.error) || bodyText || 'oauth_start_failed');
     }
 
-    log('Redirecting to X authorization...');
+    log('Redirecting to X for authorization...');
     window.location.href = body.authorize_url;
   }
 
@@ -672,7 +739,7 @@ const js = `(() => {
 
   document.getElementById('connectX')?.addEventListener('click', () => {
     startConnect().catch((err) => {
-      log('Failed to start OAuth. Please try again.\\n\\n' + String((err && err.message) || err));
+      log('Could not start X connection. Please try again.\\n\\n' + String((err && err.message) || err));
     });
   });
 
@@ -686,16 +753,20 @@ const js = `(() => {
     if (!key) return;
     try {
       await navigator.clipboard.writeText(key);
-      log('Cached key copied.');
+      log('API key copied to clipboard.');
     } catch {
-      log('Could not copy key automatically.');
+      log('Could not copy automatically. Select and copy the key manually.');
     }
   });
 
   document.getElementById('clearCachedKey')?.addEventListener('click', () => {
     try { localStorage.removeItem('newsintel_api_key'); } catch {}
     updateCachedKeyUi();
-    renderStatusCard('Cached key removed. Connect with X to load personalized feed.');
+    renderStatusCard(
+      'Local API key removed',
+      'Use Connect with X again to create a new local key, then refresh your feed.',
+      'empty'
+    );
     log('Cached key cleared from this browser.');
   });
 
