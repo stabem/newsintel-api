@@ -312,8 +312,8 @@ async function fetchGuardian(topics?: string[], limit = 20): Promise<NewsItem[]>
 
 function mockItems(limit: number): NewsItem[] {
   const source: SourceEntry = {
-    id: 'mock',
-    name: 'Mock Source',
+    id: 'fallback',
+    name: 'Fallback Source',
     bias_label: 'center',
     reliability_score: 0.9,
     enabled: true,
@@ -324,7 +324,7 @@ function mockItems(limit: number): NewsItem[] {
 
   return Array.from({ length: Math.max(3, limit) }).map((_, i) =>
     makeItem({
-      title: i === 0 ? 'NotÃ­cia de economia nÃ£o para de crescer' : `Mock headline ${i + 1}`,
+      title: i === 0 ? 'Mercado mantém tendência de alta no fechamento' : `Atualização de feed ${i + 1}`,
       summary:
         i === 0
           ? 'Mercado em alta, com Ã¡rvore de oportunidades para inovaÃ§Ã£o.'
