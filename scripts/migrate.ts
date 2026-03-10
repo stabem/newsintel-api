@@ -22,7 +22,7 @@ async function main() {
 
     const migrationsDir = path.join(process.cwd(), 'migrations');
     const files = (await fs.readdir(migrationsDir))
-      .filter((f) => f.endsWith('.sql'))
+      .filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql'))
       .sort();
 
     const appliedRes = await client.query<{ id: string }>('SELECT id FROM schema_migrations');
