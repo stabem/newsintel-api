@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
-import { userKeyFromXIdentity } from '../lib/userKey';
+import { userKeyFromAuth, userKeyFromXIdentity } from '../lib/userKey';
 import { upsertXOAuthTokens } from '../lib/xOAuthTokens';
 
 type PendingState = {
@@ -279,6 +279,21 @@ export async function oauthRoutes(app: FastifyInstance) {
         userKey,
         name: me.username ? `selfserve-x-${me.username}` : 'selfserve-x',
       });
+
+      // Backward-compatible mapping: runtime routes often derive userKey from the presented bearer.
+      // Keep token available for both identity-based and bearer-derived user keys.
+      const bearerDerivedUserKey = userKeyFromAuth(created.key, pending.workspaceId);
+      if (bearerDerivedUserKey !== userKey) {
+        await upsertXOAuthTokens({
+          userKey: bearerDerivedUserKey,
+          accessToken: tokenData.access_token,
+          refreshToken: tokenData.refresh_token,
+          tokenType: tokenData.token_type,
+          scope: tokenData.scope,
+          expiresAt,
+          refreshExpiresAt,
+        });
+      }
 
       return reply.type('text/html; charset=utf-8').send(
         successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),
