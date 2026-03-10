@@ -54,6 +54,15 @@
 - [x] `/profile/sync` retornando `sync_job_id` + consulta de status
 - [x] `/ops/status` retornando health de db/redis/queue/providers
 
+### Sprint 5 — OSS Audit (Issue #100)
+- [ ] INVESTIGATE: mapear riscos de encoding (RSS utf8/latin1/cp1252) com casos reais BR
+- [ ] INVESTIGATE: varredura de UI copy/style drift (portal + oauth + estados de erro)
+- [ ] INVESTIGATE: validar inexistência de mock/debug leakage em produção e fallback
+- [ ] PLAN: classificar findings por severidade (critical/high/medium) com owner + PR target
+- [ ] EXECUTE: corrigir findings críticos primeiro com PRs pequenos e verificáveis
+- [ ] VERIFY: rerun CI + smoke de `/portal`, `/news/search`, `/oauth/x/callback` e `/healthz`
+- [ ] REVIEW: publicar resumo OSS readiness com evidências (checks/logs/risco residual)
+
 ## Notes
 - Seguir estritamente Software Factory (INVESTIGATE -> PLAN -> EXECUTE -> VERIFY -> PR)
 - Integração da Secretaria deve preferir `/briefing/agent` (equivalente a `for_agent=1`)
