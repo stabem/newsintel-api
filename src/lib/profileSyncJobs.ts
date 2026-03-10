@@ -3,12 +3,56 @@ import { getDbPool } from './db';
 
 export type ProfileSyncJobStatus = 'queued' | 'running' | 'completed' | 'failed';
 
+type InMemoryProfileSyncJob = {
+  id: string;
+  user_key: string;
+  mode: string;
+  x_username: string | null;
+  status: ProfileSyncJobStatus;
+  queue_job_id: string | null;
+  error_message: string | null;
+  result_profile_provider: string | null;
+  result_topics: unknown[];
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  updated_at: string;
+};
+
+const inMemoryJobs = new Map<string, InMemoryProfileSyncJob>();
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function getInMemory(syncJobId: string) {
+  return inMemoryJobs.get(syncJobId) || null;
+}
+
 export async function createProfileSyncJob(input: {
   userKey: string;
   mode: string;
   xUsername?: string;
 }) {
   const id = randomUUID();
+  const now = nowIso();
+
+  inMemoryJobs.set(id, {
+    id,
+    user_key: input.userKey,
+    mode: input.mode,
+    x_username: input.xUsername || null,
+    status: 'queued',
+    queue_job_id: null,
+    error_message: null,
+    result_profile_provider: null,
+    result_topics: [],
+    created_at: now,
+    started_at: null,
+    finished_at: null,
+    updated_at: now,
+  });
+
   try {
     const db = getDbPool();
     await db.query(
@@ -25,6 +69,13 @@ export async function createProfileSyncJob(input: {
 }
 
 export async function markProfileSyncJobQueued(syncJobId: string, queueJobId: string | null) {
+  const local = getInMemory(syncJobId);
+  if (local) {
+    local.queue_job_id = queueJobId;
+    local.status = 'queued';
+    local.updated_at = nowIso();
+  }
+
   try {
     const db = getDbPool();
     await db.query(
@@ -43,6 +94,13 @@ export async function markProfileSyncJobQueued(syncJobId: string, queueJobId: st
 }
 
 export async function markProfileSyncJobRunning(syncJobId: string) {
+  const local = getInMemory(syncJobId);
+  if (local) {
+    local.status = 'running';
+    local.started_at = local.started_at || nowIso();
+    local.updated_at = nowIso();
+  }
+
   try {
     const db = getDbPool();
     await db.query(
@@ -64,6 +122,15 @@ export async function markProfileSyncJobCompleted(
   syncJobId: string,
   result: { profileProvider: string; topics: unknown[] },
 ) {
+  const local = getInMemory(syncJobId);
+  if (local) {
+    local.status = 'completed';
+    local.result_profile_provider = result.profileProvider;
+    local.result_topics = result.topics || [];
+    local.finished_at = nowIso();
+    local.updated_at = nowIso();
+  }
+
   try {
     const db = getDbPool();
     await db.query(
@@ -84,6 +151,14 @@ export async function markProfileSyncJobCompleted(
 }
 
 export async function markProfileSyncJobFailed(syncJobId: string, errorMessage: string) {
+  const local = getInMemory(syncJobId);
+  if (local) {
+    local.status = 'failed';
+    local.error_message = errorMessage.slice(0, 400);
+    local.finished_at = nowIso();
+    local.updated_at = nowIso();
+  }
+
   try {
     const db = getDbPool();
     await db.query(
@@ -147,13 +222,22 @@ export async function getProfileSyncJob(syncJobId: string) {
     `,
       [syncJobId],
     );
-    return res.rows[0] || null;
+    if (res.rows[0]) {
+      const row = res.rows[0] as any;
+      return {
+        ...row,
+        completed_at: row.finished_at || null,
+      };
+    }
   } catch {
-    return null;
+    // fallback below
   }
+
+  return getInMemory(syncJobId);
 }
 
 export async function listProfileSyncJobs(userKey: string, limit = 20) {
+  const bounded = Math.max(1, Math.min(100, limit));
   try {
     const db = getDbPool();
     const res = await db.query(
@@ -166,10 +250,34 @@ export async function listProfileSyncJobs(userKey: string, limit = 20) {
       ORDER BY created_at DESC
       LIMIT $2
     `,
-      [userKey, Math.max(1, Math.min(100, limit))],
+      [userKey, bounded],
     );
-    return res.rows;
+    if (res.rows.length > 0) {
+      return res.rows.map((row: any) => ({
+        ...row,
+        completed_at: row.finished_at || null,
+      }));
+    }
   } catch {
-    return [];
+    // fallback below
   }
+
+  return Array.from(inMemoryJobs.values())
+    .filter((job) => job.user_key === userKey)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, bounded)
+    .map((job) => ({
+      id: job.id,
+      mode: job.mode,
+      x_username: job.x_username,
+      status: job.status,
+      queue_job_id: job.queue_job_id,
+      error_message: job.error_message,
+      result_profile_provider: job.result_profile_provider,
+      created_at: job.created_at,
+      started_at: job.started_at,
+      finished_at: job.finished_at,
+      completed_at: job.finished_at,
+      updated_at: job.updated_at,
+    }));
 }

@@ -9,6 +9,13 @@ export type BiasSpectrum = {
   right: number;
 };
 
+export type ProfileNormalizedView = {
+  country: string;
+  topics: TopicSignal[];
+  languages: string[];
+  biasSpectrum: BiasSpectrum;
+};
+
 export type NormalizedProfile = {
   user_key: string;
   x_user_id?: string | null;
@@ -17,6 +24,7 @@ export type NormalizedProfile = {
   languages: string[];
   topics: TopicSignal[];
   bias_spectrum: BiasSpectrum;
+  normalized?: ProfileNormalizedView;
   profile_provider: 'manual' | 'x-browser' | 'x-api';
   following_count?: number | null;
   last_synced_at?: string | null;

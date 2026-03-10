@@ -14,7 +14,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
 RUN npm ci --omit=dev
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/src/config ./src/config
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/src/config ./src/config
+RUN chown -R node:node /app
+USER node
 EXPOSE 8090
 CMD ["node", "dist/index.js"]

@@ -8,9 +8,40 @@ import { sourceRoutes } from './routes/sources';
 import { newsRoutes } from './routes/news';
 import { openapiRoutes } from './routes/openapi';
 import { opsRoutes } from './routes/ops';
+import { oauthRoutes } from './routes/oauth';
+import { hooksRoutes } from './routes/hooks';
+import { metricsRoutes } from './routes/metrics';
+import { keyRoutes } from './routes/keys';
+import { portalRoutes } from './routes/portal';
+import { legalRoutes } from './routes/legal';
+
+function sanitizeUrlForLogs(inputUrl: string) {
+  try {
+    const parsed = new URL(inputUrl, 'http://localhost');
+    return parsed.pathname;
+  } catch {
+    const raw = String(inputUrl || '');
+    const q = raw.indexOf('?');
+    return q >= 0 ? raw.slice(0, q) : raw;
+  }
+}
 
 export function buildApp() {
-  const app = Fastify({ logger: true });
+  const app = Fastify({
+    logger: {
+      serializers: {
+        req(req) {
+          return {
+            method: req.method,
+            url: sanitizeUrlForLogs(req.url),
+            host: req.host,
+            remoteAddress: req.ip,
+            remotePort: req.socket?.remotePort,
+          };
+        },
+      },
+    },
+  });
 
   app.register(rateLimit, {
     max: config.rateLimitMax,
@@ -25,6 +56,12 @@ export function buildApp() {
   app.register(newsRoutes);
   app.register(openapiRoutes);
   app.register(opsRoutes);
+  app.register(oauthRoutes);
+  app.register(hooksRoutes);
+  app.register(metricsRoutes);
+  app.register(keyRoutes);
+  app.register(portalRoutes);
+  app.register(legalRoutes);
 
   return app;
 }

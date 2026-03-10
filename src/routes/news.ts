@@ -1,7 +1,9 @@
 import { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { fetchNewsBatch } from '../services/newsProviders';
-import { applyBasicFilters, dedupByUrl, splitCsv } from '../lib/newsUtils';
+import { applyBasicFilters, dedupNewsItems, splitCsv, stableSortByRelevance, withDashboardCardSignals } from '../lib/newsUtils';
+import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
+import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 import { persistNewsItems } from '../lib/newsStore';
 
 export async function newsRoutes(app: FastifyInstance) {
@@ -50,9 +52,13 @@ export async function newsRoutes(app: FastifyInstance) {
       filtered = baseItems;
     }
 
-    const items = dedupByUrl(filtered)
-      .sort((a, b) => b.relevance_score - a.relevance_score)
-      .slice(0, limit);
+    const normalizedItems = stableSortByRelevance(dedupNewsItems(filtered))
+      .slice(0, limit)
+      .map(normalizeNewsItemText)
+      .map(normalizeNewsItemFinalPass);
+
+    const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
+    const items = enrichedItems.map(withDashboardCardSignals);
 
     return {
       success: true,
