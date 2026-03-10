@@ -515,7 +515,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310p"></script>
+  <script src="/portal.js?v=20260310q"></script>
 </body>
 </html>`;
 
@@ -728,7 +728,6 @@ const js = `(() => {
       .map((item, localIndex) => {
         const title = escapeHtml(item.title || 'Untitled');
         const source = escapeHtml(item.source_name || item.source || 'News Source');
-        const section = escapeHtml(item.section || 'general');
         const score = Number(item.focus_score || 0);
         const scoreLabel = (score * 100).toFixed(0) + '% focus';
         const image = item.image_url || item.thumbnail_url || null;
@@ -749,8 +748,6 @@ const js = `(() => {
               '<div class="news-meta">' +
                 '<span class="pill">' + scoreLabel + '</span>' +
                 '<span class="news-source">' + source + '</span>' +
-                '<span class="news-divider">•</span>' +
-                '<span>' + section + '</span>' +
                 (published ? ('<span class="news-divider">•</span><span>' + escapeHtml(published) + '</span>') : '') +
               '</div>' +
             '</a>' +
