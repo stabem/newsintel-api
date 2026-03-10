@@ -63,7 +63,7 @@ const html = `<!doctype html>
           <button class="feed-tab active" data-tab="foryou">Feed</button>
         </div>
       </header>
-      <div id="feedMeta" class="feed-meta"></div>
+      <div id="feedMeta" class="feed-meta" style="display:none"></div>
 
       <section id="view-dashboard" class="view active">
         <div id="dashboardGrid" class="post-list" aria-live="polite"></div>

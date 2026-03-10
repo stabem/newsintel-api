@@ -289,16 +289,14 @@
         renderPosts(incoming, true);
       }
 
-      if (feedMeta) {
-        feedMeta.textContent = feedItems.length + ' stories · updated ' + new Date().toLocaleTimeString();
-      }
+      if (feedMeta) feedMeta.textContent = '';
       authBlocked = false;
     } catch (error) {
       if (error && error.status === 401) {
         authBlocked = true;
         consecutiveNoopLoads = 3;
         renderConnectCard('Session expired', 'Reconnect your X account to continue.');
-        if (feedMeta) feedMeta.textContent = 'Reconnect required';
+        if (feedMeta) feedMeta.textContent = '';
       }
     } finally {
       loadingMore = false;
@@ -320,12 +318,12 @@
     if (!key) {
       authBlocked = true;
       renderConnectCard('Connect your X account', 'Connect once to unlock your personalized feed.');
-      if (feedMeta) feedMeta.textContent = 'Connect with X first';
+      if (feedMeta) feedMeta.textContent = '';
       return;
     }
     authBlocked = false;
     const headers = { Authorization: 'Bearer ' + key };
-    if (feedMeta) feedMeta.textContent = 'Loading...';
+    if (feedMeta) feedMeta.textContent = '';
     if (progressBar) progressBar.classList.add('active');
     renderSkeletonPosts();
 
@@ -348,19 +346,17 @@
       renderPosts(feedItems, false);
       renderTrending(feedItems);
 
-      if (feedMeta) {
-        feedMeta.textContent = feedItems.length + ' stories · updated ' + new Date().toLocaleTimeString();
-      }
+      if (feedMeta) feedMeta.textContent = '';
     } catch (error) {
       if (error && error.status === 401) {
         renderConnectCard('Session expired', 'Reconnect your X account to continue.');
-        if (feedMeta) feedMeta.textContent = 'Reconnect required';
+        if (feedMeta) feedMeta.textContent = '';
       } else if (error && error.status === 429) {
         renderStatusCard('Rate limited', 'Too many requests. Try again in a few seconds.');
-        if (feedMeta) feedMeta.textContent = 'Rate limited';
+        if (feedMeta) feedMeta.textContent = '';
       } else {
         renderStatusCard('Could not load feed', 'Check service status and try again.');
-        if (feedMeta) feedMeta.textContent = 'Feed unavailable';
+        if (feedMeta) feedMeta.textContent = '';
       }
     } finally {
       if (progressBar) progressBar.classList.remove('active');
