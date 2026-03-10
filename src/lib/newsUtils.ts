@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NewsItem } from '../types/news';
+import { normalizeBrokenUtf8Text } from './textNormalization';
 
 export function splitCsv(raw?: string): string[] {
   if (!raw) return [];
@@ -73,11 +74,23 @@ export function withDashboardCardSignals(item: NewsItem): NewsItem {
 }
 
 export function normalizeTitle(title: string): string {
-  return String(title || '')
+  return normalizeBrokenUtf8Text(String(title || ''))
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[\u2010-\u2015]/g, '-')
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function headlineFingerprint(title: string): string {
+  const normalized = normalizeTitle(title);
+  if (!normalized) return '';
+
+  return normalized
+    .replace(/\b(?:a|an|the|de|da|do|dos|das|e|em|no|na)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -89,25 +102,21 @@ function isSafeTitleDedupCandidate(normalizedTitle: string): boolean {
 }
 
 export function dedupNewsItems(items: NewsItem[]): NewsItem[] {
-  const seen = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenFingerprints = new Set<string>();
   const result: NewsItem[] = [];
 
   for (const item of items) {
     const normalizedUrl = normalizeUrl(item.url || '');
     const hasUrl = normalizedUrl.length > 0;
-    const normalizedTitle = normalizeTitle(item.title || '');
+    const fingerprint = headlineFingerprint(item.title || '');
+    const canDedupByTitle = isSafeTitleDedupCandidate(fingerprint);
 
-    let dedupKey: string;
-    if (hasUrl) {
-      dedupKey = `url:${normalizedUrl}`;
-    } else if (isSafeTitleDedupCandidate(normalizedTitle)) {
-      dedupKey = `title:${normalizedTitle}`;
-    } else {
-      dedupKey = `fallback:${item.id}`;
-    }
+    if (hasUrl && seenUrls.has(normalizedUrl)) continue;
+    if (canDedupByTitle && seenFingerprints.has(fingerprint)) continue;
 
-    if (seen.has(dedupKey)) continue;
-    seen.add(dedupKey);
+    if (hasUrl) seenUrls.add(normalizedUrl);
+    if (canDedupByTitle) seenFingerprints.add(fingerprint);
     result.push(item);
   }
 

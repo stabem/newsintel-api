@@ -160,13 +160,50 @@ function normalizeBriefingSections(payload: BriefingEnvelope): BriefingEnvelope 
   };
 }
 
+function dedupBriefingSections(payload: BriefingEnvelope): BriefingEnvelope {
+  const order: Array<keyof BriefingEnvelope['sections']> = ['breaking', 'local', 'world', 'topics'];
+  const kept: Record<keyof BriefingEnvelope['sections'], NewsItem[]> = {
+    breaking: [],
+    local: [],
+    world: [],
+    topics: [],
+  };
+
+  let seen: NewsItem[] = [];
+  for (const key of order) {
+    const deduped = dedupNewsItems([...seen, ...payload.sections[key]]).slice(seen.length);
+    kept[key] = deduped;
+    seen = [...seen, ...deduped];
+  }
+
+  return {
+    ...payload,
+    sections: kept,
+    meta: {
+      ...payload.meta,
+      items: seen.length,
+    },
+  };
+}
+
+function finalizeBriefingPayload(payload: BriefingEnvelope): BriefingEnvelope {
+  const normalized = normalizeBriefingSections(payload);
+  const deduped = dedupBriefingSections(normalized);
+
+  if (deduped.digest_markdown) {
+    deduped.digest_markdown = buildDigest(deduped);
+  }
+
+  return deduped;
+}
+
 async function getCached(key: string): Promise<BriefingEnvelope | null> {
   try {
     const redis = getRedis();
     await redis.connect();
     const raw = await redis.get(key);
     if (!raw) return null;
-    const parsed = normalizeBriefingSections(JSON.parse(raw) as BriefingEnvelope);
+    const parsed = finalizeBriefingPayload(JSON.parse(raw) as BriefingEnvelope);
     parsed.cache_hit = true;
     return parsed;
   } catch {
@@ -326,12 +363,14 @@ export async function generateBriefing(
       };
     }
 
+    const finalEnvelope = finalizeBriefingPayload(envelope);
+
     if (!config.disableRemoteFetch) {
-      await setCached(cacheKey, envelope);
+      await setCached(cacheKey, finalEnvelope);
     }
 
-    resultStatus = envelope.status === 'ok' ? 'ok' : 'degraded';
-    return envelope;
+    resultStatus = finalEnvelope.status === 'ok' ? 'ok' : 'degraded';
+    return finalEnvelope;
   } finally {
     const elapsedSeconds = Number(process.hrtime.bigint() - startedAt) / 1_000_000_000;
     incBriefingGenerated(workspaceId, resultStatus);

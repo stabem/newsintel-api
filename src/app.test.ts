@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { buildApp } from './app';
 import { config } from './config';
 import { resetMetricsForTests } from './lib/metrics';
+import { headlineFingerprint } from './lib/newsUtils';
 
 type Req = {
   method: 'GET' | 'POST';
@@ -434,7 +435,26 @@ test('GET /briefing returns digest payload and supports for_agent mode', async (
   const digest = await request({ method: 'GET', url: '/briefing?format=digest&limit=6' }, VALID_TOKEN);
   assert.equal(digest.statusCode, 200);
   assert.equal(typeof digest.json().digest_markdown, 'string');
-  const firstBriefingItem = digest.json().sections?.world?.[0] as Record<string, unknown> | undefined;
+  const digestBody = digest.json();
+  const allBriefingItems = [
+    ...(digestBody.sections?.breaking || []),
+    ...(digestBody.sections?.local || []),
+    ...(digestBody.sections?.world || []),
+    ...(digestBody.sections?.topics || []),
+  ] as Array<Record<string, unknown>>;
+
+  assert.equal(digestBody.meta?.items, allBriefingItems.length);
+
+  const fingerprints = new Set<string>();
+  for (const item of allBriefingItems) {
+    const fp = headlineFingerprint(String(item.title || ''));
+    if (fp.length >= 24) {
+      assert.equal(fingerprints.has(fp), false, `duplicate fingerprint in final briefing payload: ${fp}`);
+      fingerprints.add(fp);
+    }
+  }
+
+  const firstBriefingItem = digestBody.sections?.world?.[0] as Record<string, unknown> | undefined;
   if (firstBriefingItem) {
     assert.equal(Object.prototype.hasOwnProperty.call(firstBriefingItem, 'image_url'), true);
     assert.ok(firstBriefingItem.image_url === null || typeof firstBriefingItem.image_url === 'string');
