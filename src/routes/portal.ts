@@ -438,6 +438,7 @@ const html = `<!doctype html>
             <span id="feedMeta" class="muted">Connect with X to load your feed</span>
           </div>
           <div id="dashboardGrid" class="dashboard-grid" aria-live="polite"></div>
+          <div id="scrollSentinel" style="height:1px"></div>
           <div id="feedLoader" class="feed-loader" aria-live="polite">
             <span class="spinner" aria-hidden="true"></span>
             <span>Loading more news...</span>
@@ -482,7 +483,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310j"></script>
+  <script src="/portal.js?v=20260310k"></script>
 </body>
 </html>`;
 
@@ -493,6 +494,7 @@ const js = `(() => {
   const feedMeta = document.getElementById('feedMeta');
   const autoRefresh = document.getElementById('autoRefresh');
   const feedLoader = document.getElementById('feedLoader');
+  const scrollSentinel = document.getElementById('scrollSentinel');
 
   let refreshTimer = null;
 
@@ -672,8 +674,20 @@ const js = `(() => {
       });
 
       if (incoming.length === 0) {
-        // reached current tail: restart pagination cursor to keep checking for fresh items
+        // reached current tail: probe latest page to append newly published stories
         feedPage = 0;
+        const latest = await loadFromNews(headers, 1);
+        const fresh = (latest.items || []).filter((item) => {
+          const id = String(item && item.id ? item.id : '');
+          if (!id || seenIds.has(id)) return false;
+          seenIds.add(id);
+          return true;
+        });
+
+        if (fresh.length > 0) {
+          feedItems = fresh.concat(feedItems);
+          renderCards(feedItems, false, 0);
+        }
       } else {
         feedPage = page;
         feedItems = feedItems.concat(incoming);
@@ -832,12 +846,19 @@ const js = `(() => {
     log(autoRefresh.checked ? 'Auto-refresh enabled (2min).' : 'Auto-refresh disabled.');
   });
 
-  window.addEventListener('scroll', () => {
-    const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 900;
-    if (nearBottom) {
-      loadMoreNews().catch(() => {});
-    }
-  }, { passive: true });
+  if (scrollSentinel && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) loadMoreNews().catch(() => {});
+      }
+    }, { root: null, rootMargin: '900px 0px 900px 0px', threshold: 0.01 });
+    io.observe(scrollSentinel);
+  } else {
+    window.addEventListener('scroll', () => {
+      const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 900;
+      if (nearBottom) loadMoreNews().catch(() => {});
+    }, { passive: true });
+  }
 
   checkHealth().catch(() => {});
   updateCachedKeyUi();
