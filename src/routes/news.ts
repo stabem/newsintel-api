@@ -7,7 +7,7 @@ import { fetchXFollowingSignalsAsNews } from '../services/xSignals';
 import { applyBasicFilters, dedupNewsItems, headlineFingerprint, splitCsv, stableSortByRelevance, withDashboardCardSignals } from '../lib/newsUtils';
 import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
-import { persistNewsItems } from '../lib/newsStore';
+import { fetchStoredNewsPage, persistNewsItems } from '../lib/newsStore';
 import { recordFeedQuality } from '../lib/feedQuality';
 
 function clusterKey(title: string): string {
@@ -229,8 +229,27 @@ export async function newsRoutes(app: FastifyInstance) {
     const leaders = selectStoryLeaders(sortedStories);
 
     const offset = (page - 1) * limit;
-    const normalizedItems = leaders
-      .slice(offset, offset + limit)
+    let selectedItems = leaders.slice(offset, offset + limit);
+
+    if (selectedItems.length < limit) {
+      const stored = await fetchStoredNewsPage({
+        country: filters.country,
+        lang: filters.lang,
+        topics: filters.topics,
+        limit: Math.max(limit * 2, 50),
+        offset,
+      });
+
+      const seen = new Set(selectedItems.map((i) => i.id));
+      for (const row of stored) {
+        if (selectedItems.length >= limit) break;
+        if (!row?.id || seen.has(row.id)) continue;
+        seen.add(row.id);
+        selectedItems.push(row);
+      }
+    }
+
+    const normalizedItems = selectedItems
       .map(normalizeNewsItemText)
       .map(normalizeNewsItemFinalPass);
 

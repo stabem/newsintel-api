@@ -338,27 +338,23 @@ const html = `<!doctype html>
       .left .label, .brand span { display:none; }
       .nav-item { justify-content:center; }
       .dashboard-grid { column-count: 2; }
-      .skeleton-grid { column-count: 2; }
     }
 
-    .skeleton-grid {
-      column-count: 3;
-      column-gap: 14px;
-      margin-top: 2px;
-    }
-    .skeleton-card {
-      break-inside: avoid;
-      margin: 0 0 12px;
-      border-radius: 18px;
-      min-height: 240px;
+    .news-card.skeleton {
+      border-color: #263246;
       background: linear-gradient(100deg, #131a25 20%, #1b2433 45%, #131a25 70%);
       background-size: 220% 100%;
       animation: skeletonShimmer 1.2s ease-in-out infinite;
-      border: 1px solid #263246;
+      opacity: 1;
     }
-    .skeleton-card.tall { min-height: 420px; }
-    .skeleton-card.medium { min-height: 300px; }
-    .skeleton-card.small { min-height: 220px; }
+    .news-card.skeleton::after {
+      content: '';
+      position: absolute;
+      inset: auto 14px 14px 14px;
+      height: 36%;
+      border-radius: 12px;
+      background: linear-gradient(to top, rgba(3,8,16,.48), rgba(3,8,16,.18));
+    }
     @keyframes skeletonShimmer {
       0% { background-position: 100% 0; }
       100% { background-position: -100% 0; }
@@ -373,7 +369,6 @@ const html = `<!doctype html>
       h1 { font-size: 24px; }
       .mini { grid-template-columns: 1fr; }
       .dashboard-grid { column-count: 1; }
-      .skeleton-grid { column-count: 1; }
       .news-card { min-height: 200px; }
       .news-content { padding: 13px; }
       .topbar { flex-wrap: wrap; }
@@ -490,7 +485,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310n"></script>
+  <script src="/portal.js?v=20260310o"></script>
 </body>
 </html>`;
 
@@ -601,9 +596,9 @@ const js = `(() => {
 
   function renderSkeletonCards() {
     if (!dashboardGrid) return;
-    dashboardGrid.innerHTML = '<div class="skeleton-grid">' +
-      ['tall','medium','small','small','medium','small'].map((cls) => '<div class="skeleton-card ' + cls + '"></div>').join('') +
-      '</div>';
+    dashboardGrid.innerHTML = ['hero','tall','medium','small','medium','small']
+      .map((cls) => '<article class="news-card skeleton ' + cls + '"></article>')
+      .join('');
   }
 
   function escapeHtml(input) {
