@@ -518,7 +518,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310v"></script>
+  <script src="/portal.js?v=20260310w"></script>
 </body>
 </html>`;
 
@@ -668,7 +668,7 @@ const js = `(() => {
         '<div class="status-title">' + escapeHtml(title) + '</div>' +
         '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
         '<div style="margin-top:8px">' +
-          '<button id="reconnectXFromStatus" class="btn primary" type="button">Conectar com X</button>' +
+          '<button id="reconnectXFromStatus" class="btn primary" type="button">Connect with X</button>' +
         '</div>' +
       '</div>';
 
@@ -682,7 +682,7 @@ const js = `(() => {
         }
         setTimeout(() => {
           startConnect().catch(() => {
-            renderStatusCard('Não foi possível iniciar conexão com X', 'Tente novamente em instantes.', 'error');
+            renderStatusCard('Could not start X connection', 'Please try again in a few seconds.', 'error');
           });
         }, 120);
       });
@@ -823,7 +823,7 @@ const js = `(() => {
     if (feedLoader) {
       feedLoader.classList.remove('done');
       feedLoader.classList.add('active');
-      feedLoader.innerHTML = '<span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span><span>Carregando mais notícias...</span>';
+      feedLoader.innerHTML = '<span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span><span>Loading more stories...</span>';
     }
     try {
       const page = feedPage + 1;
@@ -870,16 +870,16 @@ const js = `(() => {
         authBlocked = true;
         consecutiveNoopLoads = 3;
         renderConnectRequiredCard(
-          'Sua sessão expirou',
-          'Para continuar com o feed personalizado, reconecte sua conta X.'
+          'Your session has expired',
+          'Reconnect your X account to continue with your personalized feed.'
         );
-        if (feedMeta) feedMeta.textContent = 'Reconexão necessária';
+        if (feedMeta) feedMeta.textContent = 'Reconnect required';
       } else if (error && error.status === 429 && feedLoader) {
-        const msg = String((error.payload && error.payload.message) || 'Muitas tentativas. Tente novamente em instantes.');
+        const msg = String((error.payload && error.payload.message) || 'Too many requests. Please retry shortly.');
         const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
         const secs = m ? m[1] : null;
         feedLoader.classList.add('done');
-        feedLoader.innerHTML = '<span>⏳</span><span>Calma, estamos sincronizando. ' + (secs ? ('Tente novamente em ' + secs + 's.') : 'Tente novamente em instantes.') + '</span>';
+        feedLoader.innerHTML = '<span>⏳</span><span>Hold on, syncing your feed. ' + (secs ? ('Try again in ' + secs + 's.') : 'Please retry in a moment.') + '</span>';
       }
       // keep infinite flow alive; next scroll attempt retries
     } finally {
@@ -888,7 +888,7 @@ const js = `(() => {
 
       if (consecutiveNoopLoads >= 3 && feedLoader) {
         feedLoader.classList.add('done');
-        feedLoader.innerHTML = '<span>✔</span><span>Você está em dia</span>';
+        feedLoader.innerHTML = '<span>✔</span><span>You are up to date</span>';
         setTimeout(() => feedLoader.classList.remove('done'), 1800);
       }
 
@@ -906,8 +906,8 @@ const js = `(() => {
     if (!key) {
       authBlocked = true;
       renderConnectRequiredCard(
-        'Conecte sua conta X',
-        'Conecte uma vez para liberar seu feed personalizado.'
+        'Connect your X account',
+        'Connect once to unlock your personalized feed.'
       );
       if (dashboardGrid) dashboardGrid.setAttribute('aria-busy', 'false');
       if (feedMeta) feedMeta.textContent = 'Connect with X first';
@@ -958,26 +958,26 @@ const js = `(() => {
         const m = msg.match(/retry in\s+(\d+)\s+seconds?/i);
         const secs = m ? m[1] : null;
         renderStatusCard(
-          'Segura um pouquinho',
+          'Please wait a moment',
           secs
-            ? ('Recebemos muitas requisições agora. Tenta novamente em ' + secs + ' segundos.')
-            : 'Recebemos muitas requisições agora. Tenta novamente em alguns segundos.',
+            ? ('We are receiving many requests right now. Try again in ' + secs + ' seconds.')
+            : 'We are receiving many requests right now. Try again in a few seconds.',
           'error'
         );
-        if (feedMeta) feedMeta.textContent = 'Aguardando janela de requisição';
+        if (feedMeta) feedMeta.textContent = 'Waiting for request window';
       } else if (error && error.status === 401) {
         renderConnectRequiredCard(
-          'Sua sessão expirou',
-          'Para continuar com o feed personalizado, reconecte sua conta X.'
+          'Your session has expired',
+          'Reconnect your X account to continue with your personalized feed.'
         );
-        if (feedMeta) feedMeta.textContent = 'Reconexão necessária';
+        if (feedMeta) feedMeta.textContent = 'Reconnect required';
       } else {
         renderStatusCard(
-          'Não foi possível carregar seu feed',
-          'Verifique o status do serviço e tente novamente.',
+          'We could not load your feed',
+          'Check service status and try again.',
           'error'
         );
-        if (feedMeta) feedMeta.textContent = 'Feed indisponível';
+        if (feedMeta) feedMeta.textContent = 'Feed unavailable';
       }
 
       log('Could not load dashboard data. Check API key or service status.\\n\\n' + String((error && error.message) || error));
