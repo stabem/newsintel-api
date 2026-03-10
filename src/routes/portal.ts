@@ -422,6 +422,13 @@ const html = `<!doctype html>
           <button id="connectX" class="btn primary" aria-label="Connect with X" style="margin-top:10px;">
             Connect with X now
           </button>
+          <div id="connectTokenCard" class="mini-card" style="margin-top:12px; display:none;">
+            <div style="display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap;">
+              <strong>Valid token cached in this browser</strong>
+              <button id="toggleTokenVisibility" class="btn" type="button">Show token</button>
+            </div>
+            <div id="connectTokenValue" style="margin-top:10px; word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px;"></div>
+          </div>
           <div class="mini">
             <div class="mini-card">1) Click <strong>Connect with X now</strong></div>
             <div class="mini-card">2) Approve access on X</div>
@@ -483,7 +490,7 @@ const html = `<!doctype html>
     </main>
   </div>
 
-  <script src="/portal.js?v=20260310k"></script>
+  <script src="/portal.js?v=20260310l"></script>
 </body>
 </html>`;
 
@@ -534,10 +541,22 @@ const js = `(() => {
     }
   }
 
+  let tokenVisible = false;
+
+  function maskToken(token) {
+    if (!token) return '';
+    if (token.length <= 12) return '••••••';
+    return token.slice(0, 8) + '••••••••••••' + token.slice(-4);
+  }
+
   function updateCachedKeyUi() {
     const card = document.getElementById('cachedKeyCard');
     const el = document.getElementById('cachedKey');
     const hint = document.getElementById('noKeyHint');
+    const connectCard = document.getElementById('connectTokenCard');
+    const connectValue = document.getElementById('connectTokenValue');
+    const toggleBtn = document.getElementById('toggleTokenVisibility');
+
     if (!card || !el || !hint) return;
     const key = getApiKey();
 
@@ -545,10 +564,23 @@ const js = `(() => {
       card.style.display = 'block';
       el.textContent = key;
       hint.style.display = 'none';
+
+      if (connectCard && connectValue) {
+        connectCard.style.display = 'block';
+        connectValue.textContent = tokenVisible ? key : maskToken(key);
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = tokenVisible ? 'Hide token' : 'Show token';
+      }
     } else {
       card.style.display = 'none';
       el.textContent = '';
       hint.style.display = 'block';
+
+      if (connectCard) connectCard.style.display = 'none';
+      if (connectValue) connectValue.textContent = '';
+      if (toggleBtn) toggleBtn.textContent = 'Show token';
+      tokenVisible = false;
     }
   }
 
@@ -828,6 +860,11 @@ const js = `(() => {
     } catch {
       log('Could not copy automatically. Select and copy the key manually.');
     }
+  });
+
+  document.getElementById('toggleTokenVisibility')?.addEventListener('click', () => {
+    tokenVisible = !tokenVisible;
+    updateCachedKeyUi();
   });
 
   document.getElementById('clearCachedKey')?.addEventListener('click', () => {
