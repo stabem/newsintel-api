@@ -406,12 +406,28 @@ export async function syncProfile(
         diff: ingestion.diff,
       });
     } catch (err) {
-      // If 403 (Free tier limitation) and no custom adapter was passed, fallback to scraper
-      const is403 = err instanceof Error && err.message === 'x_following_http_403';
       const usingDefaultAdapter = !opts?.xGraphAdapter;
+      const apiError = err instanceof Error ? err.message : String(err);
 
-      if (is403 && usingDefaultAdapter && config.xScraperUsername && config.xScraperPassword) {
-        console.info('[profileProvider] X API returned 403, falling back to scraper adapter');
+      // Custom adapters should remain strict for tests/callers that expect propagation.
+      if (!usingDefaultAdapter) {
+        await persistSocialGraphSyncRun({
+          userKey,
+          status: 'failed',
+          startedAt,
+          completedAt: new Date().toISOString(),
+          follows: [],
+          counts: { pages: 0, fetched: 0, unique: 0 },
+          diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
+          errorMessage: apiError,
+        });
+        throw err;
+      }
+
+      let scraperError: string | null = null;
+
+      if (config.xScraperUsername && config.xScraperPassword) {
+        console.info('[profileProvider] X API failed, trying scraper adapter fallback');
         try {
           const scraperAdapter = new XScraperGraphAdapter({ xUsername: opts?.x_username });
           const ingestion = await ingestXFollowingGraph(userKey, scraperAdapter, opts?.pagination);
@@ -428,31 +444,38 @@ export async function syncProfile(
             diff: ingestion.diff,
           });
         } catch (scraperErr) {
-          console.warn('[profileProvider] Scraper fallback also failed', scraperErr);
-          await persistSocialGraphSyncRun({
-            userKey,
-            status: 'failed',
-            startedAt,
-            completedAt: new Date().toISOString(),
-            follows: [],
-            counts: { pages: 0, fetched: 0, unique: 0 },
-            diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
-            errorMessage: `api:${err instanceof Error ? err.message : String(err)};scraper:${scraperErr instanceof Error ? scraperErr.message : String(scraperErr)}`,
-          });
-          throw scraperErr;
+          scraperError = scraperErr instanceof Error ? scraperErr.message : String(scraperErr);
+          console.warn('[profileProvider] Scraper fallback failed, degrading to x-browser mode', scraperErr);
         }
-      } else {
+      }
+
+      if (profile.profile_provider !== 'x-scraper') {
+        let text = opts?.free_text || '';
+        if (!text && opts?.x_username) {
+          text = await fetchTimelineTextFromNitter(opts.x_username);
+        }
+
+        profile = withNormalizedView({
+          ...profile,
+          x_username: opts?.x_username || null,
+          profile_provider: 'x-browser',
+          topics: inferTopicsFromText(text),
+          country_code: inferCountryFromText(text),
+          languages: inferLanguagesFromText(text),
+          bias_spectrum: inferBiasFromText(text),
+          last_synced_at: new Date().toISOString(),
+        });
+
         await persistSocialGraphSyncRun({
           userKey,
-          status: 'failed',
+          status: 'completed',
           startedAt,
           completedAt: new Date().toISOString(),
           follows: [],
           counts: { pages: 0, fetched: 0, unique: 0 },
           diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
-          errorMessage: err instanceof Error ? err.message : String(err),
+          errorMessage: scraperError ? `api:${apiError};scraper:${scraperError};fallback:x-browser` : `api:${apiError};fallback:x-browser`,
         });
-        throw err;
       }
     }
   } else if (mode === 'manual') {
