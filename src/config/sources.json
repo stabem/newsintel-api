@@ -69,5 +69,41 @@
     "reliability_score": 0.8,
     "enabled": true,
     "tags": ["brazil", "breaking", "politics", "economy"]
+  },
+  {
+    "id": "spfc-oficial",
+    "name": "São Paulo FC (Oficial)",
+    "homepage_url": "https://www.saopaulofc.net",
+    "rss_url": "https://www.saopaulofc.net/feed/",
+    "country_code": "BR",
+    "language": "pt",
+    "bias_label": "unknown",
+    "reliability_score": 0.78,
+    "enabled": true,
+    "tags": ["sports", "football", "spfc", "sao-paulo-fc"]
+  },
+  {
+    "id": "gazeta-esportiva",
+    "name": "Gazeta Esportiva",
+    "homepage_url": "https://www.gazetaesportiva.com",
+    "rss_url": "https://www.gazetaesportiva.com/feed/",
+    "country_code": "BR",
+    "language": "pt",
+    "bias_label": "center",
+    "reliability_score": 0.76,
+    "enabled": true,
+    "tags": ["sports", "football", "brazil"]
+  },
+  {
+    "id": "espn-br",
+    "name": "ESPN Brasil",
+    "homepage_url": "https://www.espn.com.br",
+    "rss_url": "https://www.espn.com.br/rss/news",
+    "country_code": "BR",
+    "language": "pt",
+    "bias_label": "center",
+    "reliability_score": 0.8,
+    "enabled": true,
+    "tags": ["sports", "football", "brazil", "markets"]
   }
 ]
