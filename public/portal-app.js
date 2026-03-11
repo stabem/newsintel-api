@@ -346,6 +346,16 @@
       renderPosts(feedItems, false);
       renderTrending(feedItems);
 
+      // Auto-sync fallback: if user has API key but no X-sourced items, trigger background sync once
+      const hasXItems = sorted.some(item => String(item.source || '').startsWith('x:') || String(item.source_name || '').startsWith('@'));
+      if (!hasXItems && key) {
+        fetch('/v1/profile/sync', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+          body: JSON.stringify({ mode: 'x-api' }),
+        }).catch(() => {});
+      }
+
       if (feedMeta) feedMeta.textContent = '';
     } catch (error) {
       if (error && error.status === 401) {

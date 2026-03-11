@@ -1,5 +1,5 @@
 import { config } from '../config';
-import { getXOAuthTokens } from '../lib/xOAuthTokens';
+import { getXOAuthTokensWithRefresh as getXOAuthTokens } from '../lib/xOAuthTokens';
 
 export type XFollowUser = {
   id: string;
