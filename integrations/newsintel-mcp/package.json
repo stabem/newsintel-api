@@ -6,7 +6,8 @@
   "description": "MCP server for dynamic NewsIntel integrations using per-user API tokens",
   "main": "server.mjs",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test server.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.2"
