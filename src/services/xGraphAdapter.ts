@@ -69,6 +69,79 @@ export class XApiGraphAdapter implements XGraphAdapter {
   }
 }
 
+export class XScraperGraphAdapter implements XGraphAdapter {
+  private scraper: import('agent-twitter-client').Scraper | null = null;
+
+  private async getScraper(): Promise<import('agent-twitter-client').Scraper> {
+    if (this.scraper) return this.scraper;
+
+    const { Scraper } = await import('agent-twitter-client');
+    const s = new Scraper();
+    await s.login(config.xScraperUsername, config.xScraperPassword);
+    this.scraper = s;
+    return s;
+  }
+
+  async listFollowing(userKey: string, input?: { cursor?: string; limit?: number }): Promise<XFollowingPage> {
+    if (config.disableRemoteFetch) {
+      throw new Error('x_scraper_disabled_remote_fetch');
+    }
+    if (!config.xScraperUsername || !config.xScraperPassword) {
+      throw new Error('x_scraper_credentials_not_configured');
+    }
+
+    const scraper = await this.getScraper();
+    const limit = Math.max(10, Math.min(200, input?.limit || config.xFollowingPageSize));
+
+    // Resolve the X user ID for this userKey from stored profile data
+    const xUserId = await this.resolveXUserId(userKey, scraper);
+    if (!xUserId) {
+      throw new Error('x_scraper_user_id_not_found');
+    }
+
+    const page = await scraper.fetchProfileFollowing(xUserId, limit, input?.cursor || undefined);
+
+    const users: XFollowUser[] = (page.profiles || [])
+      .filter((p) => p.userId)
+      .map((p) => ({
+        id: String(p.userId),
+        username: p.username || undefined,
+        name: p.name || undefined,
+        description: p.biography || undefined,
+        location: p.location || undefined,
+      }));
+
+    return {
+      users,
+      nextCursor: page.next || null,
+    };
+  }
+
+  private async resolveXUserId(userKey: string, scraper: import('agent-twitter-client').Scraper): Promise<string | null> {
+    // Try to get X user ID from the database profile first
+    try {
+      const { getDbPool } = await import('../lib/db');
+      const db = getDbPool();
+      const res = await db.query(
+        `SELECT x_user_id, x_username FROM user_profiles WHERE user_key=$1 LIMIT 1`,
+        [userKey],
+      );
+      const row = res.rows?.[0] as { x_user_id?: string; x_username?: string } | undefined;
+      if (row?.x_user_id) return row.x_user_id;
+
+      // If we have a username but no ID, resolve via scraper
+      if (row?.x_username) {
+        const id = await scraper.getUserIdByScreenName(row.x_username);
+        return id || null;
+      }
+    } catch {
+      // DB unavailable — fall through
+    }
+
+    return null;
+  }
+}
+
 export class MockXGraphAdapter implements XGraphAdapter {
   constructor(private readonly pages: XFollowingPage[]) {}
 

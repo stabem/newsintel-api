@@ -25,7 +25,7 @@ export type NormalizedProfile = {
   topics: TopicSignal[];
   bias_spectrum: BiasSpectrum;
   normalized?: ProfileNormalizedView;
-  profile_provider: 'manual' | 'x-browser' | 'x-api';
+  profile_provider: 'manual' | 'x-browser' | 'x-api' | 'x-scraper';
   following_count?: number | null;
   last_synced_at?: string | null;
 };
