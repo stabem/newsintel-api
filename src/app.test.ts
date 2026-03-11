@@ -430,6 +430,25 @@ test('GET /news/search respects limit bounds and returns deterministic fallback 
   assert.ok(high.json().items.length <= 50, 'limit should clamp to maximum of 50');
 });
 
+test('GET /news/search personalization includes topic_relevant_items count', async () => {
+  // With explicit topics: field must be present, numeric, and bounded by items returned
+  const withTopics = await request({ method: 'GET', url: '/v1/news/search?topics=ai&limit=10' }, VALID_TOKEN);
+  assert.equal(withTopics.statusCode, 200);
+  const bodyWith = withTopics.json();
+  const pWith = bodyWith.personalization as Record<string, unknown>;
+  assert.ok(Object.prototype.hasOwnProperty.call(pWith, 'topic_relevant_items'), 'topic_relevant_items must be present when topics queried');
+  assert.equal(typeof pWith.topic_relevant_items, 'number', 'topic_relevant_items must be a number');
+  assert.ok((pWith.topic_relevant_items as number) >= 0, 'topic_relevant_items must be >= 0');
+  assert.ok(
+    (pWith.topic_relevant_items as number) <= bodyWith.items.length,
+    'topic_relevant_items must not exceed items count',
+  );
+
+  // topics_used and topic_relevant_items must both be numeric in same response
+  assert.equal(typeof pWith.topics_used, 'number');
+  assert.equal(typeof pWith.topic_relevant_items, 'number');
+});
+
 test('GET /briefing returns digest payload and supports for_agent mode', async () => {
   const digest = await request({ method: 'GET', url: '/v1/briefing?format=digest&limit=6' }, VALID_TOKEN);
   assert.equal(digest.statusCode, 200);
