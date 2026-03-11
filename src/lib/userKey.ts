@@ -7,7 +7,8 @@ export function workspaceIdFromHeaders(headers?: Record<string, any>) {
 }
 
 export function userKeyFromAuth(authHeader?: string, workspaceId?: string) {
-  const token = String(authHeader || 'anonymous').trim();
+  const raw = String(authHeader || 'anonymous').trim();
+  const token = raw.startsWith('Bearer ') ? raw.slice(7).trim() : raw;
   const ws = (workspaceId || config.defaultWorkspaceId).toLowerCase();
   const digest = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
   return `u_${ws}_${digest}`;
