@@ -53,6 +53,9 @@ export async function newsRoutes(app: FastifyInstance) {
     const effectiveLang = (requestedLang.length > 0 ? requestedLang : (profileLang.length > 0 ? profileLang : ['pt', 'en']))
       .filter((l) => ['pt', 'en'].includes(l));
 
+    const followingKeywords = followingSignals.keywords.slice(0, 5);
+    const queryTopics = [...new Set([...effectiveTopics, ...followingKeywords])].slice(0, 10);
+
     const filters = {
       country: (query.country?.toUpperCase() || profile.country_code || 'BR').toUpperCase(),
       topics: effectiveTopics,
@@ -64,7 +67,7 @@ export async function newsRoutes(app: FastifyInstance) {
     const fetchLimit = Math.max(limit, Math.min(200, limit * page));
     const { items: externalItems, sourcesQueried } = await fetchNewsBatch({
       country: filters.country,
-      topics: filters.topics,
+      topics: queryTopics,
       lang: filters.lang,
       limit: fetchLimit,
     });

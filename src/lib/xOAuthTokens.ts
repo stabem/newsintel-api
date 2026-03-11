@@ -100,6 +100,72 @@ export async function upsertXOAuthTokens(input: {
   };
 }
 
+export async function refreshXOAuthToken(userKey: string): Promise<{ accessToken: string; refreshToken: string | null } | null> {
+  const current = await getXOAuthTokens(userKey);
+  if (!current?.refreshToken) return null;
+
+  const { config } = await import('../config');
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: current.refreshToken,
+    client_id: config.xOAuthClientId,
+  });
+
+  const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded' };
+  if (config.xOAuthClientSecret) {
+    headers.authorization = `Basic ${Buffer.from(`${config.xOAuthClientId}:${config.xOAuthClientSecret}`).toString('base64')}`;
+  }
+
+  const res = await fetch(config.xOAuthTokenUrl, { method: 'POST', headers, body: body.toString() });
+  if (!res.ok) {
+    console.warn(`[xOAuthTokens] refreshXOAuthToken failed: HTTP ${res.status}`);
+    return null;
+  }
+
+  const json = (await res.json()) as {
+    access_token: string;
+    refresh_token?: string;
+    token_type?: string;
+    scope?: string;
+    expires_in?: number;
+    refresh_token_expires_in?: number;
+  };
+
+  if (!json.access_token) return null;
+
+  const now = Date.now();
+  await upsertXOAuthTokens({
+    userKey,
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token,
+    tokenType: json.token_type,
+    scope: json.scope,
+    expiresAt: json.expires_in ? new Date(now + json.expires_in * 1000) : null,
+    refreshExpiresAt: json.refresh_token_expires_in ? new Date(now + json.refresh_token_expires_in * 1000) : null,
+  });
+
+  return { accessToken: json.access_token, refreshToken: json.refresh_token || null };
+}
+
+export async function getXOAuthTokensWithRefresh(userKey: string) {
+  const tokens = await getXOAuthTokens(userKey);
+  if (!tokens) return null;
+
+  // Check if access token expires within 5 minutes
+  if (tokens.expiresAt) {
+    const expiresMs = new Date(tokens.expiresAt).getTime();
+    const bufferMs = 5 * 60 * 1000;
+    if (Date.now() + bufferMs >= expiresMs && tokens.refreshToken) {
+      const refreshed = await refreshXOAuthToken(userKey);
+      if (refreshed) {
+        return { ...tokens, accessToken: refreshed.accessToken, refreshToken: refreshed.refreshToken };
+      }
+    }
+  }
+
+  return tokens;
+}
+
 export async function getXOAuthTokens(userKey: string) {
   try {
     const db = getDbPool();
