@@ -413,6 +413,10 @@ test('GET /news/search respects limit bounds and returns deterministic fallback 
   assert.ok(low.json().items.length <= 5, 'limit should clamp to minimum of 5');
   assert.ok(low.json().pagination, 'response must include pagination envelope');
   assert.equal(typeof low.json().pagination.has_more, 'boolean');
+  assert.ok(low.json().personalization, 'response must include personalization envelope');
+  assert.ok(['following+topics', 'topics-only'].includes(String(low.json().personalization.mode)));
+  assert.equal(typeof low.json().personalization.following_keywords_used, 'number');
+  assert.equal(typeof low.json().personalization.topics_used, 'number');
   const firstLow = low.json().items[0] as Record<string, unknown>;
   assert.equal(Object.prototype.hasOwnProperty.call(firstLow, 'image_url'), true);
   assert.ok(firstLow.image_url === null || typeof firstLow.image_url === 'string');
