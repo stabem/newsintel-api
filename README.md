@@ -165,7 +165,7 @@ Based on `.env.example`:
 | `X_OAUTH_REDIRECT_URI` | Recommended | _(empty)_ | Default callback URI when not provided in `/oauth/x/start` body |
 | `X_OAUTH_AUTHORIZE_URL` | No | `https://x.com/i/oauth2/authorize` | Authorization endpoint |
 | `X_OAUTH_TOKEN_URL` | No | `https://api.x.com/2/oauth2/token` | Token endpoint |
-| `X_OAUTH_SCOPES` | No | `tweet.read users.read offline.access` | Space-separated OAuth scopes |
+| `X_OAUTH_SCOPES` | No | `tweet.read users.read follows.read offline.access` | Space-separated OAuth scopes (include `follows.read` for `/2/users/me/following`) |
 | `X_OAUTH_STATE_TTL_SEC` | No | `600` | Pending OAuth state TTL (anti-CSRF window) |
 | `X_FOLLOWING_PAGE_SIZE` | No | `100` | Max follows fetched per X API page during `x-api` sync |
 | `X_FOLLOWING_MAX_PAGES` | No | `5` | Max pages to fetch per `x-api` sync run |

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MockXGraphAdapter, XFollowingPage, XFollowUser } from './xGraphAdapter';
+import { MockXGraphAdapter, XFollowingPage, XFollowUser, hasXScope } from './xGraphAdapter';
 
 function makeUser(id: string, username?: string): XFollowUser {
   return { id, username, name: username || `User ${id}` };
@@ -75,6 +75,12 @@ test('MockXGraphAdapter handles empty pages array', async () => {
 
   assert.equal(result.users.length, 0);
   assert.equal(result.nextCursor, null);
+});
+
+test('hasXScope detects required scopes', () => {
+  assert.equal(hasXScope('tweet.read users.read follows.read offline.access', 'follows.read'), true);
+  assert.equal(hasXScope('tweet.read users.read', 'follows.read'), false);
+  assert.equal(hasXScope('', 'follows.read'), false);
 });
 
 test('XFollowUser preserves optional fields', async () => {
