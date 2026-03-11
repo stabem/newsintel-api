@@ -81,10 +81,51 @@ export class XScraperGraphAdapter implements XGraphAdapter {
     if (this.scraper) return this.scraper;
 
     const { Scraper } = await import('agent-twitter-client');
-    const s = new Scraper();
+
+    // Build base fetch — all requests go through proxy when configured.
+    // Datacenter IPs are blocked by Cloudflare on twitter.com/x.com.
+    const baseFetch = config.xScraperProxyUrl
+      ? await this.buildProxyFetch()
+      : fetch;
+
+    // X deprecated guest/activate.json — scrape guest token from x.com HTML instead.
+    const guestToken = await this.fetchGuestTokenFromHtml(baseFetch);
+
+    const patchedFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('guest/activate.json')) {
+        return Promise.resolve(new Response(JSON.stringify({ guest_token: guestToken }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }));
+      }
+      return baseFetch(input, init);
+    }) as typeof fetch;
+
+    const s = new Scraper({ fetch: patchedFetch });
     await s.login(config.xScraperUsername, config.xScraperPassword);
     this.scraper = s;
     return s;
+  }
+
+  private async fetchGuestTokenFromHtml(fetchFn: typeof fetch): Promise<string> {
+    const res = await fetchFn('https://x.com/', {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      },
+    });
+    const html = await res.text();
+    const match = html.match(/gt=(\d+)/);
+    if (!match?.[1]) throw new Error('x_scraper_guest_token_not_found');
+    return match[1];
+  }
+
+  private async buildProxyFetch(): Promise<typeof fetch> {
+    const { ProxyAgent } = await import('undici');
+    const agent = new ProxyAgent(config.xScraperProxyUrl);
+    return ((input: RequestInfo | URL, init?: RequestInit) => {
+      return fetch(input, { ...init, dispatcher: agent } as RequestInit);
+    }) as typeof fetch;
   }
 
   async listFollowing(userKey: string, input?: { cursor?: string; limit?: number }): Promise<XFollowingPage> {
