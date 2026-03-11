@@ -98,7 +98,7 @@ const _config = {
   xOAuthAuthorizeUrl: (process.env.X_OAUTH_AUTHORIZE_URL || 'https://x.com/i/oauth2/authorize').trim(),
   xOAuthTokenUrl: (process.env.X_OAUTH_TOKEN_URL || 'https://api.x.com/2/oauth2/token').trim(),
   xOAuthRedirectUri: (process.env.X_OAUTH_REDIRECT_URI || '').trim(),
-  xOAuthScopes: (process.env.X_OAUTH_SCOPES || 'tweet.read users.read offline.access')
+  xOAuthScopes: (process.env.X_OAUTH_SCOPES || 'tweet.read users.read follows.read offline.access')
     .split(/\s+/)
     .map((s) => s.trim())
     .filter(Boolean),

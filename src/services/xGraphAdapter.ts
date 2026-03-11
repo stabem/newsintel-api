@@ -1,6 +1,14 @@
 import { config } from '../config';
 import { getXOAuthTokensWithRefresh as getXOAuthTokens } from '../lib/xOAuthTokens';
 
+export function hasXScope(scopeRaw: string | null | undefined, required: string): boolean {
+  const scopes = String(scopeRaw || '')
+    .split(/\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return scopes.includes(required);
+}
+
 export type XFollowUser = {
   id: string;
   username?: string;
@@ -28,6 +36,9 @@ export class XApiGraphAdapter implements XGraphAdapter {
     const token = await getXOAuthTokens(userKey);
     if (!token?.accessToken) {
       throw new Error('x_oauth_token_not_found');
+    }
+    if (!hasXScope(token.scope, 'follows.read')) {
+      throw new Error('x_scope_missing_follows_read');
     }
 
     const qs = new URLSearchParams();
