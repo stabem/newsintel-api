@@ -123,6 +123,8 @@ const _config = {
   xScraperUsername: (process.env.X_SCRAPER_USERNAME || '').trim(),
   xScraperPassword: (process.env.X_SCRAPER_PASSWORD || '').trim(),
   xScraperProxyUrl: (process.env.X_SCRAPER_PROXY_URL || '').trim(),
+  xProxyDiagnosticsOnStartup: parseBoolean(process.env.X_PROXY_DIAGNOSTICS_ON_STARTUP, false),
+  xProxyDiagnosticsTimeoutMs: Math.max(1500, Number(process.env.X_PROXY_DIAGNOSTICS_TIMEOUT_MS || 8000)),
   corsOrigin: (process.env.CORS_ORIGIN || '').trim() || undefined,
   dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
 };
