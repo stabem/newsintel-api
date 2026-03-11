@@ -12,6 +12,7 @@ import { recordFeedQuality } from '../lib/feedQuality';
 import {
   applyFollowingSignalsBoost,
   applyHybridSourceBlend,
+  applyTopicOnlyBoost,
   applyTrendingBoost,
   buildStoryBundles,
   selectStoryLeaders,
@@ -101,7 +102,10 @@ export async function newsRoutes(app: FastifyInstance) {
       filtered = baseItems;
     }
 
-    const personalized = applyFollowingSignalsBoost(filtered, followingSignals.keywords);
+    const personalizationMode = followingKeywords.length > 0 ? 'following+topics' : 'topics-only';
+
+    const bySignals = applyFollowingSignalsBoost(filtered, followingKeywords);
+    const personalized = followingKeywords.length > 0 ? bySignals : applyTopicOnlyBoost(bySignals, effectiveTopics);
     const hybridBlended = applyHybridSourceBlend(personalized);
     const boosted = applyTrendingBoost(hybridBlended);
 
@@ -193,6 +197,11 @@ export async function newsRoutes(app: FastifyInstance) {
     return {
       success: true,
       items,
+      personalization: {
+        mode: personalizationMode,
+        following_keywords_used: followingKeywords.length,
+        topics_used: effectiveTopics.length,
+      },
       pagination: {
         page,
         limit,

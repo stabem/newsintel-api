@@ -31,6 +31,28 @@ export function applyFollowingSignalsBoost<T extends { title: string; summary?: 
   });
 }
 
+export function applyTopicOnlyBoost<T extends { title: string; summary?: string; topics?: string[]; relevance_score: number }>(
+  items: T[],
+  topics: string[],
+): T[] {
+  if (!topics.length) return items;
+
+  return items.map((item) => {
+    const text = `${item.title || ''} ${item.summary || ''} ${(item.topics || []).join(' ')}`.toLowerCase();
+    let hits = 0;
+    for (const topic of topics) {
+      const normalized = String(topic || '').trim().toLowerCase();
+      if (!normalized) continue;
+      if (text.includes(normalized)) hits += 1;
+    }
+    const delta = Math.min(0.28, hits * 0.04);
+    return {
+      ...item,
+      relevance_score: Number((item.relevance_score + delta).toFixed(4)),
+    } as T;
+  });
+}
+
 // ── Story bundles ───────────────────────────────────────────────────
 
 export type StoryBundle = {
