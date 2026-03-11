@@ -24,11 +24,11 @@ export function classifyXProxyStatus(input: { xCode: number | null; apiCode: num
   if (detail.includes('sorry, you have been blocked') || input.xCode === 403 || input.xCode === 451) {
     return 'blocked';
   }
-  if (input.apiCode === 401) {
-    return 'auth_error';
-  }
   if (input.xCode === 200 && (input.apiCode === 200 || input.apiCode === 401 || input.apiCode === 403)) {
     return 'ok';
+  }
+  if (input.apiCode === 401) {
+    return 'auth_error';
   }
   if (input.xCode === null && input.apiCode === null) {
     return 'proxy_unreachable';
