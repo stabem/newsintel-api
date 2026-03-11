@@ -34,6 +34,64 @@ const newsSearchQuerySchema = {
   },
 } as const;
 
+function topicMatchScore(item: { title?: string; summary?: string | null; topics?: string[] }, topics: string[]): number {
+  if (!topics.length) return 0;
+  const text = `${item.title || ''} ${item.summary || ''} ${(item.topics || []).join(' ')}`.toLowerCase();
+  let score = 0;
+
+  for (const raw of topics) {
+    const topic = String(raw || '').trim().toLowerCase();
+    if (!topic) continue;
+
+    if (text.includes(topic)) {
+      score += 3;
+      continue;
+    }
+
+    const tokens = topic.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (!tokens.length) continue;
+
+    const tokenHits = tokens.filter((t) => t.length >= 3 && text.includes(t)).length;
+    if (tokenHits > 0) {
+      score += tokenHits / tokens.length;
+    }
+  }
+
+  return Number(score.toFixed(3));
+}
+
+function injectTopicRelevantItems<T extends { id: string; title?: string; summary?: string | null; topics?: string[] }>(
+  selected: T[],
+  pool: T[],
+  topics: string[],
+  desiredCount: number,
+): T[] {
+  if (!topics.length || desiredCount <= 0) return selected;
+
+  const selectedIds = new Set(selected.map((i) => i.id));
+  const selectedRelevant = selected.filter((i) => topicMatchScore(i, topics) > 0).length;
+  const needed = Math.max(0, desiredCount - selectedRelevant);
+  if (needed === 0) return selected;
+
+  const candidates = pool
+    .filter((i) => !selectedIds.has(i.id))
+    .map((i) => ({ item: i, score: topicMatchScore(i, topics) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, needed)
+    .map((x) => x.item);
+
+  if (!candidates.length) return selected;
+
+  const out = [...selected];
+  for (const c of candidates) {
+    if (out.length > 0) out.pop();
+    out.push(c);
+  }
+
+  return out;
+}
+
 export async function newsRoutes(app: FastifyInstance) {
   app.get('/news/search', { preHandler: bearerAuth, schema: newsSearchQuerySchema }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
@@ -149,6 +207,9 @@ export async function newsRoutes(app: FastifyInstance) {
       }
     }
 
+    const topicTargetCount = effectiveTopics.length > 0 ? Math.max(1, Math.floor(limit * 0.35)) : 0;
+    selectedItems = injectTopicRelevantItems(selectedItems, leaders, effectiveTopics, topicTargetCount);
+
     const normalizedItems = selectedItems
       .map(normalizeNewsItemText)
       .map(normalizeNewsItemFinalPass);
@@ -169,6 +230,10 @@ export async function newsRoutes(app: FastifyInstance) {
       relevance_score: item.relevance_score || 0,
       focus_score: computeFocusScore(item),
     }));
+
+    const topicRelevantCount = effectiveTopics.length > 0
+      ? items.filter((i) => topicMatchScore(i, effectiveTopics) > 0).length
+      : 0;
 
     const total = Math.max(1, items.length);
     const noImageRate = items.filter((i) => !i.image_url).length / total;
@@ -201,6 +266,7 @@ export async function newsRoutes(app: FastifyInstance) {
         mode: personalizationMode,
         following_keywords_used: followingKeywords.length,
         topics_used: effectiveTopics.length,
+        topic_relevant_items: topicRelevantCount,
       },
       pagination: {
         page,
