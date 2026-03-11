@@ -78,7 +78,7 @@ jobs:
       - name: Enable PR auto-merge (after QA success)
         if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && !contains(join(github.event.pull_request.labels.*.name, ','), 'no-automerge') }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MERGE_TOKEN }}
         run: |
           set -euo pipefail
           PR_NUMBER="${{ github.event.pull_request.number }}"
