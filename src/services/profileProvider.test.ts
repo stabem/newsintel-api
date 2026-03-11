@@ -107,10 +107,10 @@ test('syncProfile x-api propagates adapter failures', async () => {
   );
 });
 
-test('syncProfile x-api degrades to x-browser when default adapter fails (no scraper configured)', async () => {
+test('syncProfile x-api degrades to x-browser when default adapter fails', async () => {
   // NEWSINTEL_DISABLE_REMOTE_FETCH=true (set in npm test script) makes XApiGraphAdapter throw
-  // x_api_disabled_remote_fetch. With no scraper credentials in test env, the code must fall
-  // through to x-browser mode without throwing.
+  // x_api_disabled_remote_fetch. The default-adapter path must fall through to x-browser mode
+  // without throwing.
   const profile = await syncProfile('u_test_x_api_degrade', {
     mode: 'x-api',
     // intentionally no xGraphAdapter — exercises the default-adapter fallback path

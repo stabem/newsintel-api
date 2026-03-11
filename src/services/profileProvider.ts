@@ -3,7 +3,7 @@ import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { NormalizedProfile, TopicSignal } from '../types/profile';
-import { XApiGraphAdapter, XScraperGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
+import { XApiGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
 
 function defaultProfile(userKey: string): NormalizedProfile {
   const profile: NormalizedProfile = {
@@ -424,59 +424,32 @@ export async function syncProfile(
         throw err;
       }
 
-      let scraperError: string | null = null;
-
-      if (config.xScraperUsername && config.xScraperPassword) {
-        console.info('[profileProvider] X API failed, trying scraper adapter fallback');
-        try {
-          const scraperAdapter = new XScraperGraphAdapter({ xUsername: opts?.x_username });
-          const ingestion = await ingestXFollowingGraph(userKey, scraperAdapter, opts?.pagination);
-          profile = normalizeFromFollows(userKey, ingestion.follows);
-          profile.profile_provider = 'x-scraper';
-
-          await persistSocialGraphSyncRun({
-            userKey,
-            status: 'completed',
-            startedAt,
-            completedAt: new Date().toISOString(),
-            follows: ingestion.follows,
-            counts: ingestion.counts,
-            diff: ingestion.diff,
-          });
-        } catch (scraperErr) {
-          scraperError = scraperErr instanceof Error ? scraperErr.message : String(scraperErr);
-          console.warn('[profileProvider] Scraper fallback failed, degrading to x-browser mode', scraperErr);
-        }
+      let text = opts?.free_text || '';
+      if (!text && opts?.x_username) {
+        text = await fetchTimelineTextFromNitter(opts.x_username);
       }
 
-      if (profile.profile_provider !== 'x-scraper') {
-        let text = opts?.free_text || '';
-        if (!text && opts?.x_username) {
-          text = await fetchTimelineTextFromNitter(opts.x_username);
-        }
+      profile = withNormalizedView({
+        ...profile,
+        x_username: opts?.x_username || null,
+        profile_provider: 'x-browser',
+        topics: inferTopicsFromText(text),
+        country_code: inferCountryFromText(text),
+        languages: inferLanguagesFromText(text),
+        bias_spectrum: inferBiasFromText(text),
+        last_synced_at: new Date().toISOString(),
+      });
 
-        profile = withNormalizedView({
-          ...profile,
-          x_username: opts?.x_username || null,
-          profile_provider: 'x-browser',
-          topics: inferTopicsFromText(text),
-          country_code: inferCountryFromText(text),
-          languages: inferLanguagesFromText(text),
-          bias_spectrum: inferBiasFromText(text),
-          last_synced_at: new Date().toISOString(),
-        });
-
-        await persistSocialGraphSyncRun({
-          userKey,
-          status: 'completed',
-          startedAt,
-          completedAt: new Date().toISOString(),
-          follows: [],
-          counts: { pages: 0, fetched: 0, unique: 0 },
-          diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
-          errorMessage: scraperError ? `api:${apiError};scraper:${scraperError};fallback:x-browser` : `api:${apiError};fallback:x-browser`,
-        });
-      }
+      await persistSocialGraphSyncRun({
+        userKey,
+        status: 'completed',
+        startedAt,
+        completedAt: new Date().toISOString(),
+        follows: [],
+        counts: { pages: 0, fetched: 0, unique: 0 },
+        diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
+        errorMessage: `api:${apiError};fallback:x-browser`,
+      });
     }
   } else if (mode === 'manual') {
     const text = opts?.free_text || '';
