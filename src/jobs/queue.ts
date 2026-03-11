@@ -24,6 +24,7 @@ export async function enqueueProfileSync(
     mode?: string;
     x_username?: string;
     free_text?: string;
+    topics?: string[];
     force?: boolean;
     reason?: string;
     sync_job_id?: string;
@@ -37,6 +38,7 @@ export async function enqueueProfileSync(
     mode: payload?.mode || 'manual',
     x_username: payload?.x_username,
     free_text: payload?.free_text,
+    topics: Array.isArray(payload?.topics) ? payload?.topics : undefined,
     force: Boolean(payload?.force),
     reason: payload?.reason,
     sync_job_id: payload?.sync_job_id,

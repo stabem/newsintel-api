@@ -107,6 +107,19 @@ test('syncProfile x-api propagates adapter failures', async () => {
   );
 });
 
+test('syncProfile manual accepts explicit topics without free_text', async () => {
+  const profile = await syncProfile('u_test_manual_topics', {
+    mode: 'manual',
+    topics: ['spfc', 'crypto', 'macro'],
+  });
+
+  const labels = profile.topics.map((t) => t.label);
+  assert.equal(profile.profile_provider, 'manual');
+  assert.equal(labels.includes('spfc'), true);
+  assert.equal(labels.includes('crypto'), true);
+  assert.equal(labels.includes('macro'), true);
+});
+
 test('syncProfile x-api degrades to x-browser when default adapter fails', async () => {
   // NEWSINTEL_DISABLE_REMOTE_FETCH=true (set in npm test script) makes XApiGraphAdapter throw
   // x_api_disabled_remote_fetch. The default-adapter path must fall through to x-browser mode

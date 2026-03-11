@@ -35,6 +35,30 @@ function withNormalizedView(profile: NormalizedProfile): NormalizedProfile {
   };
 }
 
+function buildExplicitTopics(topics?: string[]): TopicSignal[] {
+  const normalized = Array.from(
+    new Set(
+      (topics || [])
+        .map((t) => String(t || '').trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ).slice(0, 12);
+
+  return normalized.map((label, idx) => ({
+    label,
+    confidence: Number(Math.max(0.55, 0.9 - idx * 0.03).toFixed(3)),
+  }));
+}
+
+function mergeTopicSignals(primary: TopicSignal[], explicit?: string[]): TopicSignal[] {
+  const explicitSignals = buildExplicitTopics(explicit);
+  if (!explicitSignals.length) return primary;
+  const map = new Map<string, TopicSignal>();
+  for (const t of primary) map.set(t.label.toLowerCase(), t);
+  for (const t of explicitSignals) map.set(t.label.toLowerCase(), t);
+  return Array.from(map.values()).slice(0, 12);
+}
+
 function inferTopicsFromText(raw: string): TopicSignal[] {
   const lowered = raw.toLowerCase();
   const pairs: Array<[string, string[]]> = [
@@ -303,12 +327,12 @@ async function ingestXFollowingGraph(
   };
 }
 
-function normalizeFromFollows(userKey: string, follows: XFollowUser[]): NormalizedProfile {
+function normalizeFromFollows(userKey: string, follows: XFollowUser[], explicitTopics?: string[]): NormalizedProfile {
   const text = follows.map((f) => `${f.name || ''} ${f.description || ''} ${f.location || ''} ${f.lang || ''}`).join(' ');
   const profile: NormalizedProfile = {
     ...defaultProfile(userKey),
     profile_provider: 'x-api',
-    topics: inferTopicsFromText(text),
+    topics: mergeTopicSignals(inferTopicsFromText(text), explicitTopics),
     country_code: inferCountryFromText(text),
     languages: inferLanguagesFromText(text),
     bias_spectrum: inferBiasFromText(text),
@@ -365,6 +389,7 @@ export async function syncProfile(
     mode?: string;
     x_username?: string;
     free_text?: string;
+    topics?: string[];
     xGraphAdapter?: XGraphAdapter;
     pagination?: { pageSize?: number; maxPages?: number; maxUsers?: number };
   },
@@ -382,7 +407,7 @@ export async function syncProfile(
       ...profile,
       x_username: opts?.x_username || null,
       profile_provider: 'x-browser',
-      topics: inferTopicsFromText(text),
+      topics: mergeTopicSignals(inferTopicsFromText(text), opts?.topics),
       country_code: inferCountryFromText(text),
       languages: inferLanguagesFromText(text),
       bias_spectrum: inferBiasFromText(text),
@@ -394,7 +419,7 @@ export async function syncProfile(
 
     try {
       const ingestion = await ingestXFollowingGraph(userKey, adapter, opts?.pagination);
-      profile = normalizeFromFollows(userKey, ingestion.follows);
+      profile = normalizeFromFollows(userKey, ingestion.follows, opts?.topics);
 
       await persistSocialGraphSyncRun({
         userKey,
@@ -433,7 +458,7 @@ export async function syncProfile(
         ...profile,
         x_username: opts?.x_username || null,
         profile_provider: 'x-browser',
-        topics: inferTopicsFromText(text),
+        topics: mergeTopicSignals(inferTopicsFromText(text), opts?.topics),
         country_code: inferCountryFromText(text),
         languages: inferLanguagesFromText(text),
         bias_spectrum: inferBiasFromText(text),
@@ -453,10 +478,11 @@ export async function syncProfile(
     }
   } else if (mode === 'manual') {
     const text = opts?.free_text || '';
+    const explicitTopics = buildExplicitTopics(opts?.topics);
     profile = withNormalizedView({
       ...profile,
       profile_provider: 'manual',
-      topics: text ? inferTopicsFromText(text) : profile.topics,
+      topics: explicitTopics.length > 0 ? explicitTopics : (text ? inferTopicsFromText(text) : profile.topics),
       country_code: text ? inferCountryFromText(text) : profile.country_code,
       languages: text ? inferLanguagesFromText(text) : profile.languages,
       bias_spectrum: text ? inferBiasFromText(text) : profile.bias_spectrum,

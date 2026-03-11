@@ -25,6 +25,7 @@ export async function startQueueWorkers() {
         mode?: string;
         x_username?: string;
         free_text?: string;
+        topics?: string[];
         sync_job_id?: string;
       };
 
@@ -40,6 +41,7 @@ export async function startQueueWorkers() {
           mode: data.mode || 'manual',
           x_username: data.x_username,
           free_text: data.free_text,
+          topics: Array.isArray(data.topics) ? data.topics : undefined,
         });
 
         if (syncJobId) {

@@ -21,6 +21,11 @@ const profileSyncBodySchema = {
       mode: { type: 'string', maxLength: 50 },
       x_username: { type: 'string', maxLength: 200 },
       free_text: { type: 'string', maxLength: 2000 },
+      topics: {
+        type: 'array',
+        maxItems: 20,
+        items: { type: 'string', maxLength: 80 },
+      },
     },
   },
 } as const;
@@ -50,8 +55,8 @@ export async function profileRoutes(app: FastifyInstance) {
   app.post('/profile/sync', { preHandler: bearerAuth, schema: profileSyncBodySchema }, async (request, reply) => {
     const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
     const userKey = userKeyFromAuth(request.headers.authorization, workspaceId);
-    const body = (request.body || {}) as Record<string, string | undefined>;
-    const mode = body.mode || 'manual';
+    const body = (request.body || {}) as Record<string, unknown>;
+    const mode = typeof body.mode === 'string' ? body.mode : 'manual';
 
     if (mode !== 'manual' && mode !== 'x-browser' && mode !== 'x-api') {
       return reply.code(400).send({ success: false, error: 'invalid_mode' });
@@ -63,14 +68,15 @@ export async function profileRoutes(app: FastifyInstance) {
     try {
       const profile = await syncProfile(userKey, {
         mode,
-        x_username: body.x_username,
-        free_text: body.free_text,
+        x_username: typeof body.x_username === 'string' ? body.x_username : undefined,
+        free_text: typeof body.free_text === 'string' ? body.free_text : undefined,
+        topics: Array.isArray(body.topics) ? (body.topics as string[]) : undefined,
       });
 
       const syncJobId = await createProfileSyncJob({
         userKey,
         mode,
-        xUsername: body.x_username,
+        xUsername: typeof body.x_username === 'string' ? body.x_username : undefined,
       });
 
       if (config.disableRemoteFetch) {
@@ -98,8 +104,9 @@ export async function profileRoutes(app: FastifyInstance) {
         const { enqueueProfileSync } = await import('../jobs/queue');
         const queueJobId = await enqueueProfileSync(userKey, {
           mode,
-          x_username: body.x_username,
-          free_text: body.free_text,
+          x_username: typeof body.x_username === 'string' ? body.x_username : undefined,
+          free_text: typeof body.free_text === 'string' ? body.free_text : undefined,
+          topics: Array.isArray(body.topics) ? (body.topics as string[]) : undefined,
           sync_job_id: syncJobId,
         });
         await markProfileSyncJobQueued(syncJobId, queueJobId || null);

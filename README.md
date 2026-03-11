@@ -228,7 +228,7 @@ Authenticated (Bearer token required):
 - `GET /keys` - list key metadata for current `workspace + user_key` scope (never returns plaintext/secret/hash).
 - `POST /keys/:id/revoke` - revoke one dynamic API key within current workspace scope.
 - `GET /profile` - current normalized profile
-- `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual`, `x-browser`, or `x-api`)
+- `POST /profile/sync` - sync profile and enqueue async refresh job (`mode`: `manual`, `x-browser`, or `x-api`); accepts `topics: string[]` for explicit no-cost personalization seeds
 - `GET /profile/sync` - list recent profile sync jobs
 - `GET /profile/sync/:syncJobId` - fetch one sync job status
 - `POST /hooks/trigger-sync` - trigger on-demand async sync (`mode` required; optional `force` and `reason` de 1 a 500 chars) returning `202 Accepted`
