@@ -167,11 +167,6 @@ Based on `.env.example`:
 | `X_OAUTH_TOKEN_URL` | No | `https://api.x.com/2/oauth2/token` | Token endpoint |
 | `X_OAUTH_SCOPES` | No | `tweet.read users.read offline.access` | Space-separated OAuth scopes |
 | `X_OAUTH_STATE_TTL_SEC` | No | `600` | Pending OAuth state TTL (anti-CSRF window) |
-| `X_SCRAPER_USERNAME` | No | _(empty)_ | Username/email used by scraper fallback login |
-| `X_SCRAPER_PASSWORD` | No | _(empty)_ | Password used by scraper fallback login |
-| `X_SCRAPER_PROXY_URL` | No | _(empty)_ | Proxy URL used by scraper HTTP calls |
-| `X_PROXY_DIAGNOSTICS_ON_STARTUP` | No | `false` | Runs proxy healthcheck on startup and logs classified result |
-| `X_PROXY_DIAGNOSTICS_TIMEOUT_MS` | No | `8000` | Timeout budget per diagnostics probe |
 | `X_FOLLOWING_PAGE_SIZE` | No | `100` | Max follows fetched per X API page during `x-api` sync |
 | `X_FOLLOWING_MAX_PAGES` | No | `5` | Max pages to fetch per `x-api` sync run |
 | `X_FOLLOWING_MAX_USERS` | No | `500` | Hard cap for follows consumed in one `x-api` sync run |
