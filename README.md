@@ -514,3 +514,19 @@ npm run build
 
 - Added on 2026-03-09 to verify Claude QA workflow execution after bootstrap merge.
 
+## MCP Integration (Open Source)
+
+For AI-agent integrations, this repo now ships a standalone MCP package:
+
+- `integrations/newsintel-mcp`
+
+It is documented as an open-source integration module, including:
+- architecture and stateless model
+- setup and runtime config
+- tool contracts (`sync_profile`, `get_profile`, `get_news_briefing`)
+- example payloads
+- security and error-handling guidance
+
+See:
+- `integrations/newsintel-mcp/README.md`
+
