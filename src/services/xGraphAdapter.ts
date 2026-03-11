@@ -71,6 +71,11 @@ export class XApiGraphAdapter implements XGraphAdapter {
 
 export class XScraperGraphAdapter implements XGraphAdapter {
   private scraper: import('agent-twitter-client').Scraper | null = null;
+  private xUsername: string | undefined;
+
+  constructor(opts?: { xUsername?: string }) {
+    this.xUsername = opts?.xUsername;
+  }
 
   private async getScraper(): Promise<import('agent-twitter-client').Scraper> {
     if (this.scraper) return this.scraper;
@@ -129,13 +134,22 @@ export class XScraperGraphAdapter implements XGraphAdapter {
       const row = res.rows?.[0] as { x_user_id?: string; x_username?: string } | undefined;
       if (row?.x_user_id) return row.x_user_id;
 
-      // If we have a username but no ID, resolve via scraper
-      if (row?.x_username) {
-        const id = await scraper.getUserIdByScreenName(row.x_username);
+      // If we have a username (from DB or constructor), resolve via scraper
+      const username = row?.x_username || this.xUsername;
+      if (username) {
+        const id = await scraper.getUserIdByScreenName(username);
         return id || null;
       }
     } catch {
-      // DB unavailable — fall through
+      // DB unavailable — try constructor username as last resort
+      if (this.xUsername) {
+        try {
+          const id = await scraper.getUserIdByScreenName(this.xUsername);
+          return id || null;
+        } catch {
+          return null;
+        }
+      }
     }
 
     return null;
