@@ -413,7 +413,7 @@ export async function syncProfile(
       if (is403 && usingDefaultAdapter && config.xScraperUsername && config.xScraperPassword) {
         console.info('[profileProvider] X API returned 403, falling back to scraper adapter');
         try {
-          const scraperAdapter = new XScraperGraphAdapter();
+          const scraperAdapter = new XScraperGraphAdapter({ xUsername: opts?.x_username });
           const ingestion = await ingestXFollowingGraph(userKey, scraperAdapter, opts?.pagination);
           profile = normalizeFromFollows(userKey, ingestion.follows);
           profile.profile_provider = 'x-scraper';
