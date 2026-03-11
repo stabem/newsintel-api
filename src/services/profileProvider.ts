@@ -3,7 +3,7 @@ import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { NormalizedProfile, TopicSignal } from '../types/profile';
-import { XApiGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
+import { XApiGraphAdapter, XScraperGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
 
 function defaultProfile(userKey: string): NormalizedProfile {
   const profile: NormalizedProfile = {
@@ -406,17 +406,54 @@ export async function syncProfile(
         diff: ingestion.diff,
       });
     } catch (err) {
-      await persistSocialGraphSyncRun({
-        userKey,
-        status: 'failed',
-        startedAt,
-        completedAt: new Date().toISOString(),
-        follows: [],
-        counts: { pages: 0, fetched: 0, unique: 0 },
-        diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
-        errorMessage: err instanceof Error ? err.message : String(err),
-      });
-      throw err;
+      // If 403 (Free tier limitation) and no custom adapter was passed, fallback to scraper
+      const is403 = err instanceof Error && err.message === 'x_following_http_403';
+      const usingDefaultAdapter = !opts?.xGraphAdapter;
+
+      if (is403 && usingDefaultAdapter && config.xScraperUsername && config.xScraperPassword) {
+        console.info('[profileProvider] X API returned 403, falling back to scraper adapter');
+        try {
+          const scraperAdapter = new XScraperGraphAdapter();
+          const ingestion = await ingestXFollowingGraph(userKey, scraperAdapter, opts?.pagination);
+          profile = normalizeFromFollows(userKey, ingestion.follows);
+          profile.profile_provider = 'x-scraper';
+
+          await persistSocialGraphSyncRun({
+            userKey,
+            status: 'completed',
+            startedAt,
+            completedAt: new Date().toISOString(),
+            follows: ingestion.follows,
+            counts: ingestion.counts,
+            diff: ingestion.diff,
+          });
+        } catch (scraperErr) {
+          console.warn('[profileProvider] Scraper fallback also failed', scraperErr);
+          await persistSocialGraphSyncRun({
+            userKey,
+            status: 'failed',
+            startedAt,
+            completedAt: new Date().toISOString(),
+            follows: [],
+            counts: { pages: 0, fetched: 0, unique: 0 },
+            diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
+            errorMessage: `api:${err instanceof Error ? err.message : String(err)};scraper:${scraperErr instanceof Error ? scraperErr.message : String(scraperErr)}`,
+          });
+          throw scraperErr;
+        }
+      } else {
+        await persistSocialGraphSyncRun({
+          userKey,
+          status: 'failed',
+          startedAt,
+          completedAt: new Date().toISOString(),
+          follows: [],
+          counts: { pages: 0, fetched: 0, unique: 0 },
+          diff: { baseline: 0, added: 0, removed: 0, unchanged: 0 },
+          errorMessage: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
     }
   } else if (mode === 'manual') {
     const text = opts?.free_text || '';

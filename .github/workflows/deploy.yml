@@ -23,6 +23,18 @@ jobs:
           git fetch origin main
           git reset --hard origin/main
 
+      - name: Inject scraper credentials
+        env:
+          X_SCRAPER_USERNAME: ${{ secrets.X_SCRAPER_USERNAME }}
+          X_SCRAPER_PASSWORD: ${{ secrets.X_SCRAPER_PASSWORD }}
+        run: |
+          cd ~/clawd/projects/newsintel-api
+          # Remove old entries if present, then append
+          sed -i '/^X_SCRAPER_USERNAME=/d' .env 2>/dev/null || true
+          sed -i '/^X_SCRAPER_PASSWORD=/d' .env 2>/dev/null || true
+          echo "X_SCRAPER_USERNAME=${X_SCRAPER_USERNAME}" >> .env
+          echo "X_SCRAPER_PASSWORD=${X_SCRAPER_PASSWORD}" >> .env
+
       - name: Build and restart
         run: |
           cd ~/clawd/projects/newsintel-api
