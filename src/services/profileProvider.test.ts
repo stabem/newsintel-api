@@ -120,6 +120,84 @@ test('syncProfile manual accepts explicit topics without free_text', async () =>
   assert.equal(labels.includes('macro'), true);
 });
 
+test('syncProfile x-browser merges explicit topics with free_text inferred topics', async () => {
+  const profile = await syncProfile('u_test_x_browser_topics', {
+    mode: 'x-browser',
+    free_text: 'AI and crypto market analysis',
+    topics: ['spfc'],
+  });
+
+  const labels = profile.topics.map((t) => t.label);
+  assert.equal(profile.profile_provider, 'x-browser');
+  // explicit topic must appear
+  assert.equal(labels.includes('spfc'), true);
+  // at least one inferred topic from free_text must also appear
+  assert.equal(labels.includes('ai') || labels.includes('crypto') || labels.includes('markets'), true);
+});
+
+test('syncProfile manual explicit topics take priority over free_text topics', async () => {
+  // When both topics and free_text are provided, explicit topics win for the topics field
+  // while free_text still drives country/language/bias inference.
+  const profile = await syncProfile('u_test_manual_topics_priority', {
+    mode: 'manual',
+    topics: ['spfc', 'football'],
+    free_text: 'AI and crypto market analysis in Brazil',
+  });
+
+  const labels = profile.topics.map((t) => t.label);
+  assert.equal(profile.profile_provider, 'manual');
+  // explicit topics must be present
+  assert.equal(labels.includes('spfc'), true);
+  assert.equal(labels.includes('football'), true);
+  // free_text-inferred topics must not override explicit ones
+  assert.equal(labels.includes('ai'), false);
+});
+
+test('syncProfile x-api merges explicit topics with inferred topics from following graph', async () => {
+  const adapter = new MockXGraphAdapter([
+    {
+      users: [
+        {
+          id: 'u1',
+          username: 'crypto_trader',
+          description: 'crypto markets and data',
+          location: 'New York',
+          lang: 'en',
+        },
+      ],
+      nextCursor: null,
+    },
+  ]);
+
+  const profile = await syncProfile('u_test_x_api_topics_merge', {
+    mode: 'x-api',
+    xGraphAdapter: adapter,
+    topics: ['spfc'],
+  });
+
+  const labels = profile.topics.map((t) => t.label);
+  assert.equal(profile.profile_provider, 'x-api');
+  // explicit topic must appear in merged result
+  assert.equal(labels.includes('spfc'), true);
+  // inferred topic from following graph must also appear
+  assert.equal(labels.includes('crypto') || labels.includes('markets'), true);
+});
+
+test('syncProfile x-api degraded to x-browser preserves explicit topics', async () => {
+  // NEWSINTEL_DISABLE_REMOTE_FETCH=true makes XApiGraphAdapter throw, falling back to x-browser.
+  // Explicit topics must survive the degradation path.
+  const profile = await syncProfile('u_test_x_api_degrade_topics', {
+    mode: 'x-api',
+    topics: ['macro', 'rates'],
+    // intentionally no xGraphAdapter — exercises the default-adapter degraded path
+  });
+
+  const labels = profile.topics.map((t) => t.label);
+  assert.equal(profile.profile_provider, 'x-browser');
+  assert.equal(labels.includes('macro'), true);
+  assert.equal(labels.includes('rates'), true);
+});
+
 test('syncProfile x-api degrades to x-browser when default adapter fails', async () => {
   // NEWSINTEL_DISABLE_REMOTE_FETCH=true (set in npm test script) makes XApiGraphAdapter throw
   // x_api_disabled_remote_fetch. The default-adapter path must fall through to x-browser mode
