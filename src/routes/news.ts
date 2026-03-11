@@ -92,6 +92,34 @@ function injectTopicRelevantItems<T extends { id: string; title?: string; summar
   return out;
 }
 
+function expandTopicsFromPool(
+  topics: string[],
+  pool: Array<{ title?: string; summary?: string | null; topics?: string[] }>,
+): string[] {
+  if (!topics.length || !pool.length) return topics;
+
+  const normalizedSeed = topics.map((t) => String(t || '').trim().toLowerCase()).filter(Boolean);
+  const tokenFreq = new Map<string, number>();
+
+  for (const item of pool) {
+    const text = `${item.title || ''} ${item.summary || ''} ${(item.topics || []).join(' ')}`.toLowerCase();
+    if (!normalizedSeed.some((t) => text.includes(t))) continue;
+
+    const tokens = text.split(/[^\p{L}\p{N}]+/u).filter((t) => t.length >= 4);
+    for (const tok of tokens) {
+      if (normalizedSeed.includes(tok)) continue;
+      tokenFreq.set(tok, (tokenFreq.get(tok) || 0) + 1);
+    }
+  }
+
+  const dynamicTerms = [...tokenFreq.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([t]) => t);
+
+  return [...new Set([...normalizedSeed, ...dynamicTerms])].slice(0, 16);
+}
+
 export async function newsRoutes(app: FastifyInstance) {
   app.get('/news/search', { preHandler: bearerAuth, schema: newsSearchQuerySchema }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
@@ -207,8 +235,30 @@ export async function newsRoutes(app: FastifyInstance) {
       }
     }
 
+    const recallStoredPool = effectiveTopics.length > 0
+      ? await fetchStoredNewsPage({
+        limit: Math.max(200, limit * 10),
+        offset: Math.max(0, Math.floor(offset / 2)),
+      })
+      : [];
+
+    const recallPoolMap = new Map<string, typeof leaders[number]>();
+    for (const item of [...leaders, ...recallStoredPool]) {
+      if (!item?.id || recallPoolMap.has(item.id)) continue;
+      recallPoolMap.set(item.id, item);
+    }
+    const recallPool = [...recallPoolMap.values()];
+
     const topicTargetCount = effectiveTopics.length > 0 ? Math.max(1, Math.floor(limit * 0.35)) : 0;
-    selectedItems = injectTopicRelevantItems(selectedItems, leaders, effectiveTopics, topicTargetCount);
+    selectedItems = injectTopicRelevantItems(selectedItems, recallPool, effectiveTopics, topicTargetCount);
+
+    if (effectiveTopics.length > 0) {
+      const directRelevant = selectedItems.filter((i) => topicMatchScore(i, effectiveTopics) > 0).length;
+      if (directRelevant === 0) {
+        const expandedTopics = expandTopicsFromPool(effectiveTopics, recallPool);
+        selectedItems = injectTopicRelevantItems(selectedItems, recallPool, expandedTopics, Math.max(1, Math.floor(limit * 0.25)));
+      }
+    }
 
     const normalizedItems = selectedItems
       .map(normalizeNewsItemText)
