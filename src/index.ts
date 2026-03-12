@@ -1,3 +1,7 @@
+import { initSentry, captureException, flushSentry } from './lib/sentry';
+
+initSentry();
+
 import { buildApp } from './app';
 import { config } from './config';
 import { startSchedulers } from './jobs/scheduler';
@@ -10,7 +14,9 @@ async function start() {
   await app.listen({ host: config.host, port: config.port });
 }
 
-start().catch((err) => {
+start().catch(async (err) => {
   console.error(err);
+  captureException(err, { context: 'startup' });
+  await flushSentry();
   process.exit(1);
 });

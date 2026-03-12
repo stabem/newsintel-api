@@ -186,6 +186,13 @@ That’s it — small scoped PRs with passing gates are the fastest path to merg
 
 ---
 
+## Secret hygiene
+
+- **Never commit `.env` files** or any file containing real credentials.
+- Use `.env.example` as a template with placeholder values only.
+- Avoid hardcoding API keys, tokens, passwords, or secrets in source code.
+- If you suspect a secret was accidentally committed, notify maintainers immediately and follow the rotation runbook in `SECURITY.md`.
+
 ## Commit style
 
 Conventional commits are preferred (e.g. `feat:`, `fix:`, `docs:`).
