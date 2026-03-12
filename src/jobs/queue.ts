@@ -1,5 +1,6 @@
 import { PgBoss } from 'pg-boss';
 import { config } from '../config';
+import { logger } from '../lib/logger';
 
 let boss: PgBoss | null = null;
 
@@ -10,8 +11,7 @@ export async function getBoss() {
       connectionString: config.databaseUrl,
     });
     boss.on('error', (err: unknown) => {
-      // eslint-disable-next-line no-console
-      console.error('[queue] pg-boss error', err);
+      logger.error({ err, component: 'queue' }, 'pg-boss error');
     });
     await boss.start();
   }

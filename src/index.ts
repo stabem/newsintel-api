@@ -6,6 +6,7 @@ import { buildApp } from './app';
 import { config } from './config';
 import { startSchedulers } from './jobs/scheduler';
 import { startQueueWorkers } from './jobs/workers';
+import { logger } from './lib/logger';
 
 async function start() {
   const app = buildApp();
@@ -15,7 +16,7 @@ async function start() {
 }
 
 start().catch(async (err) => {
-  console.error(err);
+  logger.fatal({ err, component: 'startup' }, 'failed to start');
   captureException(err, { context: 'startup' });
   await flushSentry();
   process.exit(1);
