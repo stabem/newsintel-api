@@ -6,6 +6,7 @@ What changed and why?
 
 - [ ] Docs updated (`README.md`) for user-facing/API changes
 - [ ] E2E tests added/updated for changed endpoints/behaviors
+- [ ] `npm run lint` passes (no errors)
 - [ ] `npm run typecheck` passes
 - [ ] `npm test` passes
 - [ ] `npm run build` passes
