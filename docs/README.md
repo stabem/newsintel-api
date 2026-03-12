@@ -1,5 +1,7 @@
 # Documentation Index
 
+> NewsIntel documentation is written for an **integration-first hosted API** model; self-host guides are provided for advanced operators.
+
 ## Architecture
 
 - [**Architecture Guide**](./architecture.md) — system overview, runtime components, data flow, contributor onboarding
