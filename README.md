@@ -17,9 +17,11 @@
 
 # NewsIntel API
 
-Personalized, multi-workspace news intelligence API built with Fastify, TypeScript, PostgreSQL, Redis, and pg-boss.
+Personalized, multi-workspace news intelligence API for AI integrations and agent workflows.
 
-Aggregates news from RSS/GDELT/Guardian, normalizes and filters results, generates briefing payloads (including agent-friendly digest output), and supports profile sync with feedback-driven ranking.
+**Primary use-case:** connect your AI tools (MCP/agents) or use the hosted portal at **https://newsintelapi.com/portal**.
+
+Self-hosting is supported, but it is a secondary path for advanced teams that need full infrastructure control.
 
 ## Features at a Glance
 
@@ -36,7 +38,24 @@ Aggregates news from RSS/GDELT/Guardian, normalizes and filters results, generat
 | MCP server | AI agent integration via Model Context Protocol |
 | Self-serve portal | X OAuth onboarding with dark-mode dashboard |
 
-## Quickstart
+## Quickstart (Hosted-first)
+
+### Option A — Recommended (no self-host): use hosted API/portal
+
+1. Open **https://newsintelapi.com/portal**
+2. Connect your account (X OAuth flow) and generate your API key
+3. Use the key from your AI agent / integration client
+
+Example call:
+
+```bash
+curl -sS "https://newsintelapi.com/v1/briefing?format=digest&limit=6" \
+  -H "Authorization: Bearer <YOUR_API_KEY>"
+```
+
+For AI tooling, prefer MCP integration: [`integrations/newsintel-mcp/`](./integrations/newsintel-mcp/)
+
+### Option B — Self-host (advanced)
 
 ```bash
 # 1. Clone and configure
@@ -49,14 +68,13 @@ docker compose up --build -d
 
 # 3. Verify it works
 curl -sS http://localhost:8090/healthz
-# → {"success":true,...}
 
 # 4. Authenticated briefing
 curl -sS "http://localhost:8090/v1/briefing?format=digest&limit=6" \
   -H "Authorization: Bearer dev-newsintel-key"
 ```
 
-Services: **API** `localhost:8090` | **Postgres** `localhost:5436` | **Redis** `localhost:6386`
+Services (self-host): **API** `localhost:8090` | **Postgres** `localhost:5436` | **Redis** `localhost:6386`
 
 > For full DB features: `npm ci && npm run migrate:up`
 
@@ -120,7 +138,7 @@ OpenAPI contract snapshot: `npm run test:openapi-snapshot:update` when schema ch
 
 ## MCP Integration
 
-For AI-agent integrations, this repo ships a standalone MCP server: [`integrations/newsintel-mcp/`](./integrations/newsintel-mcp/)
+For AI-agent integrations (the main OSS use case), this repo ships a standalone MCP server: [`integrations/newsintel-mcp/`](./integrations/newsintel-mcp/)
 
 Tools: `sync_profile`, `get_profile`, `get_news_briefing` — see [`integrations/newsintel-mcp/README.md`](./integrations/newsintel-mcp/README.md)
 
