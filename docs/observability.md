@@ -1,0 +1,100 @@
+# Observability Architecture
+
+## Overview
+
+NewsIntel API provides a layered observability stack designed for container-native deployments.
+
+```
+┌─────────────────────────────────────────────┐
+│                 Consumers                    │
+│   Prometheus  ·  Grafana  ·  Sentry  ·  ELK │
+└──────┬────────────┬───────────┬──────────────┘
+       │            │           │
+  ┌────▼────┐  ┌────▼────┐  ┌──▼───────┐
+  │ Metrics │  │  Logs   │  │  Errors  │
+  │ /metrics│  │ stdout  │  │  Sentry  │
+  └─────────┘  └─────────┘  └──────────┘
+```
+
+## Metrics (Prometheus)
+
+**Endpoint:** `GET /metrics` (text/plain; version=0.0.4)
+
+| Metric | Type | Labels | Purpose |
+|--------|------|--------|---------|
+| `briefing_generated_total` | counter | workspace, status | Briefing generation rate |
+| `briefing_latency_seconds` | histogram | workspace, status | Briefing response time |
+| `sync_failures_total` | counter | workspace, mode, stage | Sync failure rate |
+| `sync_duration_seconds` | histogram | workspace, mode, status | Sync job duration |
+| `briefing_cache_requests_total` | counter | workspace, result | Cache hit/miss rate |
+| `briefing_cache_hit_ratio` | gauge | workspace | Cache effectiveness |
+
+**Label cardinality:** Bounded to 100 workspace values; overflow goes to `__overflow`.
+
+## Logging
+
+Fastify uses **pino** (built-in) for structured JSON logging to stdout.
+
+### Log levels policy
+
+| Level | When |
+|-------|------|
+| `error` | Unhandled exceptions, 5xx responses, queue worker failures |
+| `warn` | Auth failures (4xx), degraded mode, cache/DB fallbacks |
+| `info` | Request lifecycle, scheduler events, startup/shutdown |
+| `debug` | Provider fetch details, cache operations (disabled in production) |
+
+### Request context
+
+Every request log includes:
+- `reqId` (Fastify auto-generated request ID)
+- `method`, `url` (path only, query strings stripped)
+- `statusCode`, `responseTime`
+
+### Sensitive data scrubbing
+
+- Request URL serializer strips query parameters (prevents token leakage in logs)
+- Authorization headers are never logged
+- Error messages are sanitized before external transmission
+
+## Error Tracking (Sentry)
+
+**Opt-in via `SENTRY_DSN` environment variable.** Zero overhead when unset.
+
+### Captured events
+- Unhandled exceptions (global)
+- 5xx API responses
+- Queue worker failures
+- Scheduler retry exhaustion
+
+### Scrubbed fields
+- `authorization` header
+- `x-ops-admin-key` header
+- `cookie` header
+- Request bodies containing tokens
+
+### Configuration
+
+| Env var | Default | Description |
+|---------|---------|-------------|
+| `SENTRY_DSN` | _(empty)_ | Sentry project DSN (opt-in) |
+| `SENTRY_ENVIRONMENT` | `NODE_ENV` | Environment tag |
+| `SENTRY_RELEASE` | _(empty)_ | Release version for source map correlation |
+
+## Health Checks
+
+| Endpoint | Purpose | Auth |
+|----------|---------|------|
+| `GET /healthz` | Liveness (process up) | None |
+| `GET /readyz` | Readiness (DB/Redis/queue) | Optional (details require Bearer) |
+| `GET /v1/ops/status` | Full operational status | Bearer + x-ops-admin-key |
+
+## Recommended Alerting Rules
+
+See starter Prometheus alert rules in the main `README.md` under "Observability Baseline".
+
+Key SLOs to monitor:
+- Briefing p95 latency < 2s
+- Sync failure rate < 5%
+- Cache hit ratio > 50%
+- Health check availability > 99.5%

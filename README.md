@@ -1,8 +1,40 @@
+```
+ _   _                 ___       _       _      _    ____ ___
+| \ | | _____      _____|_ _|_ __ | |_ ___| |    / \  |  _ \_ _|
+|  \| |/ _ \ \ /\ / / __|| || '_ \| __/ _ \ |   / _ \ | |_) | |
+| |\  |  __/\ V  V /\__ \| || | | | ||  __/ |  / ___ \|  __/| |
+|_| \_|\___| \_/\_/ |___/___|_| |_|\__\___|_| /_/   \_\_|  |___|
+```
+
+[![CI](https://github.com/stabem/newsintel-api/actions/workflows/ci.yml/badge.svg)](https://github.com/stabem/newsintel-api/actions/workflows/ci.yml)
+[![License: ISC](https://img.shields.io/badge/license-ISC-blue.svg)](./LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Node](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](./Dockerfile)
+[![MCP](https://img.shields.io/badge/MCP-compatible-6f42c1)](./integrations/newsintel-mcp/)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![code style: biome](https://img.shields.io/badge/code_style-biome-60a5fa.svg)](https://biomejs.dev/)
+
 # NewsIntel API
 
 Personalized, multi-workspace news intelligence API built with Fastify, TypeScript, PostgreSQL, Redis, and pg-boss.
 
 It aggregates news from RSS/GDELT/Guardian, normalizes and filters results, generates briefing payloads (including agent-friendly digest output), and supports lightweight profile sync and feedback-driven ranking.
+
+## Features at a Glance
+
+| Feature | Description |
+|---|---|
+| Multi-workspace auth | API key isolation per workspace with dynamic key provisioning |
+| News aggregation | RSS (100+ sources), GDELT, Guardian API |
+| Personalized briefings | Topic/country/bias/language filters with relevance ranking |
+| Agent-friendly output | `/briefing/agent` for LLM/AI agent consumption |
+| Profile sync | Manual, X-browser, X-API modes with async queue |
+| Feedback loop | Like/skip/save/irrelevant signals influence ranking |
+| Prometheus metrics | 6 SLO metrics with bounded cardinality |
+| Sentry error tracking | Opt-in via `SENTRY_DSN` with PII scrubbing |
+| MCP server | AI agent integration via Model Context Protocol |
+| Self-serve portal | X OAuth onboarding with dark-mode dashboard |
 
 ## Core Features
 
@@ -184,6 +216,9 @@ Based on `.env.example`:
 | `SCHEDULER_RETRY_INITIAL_BACKOFF_MS` | No | `500` | First retry backoff delay in milliseconds |
 | `SCHEDULER_RETRY_MAX_BACKOFF_MS` | No | `10000` | Upper cap for retry backoff delay |
 | `SCHEDULER_RETRY_BACKOFF_MULTIPLIER` | No | `2` | Exponential multiplier applied between retry attempts |
+| `SENTRY_DSN` | No | _(empty)_ | Sentry project DSN for error tracking (opt-in, zero overhead when empty) |
+| `SENTRY_ENVIRONMENT` | No | `NODE_ENV` | Sentry environment tag |
+| `SENTRY_RELEASE` | No | _(empty)_ | Sentry release version for source map correlation |
 
 ## Run Scripts
 
@@ -195,6 +230,8 @@ From `package.json`:
 | `npm run build` | Compile TypeScript to `dist/` |
 | `npm start` | Run compiled API from `dist/index.js` |
 | `npm test` | Run Node test suite (`src/**/*.test.ts`) |
+| `npm run lint` | Run Biome linter on `src/` |
+| `npm run lint:fix` | Auto-fix lint and format issues |
 | `npm run migrate:up` | Apply SQL migrations from `migrations/` |
 | `npm run migrate:status` | Print applied migrations |
 
@@ -444,7 +481,9 @@ npm run build
 
 Linting:
 
-- There is currently no lint script configured in `package.json`.
+```bash
+npm run lint
+```
 
 ## VPS + Tunnel runbook
 
@@ -505,7 +544,6 @@ npm run build
 
 ## Roadmap / Known Limitations
 
-- No dedicated lint/format script is configured yet (CI currently runs typecheck/test/build).
 - Source registry is currently file-based (`src/config/sources.json`) rather than fully DB-managed.
 - `news_items` persistence is write-through/best-effort and not yet optimized for bulk inserts.
 - API pagination and richer query semantics are limited in current routes.
