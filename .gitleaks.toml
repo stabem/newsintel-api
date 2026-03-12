@@ -1,0 +1,13 @@
+# Gitleaks configuration for NewsIntel API
+# https://github.com/gitleaks/gitleaks
+
+title = "newsintel-api gitleaks config"
+
+[allowlist]
+  description = "Allow test fixtures and example files"
+  paths = [
+    '''\.env\.example$''',
+    '''\.test\.ts$''',
+    '''\.test\.mjs$''',
+    '''tasks/''',
+  ]

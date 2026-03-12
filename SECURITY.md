@@ -30,6 +30,13 @@ We will acknowledge receipt as soon as possible and aim to provide a remediation
 - Prefer hardened container runtime flags in production (`--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges:true`).
 - Sentry error tracking (when enabled) scrubs `authorization`, `x-ops-admin-key`, `cookie`, and `x-api-key` headers before transmission.
 
+## Git history audit (2026-03-12)
+
+- The `.env` file was **never committed** to git history. Only `.env.example` (with placeholder values) exists in the initial commit.
+- `.gitignore` correctly excludes `.env` and `.env.*` (except `.env.example`).
+- Source code scan: no hardcoded secrets found — all credentials are loaded from environment variables via `config.ts`.
+- CI now includes automated secret scanning via [gitleaks](https://github.com/gitleaks/gitleaks).
+
 ## Credential rotation runbook
 
 If credentials are suspected to be compromised, rotate in this order:
