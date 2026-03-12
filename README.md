@@ -54,6 +54,9 @@ It aggregates news from RSS/GDELT/Guardian, normalizes and filters results, gene
 
 ## Architecture Summary
 
+> For the full architecture overview, see [`docs/architecture.md`](./docs/architecture.md).
+> For observability (metrics, logging, error tracking), see [`docs/observability.md`](./docs/observability.md).
+
 Runtime components:
 
 - API server: Fastify app in `src/app.ts`
@@ -85,21 +88,28 @@ Optional:
 
 - Guardian Open Platform API key (`GUARDIAN_API_KEY`)
 
-## Quickstart (5 minutes, Docker Compose)
-
-Copy/paste:
+## Quickstart (5 minutes)
 
 ```bash
+# 1. Clone and configure
+git clone https://github.com/stabem/newsintel-api.git
+cd newsintel-api
 cp .env.example .env
+
+# 2. Start everything (API + Postgres + Redis)
 docker compose up --build -d
+
+# 3. Verify it works
+curl -sS http://localhost:8090/healthz | head -1
+# → {"success":true,...}
 ```
 
-This stack starts:
-- API: `http://localhost:8090`
-- Postgres: `localhost:5436`
-- Redis: `localhost:6386`
+Services started:
+- **API:** `http://localhost:8090`
+- **Postgres:** `localhost:5436`
+- **Redis:** `localhost:6386`
 
-> For the 5-minute smoke flow, migrations are optional. If you want full DB-backed features locally, run `npm ci && npm run migrate:up` on host after stack is up.
+> Migrations are optional for the smoke flow. For full DB features: `npm ci && npm run migrate:up`.
 
 ### Smoke checks (happy path)
 
@@ -521,6 +531,7 @@ Start with [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the full first-contributio
 
 Also read:
 - [`docs/architecture.md`](./docs/architecture.md)
+- [`docs/observability.md`](./docs/observability.md)
 - [`docs/RELEASE_POLICY.md`](./docs/RELEASE_POLICY.md)
 - [`CHANGELOG.md`](./CHANGELOG.md)
 - [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
@@ -533,6 +544,7 @@ Quick flow:
 3. Run CI-equivalent checks locally:
 
 ```bash
+npm run lint
 npm run typecheck
 npm test
 npm run build
@@ -547,10 +559,6 @@ npm run build
 - Source registry is currently file-based (`src/config/sources.json`) rather than fully DB-managed.
 - `news_items` persistence is write-through/best-effort and not yet optimized for bulk inserts.
 - API pagination and richer query semantics are limited in current routes.
-
-## QA Guardian Smoke Marker
-
-- Added on 2026-03-09 to verify Claude QA workflow execution after bootstrap merge.
 
 ## MCP Integration (Open Source)
 
