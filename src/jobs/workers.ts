@@ -6,6 +6,7 @@ import {
 } from '../lib/profileSyncJobs';
 import { syncProfile } from '../services/profileProvider';
 import { incSyncFailures } from '../lib/metrics';
+import { logger } from '../lib/logger';
 
 let started = false;
 
@@ -53,8 +54,7 @@ export async function startQueueWorkers() {
 
         return { ok: true, userKey, sync_job_id: syncJobId || null };
       } catch (err) {
-        // eslint-disable-next-line no-console
-        console.error('[worker] profile.sync job failed', { job: 'profile.sync', userKey, syncJobId, error: err });
+        logger.error({ err, component: 'worker', job: 'profile.sync', userKey, syncJobId }, 'profile.sync job failed');
         incSyncFailures('queue', data.mode || 'manual', 'worker');
         if (syncJobId) {
           await markProfileSyncJobFailed(syncJobId, err instanceof Error ? err.message : String(err));
@@ -63,10 +63,8 @@ export async function startQueueWorkers() {
       }
     });
 
-    // eslint-disable-next-line no-console
-    console.log('[queue] workers started');
+    logger.info({ component: 'queue' }, 'workers started');
   } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('[queue] failed to start workers', err);
+    logger.error({ err, component: 'queue' }, 'failed to start workers');
   }
 }

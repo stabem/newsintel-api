@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import { config } from '../config';
 import { generateBriefing } from '../services/briefingEngine';
 import { syncProfile } from '../services/profileProvider';
+import { logger as pinoLogger } from '../lib/logger';
 
 type Logger = Pick<Console, 'log' | 'warn' | 'error'>;
 type SchedulerStopHandle = { stop: () => void };
@@ -159,7 +160,7 @@ export function startSchedulers() {
   started = true;
 
   if (!config.schedulerEnabled) {
-    console.log('[scheduler] disabled');
+    pinoLogger.info({ component: 'scheduler' }, 'scheduler disabled');
     return;
   }
 
