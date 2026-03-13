@@ -36,6 +36,7 @@ Self-hosting is supported, but it is a secondary path for advanced teams that ne
 | Prometheus metrics | SLO and traffic metrics with bounded cardinality |
 | Grafana dashboards | Provisioned templates for Overview + HTTP dashboards |
 | Sentry error tracking | Opt-in via `SENTRY_DSN` with PII scrubbing |
+| OpenTelemetry tracing | Opt-in via `OTEL_EXPORTER_OTLP_ENDPOINT` (Fastify/HTTP/pg/ioredis) |
 | MCP server | AI agent integration via Model Context Protocol |
 | Self-serve portal | X OAuth onboarding with dark-mode dashboard |
 

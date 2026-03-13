@@ -111,4 +111,8 @@ Scheduler starts with the API process (`src/index.ts -> startSchedulers()`) when
 | `SENTRY_DSN` | No | _(empty)_ | Sentry project DSN for error tracking (opt-in, zero overhead when empty) |
 | `SENTRY_ENVIRONMENT` | No | `NODE_ENV` | Sentry environment tag |
 | `SENTRY_RELEASE` | No | _(empty)_ | Sentry release version for source map correlation |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | _(empty)_ | OTLP HTTP endpoint. Enables tracing when set. |
+| `OTEL_SERVICE_NAME` | No | `newsintel-api` | Service name tag emitted in traces |
+| `OTEL_TRACES_SAMPLER` | No | `parentbased_traceidratio` | OpenTelemetry sampling strategy |
+| `OTEL_TRACES_SAMPLER_ARG` | No | `1.0` | Sample ratio (1.0 = 100%) |
 | `LOG_LEVEL` | No | `info` | Pino log level (`fatal`, `error`, `warn`, `info`, `debug`, `trace`) |
