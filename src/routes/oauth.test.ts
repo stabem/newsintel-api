@@ -142,6 +142,50 @@ test('callback rejects replayed state', async () => {
   });
 });
 
+test('start rejects dangerous redirect_uri schemes', async () => {
+  await withApp(async (app) => {
+    const cases = [
+      { uri: 'javascript:alert(1)', label: 'javascript scheme' },
+      { uri: 'data:text/html,<h1>evil</h1>', label: 'data scheme' },
+      { uri: '//evil.com/steal', label: 'protocol-relative' },
+      { uri: 'ftp://evil.com/path', label: 'ftp scheme' },
+      { uri: 'not-a-url', label: 'bare string' },
+      { uri: 'http://evil.com/callback', label: 'non-localhost http' },
+    ];
+
+    for (const { uri, label } of cases) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/oauth/x/start',
+        payload: { redirect_uri: uri },
+      });
+      assert.equal(res.statusCode, 400, `${label} should be rejected`);
+      assert.equal(res.json().error, 'invalid_redirect_uri', `${label} error code`);
+    }
+  });
+});
+
+test('start accepts valid https and http://localhost redirect URIs', async () => {
+  await withApp(async (app) => {
+    const validCases = [
+      'https://example.com/callback',
+      'https://app.newsintelapi.com/oauth/done',
+      'http://localhost:3000/callback',
+      'http://localhost/callback',
+    ];
+
+    for (const uri of validCases) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/oauth/x/start',
+        payload: { redirect_uri: uri },
+      });
+      assert.equal(res.statusCode, 200, `${uri} should be accepted`);
+      assert.equal(res.json().success, true);
+    }
+  });
+});
+
 test('callback returns safe provider error page on token exchange failure', async () => {
   await withApp(async (app) => {
     setOAuthTokenExchangerForTests(async () => {
