@@ -7,6 +7,7 @@ import {
 import { syncProfile } from '../services/profileProvider';
 import { incSyncFailures } from '../lib/metrics';
 import { logger } from '../lib/logger';
+import { captureException } from '../lib/sentry';
 
 let started = false;
 
@@ -55,6 +56,7 @@ export async function startQueueWorkers() {
         return { ok: true, userKey, sync_job_id: syncJobId || null };
       } catch (err) {
         logger.error({ err, component: 'worker', job: 'profile.sync', userKey, syncJobId }, 'profile.sync job failed');
+        captureException(err, { component: 'worker', job: 'profile.sync', userKey, syncJobId: syncJobId || '' });
         incSyncFailures('queue', data.mode || 'manual', 'worker');
         if (syncJobId) {
           await markProfileSyncJobFailed(syncJobId, err instanceof Error ? err.message : String(err));

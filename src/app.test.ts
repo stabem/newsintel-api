@@ -673,3 +673,44 @@ test('GET /ops/status returns service health in test mode with valid ops admin k
   assert.equal(typeof body.providers, 'object');
   assert.equal(body.note, 'test_mode');
 });
+
+test('error handler returns generic message for 5xx and preserves message for 4xx', async () => {
+  const app = buildApp();
+
+  // Register test routes that throw errors to exercise the error handler
+  app.get('/test/throw-500', async () => {
+    throw new Error('secret internal detail');
+  });
+
+  app.get('/test/throw-4xx', async (_req, reply) => {
+    const err = new Error('Missing required field: name') as Error & { statusCode: number };
+    err.statusCode = 422;
+    return reply.code(422).send({
+      success: false,
+      error: { code: 'validation_error', message: 'Missing required field: name' },
+    });
+  });
+
+  app.get('/test/throw-4xx-unhandled', async () => {
+    const err = new Error('Bad input') as Error & { statusCode: number };
+    err.statusCode = 400;
+    throw err;
+  });
+
+  // 5xx: error handler must hide internal details
+  const res500 = await app.inject({ method: 'GET', url: '/test/throw-500' });
+  assert.equal(res500.statusCode, 500);
+  const body500 = res500.json();
+  assert.equal(body500.success, false);
+  assert.equal(body500.error.message, 'Internal server error');
+  assert.ok(!body500.error.message.includes('secret'), '5xx must not leak internal error details');
+
+  // 4xx thrown: error handler preserves the original message
+  const res400 = await app.inject({ method: 'GET', url: '/test/throw-4xx-unhandled' });
+  assert.equal(res400.statusCode, 400);
+  const body400 = res400.json();
+  assert.equal(body400.success, false);
+  assert.equal(body400.error.message, 'Bad input');
+
+  await app.close();
+});
