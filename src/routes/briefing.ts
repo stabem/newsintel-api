@@ -37,10 +37,13 @@ const briefingFeedbackSchema = {
       type: 'object',
       properties: {
         success: { type: 'boolean' },
-        error: { type: 'string' },
-        message: { type: 'string' },
-        code: { type: 'string' },
-        statusCode: { type: 'number' },
+        error: {
+          type: 'object',
+          properties: {
+            code: { type: 'string' },
+            message: { type: 'string' },
+          },
+        },
       },
       additionalProperties: true,
     },

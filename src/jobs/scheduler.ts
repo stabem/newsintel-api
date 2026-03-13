@@ -3,6 +3,7 @@ import { config } from '../config';
 import { generateBriefing } from '../services/briefingEngine';
 import { syncProfile } from '../services/profileProvider';
 import { logger as pinoLogger } from '../lib/logger';
+import { captureException } from '../lib/sentry';
 
 type Logger = Pick<Console, 'log' | 'warn' | 'error'>;
 type SchedulerStopHandle = { stop: () => void };
@@ -70,6 +71,7 @@ async function runWithRetry(
 
       if (attempt >= maxAttempts) {
         deps.logger.error(`[scheduler] job=${jobName} status=exhausted attempts=${maxAttempts}`);
+        captureException(err, { component: 'scheduler', job: jobName, attempts: String(maxAttempts) });
         return;
       }
 

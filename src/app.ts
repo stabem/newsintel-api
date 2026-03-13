@@ -1,8 +1,9 @@
-import Fastify from 'fastify';
+import Fastify, { FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { config } from './config';
+import { captureException } from './lib/sentry';
 import { healthzRoutes } from './routes/healthz';
 import { profileRoutes } from './routes/profile';
 import { briefingRoutes } from './routes/briefing';
@@ -59,6 +60,28 @@ export function buildApp() {
     max: config.rateLimitMax,
     timeWindow: `${config.rateLimitWindowSec} seconds`,
     skipOnError: true,
+  });
+
+  // Capture unhandled 5xx errors in Sentry (no-op when SENTRY_DSN is unset)
+  app.setErrorHandler<FastifyError>(async (error, request, reply) => {
+    const statusCode = error.statusCode ?? 500;
+
+    if (statusCode >= 500) {
+      captureException(error, {
+        component: 'http',
+        route: sanitizeUrlForLogs(request.url),
+        method: request.method,
+        statusCode: String(statusCode),
+      });
+    }
+
+    reply.code(statusCode).send({
+      success: false,
+      error: {
+        code: error.code || 'internal_error',
+        message: statusCode >= 500 ? 'Internal server error' : error.message,
+      },
+    });
   });
 
   // Infrastructure / UI / user-facing routes — no version prefix
