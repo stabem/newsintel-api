@@ -786,3 +786,19 @@ test('CORS preflight returns correct headers for configured origin', async () =>
     await app.close();
   });
 });
+
+test('rate limiter enforces limit and returns 429 after threshold (fail-closed)', async () => {
+  await withTestConfig({ rateLimitMax: 3, rateLimitWindowSec: 60 }, async () => {
+    const app = buildApp();
+
+    for (let i = 0; i < 3; i++) {
+      const res = await app.inject({ method: 'GET', url: '/healthz' });
+      assert.equal(res.statusCode, 200, `request ${i + 1} should succeed`);
+    }
+
+    const blocked = await app.inject({ method: 'GET', url: '/healthz' });
+    assert.equal(blocked.statusCode, 429, 'request beyond limit must be rejected');
+
+    await app.close();
+  });
+});
