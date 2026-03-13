@@ -28,6 +28,7 @@ NewsIntel API provides a layered observability stack designed for container-nati
 | `sync_duration_seconds` | histogram | workspace, mode, status | Sync job duration |
 | `briefing_cache_requests_total` | counter | workspace, result | Cache hit/miss rate |
 | `briefing_cache_hit_ratio` | gauge | workspace | Cache effectiveness |
+| `auth_degraded_mode` | gauge | _(none)_ | Dynamic API key auth degraded state (0 healthy, 1 degraded) |
 
 **Label cardinality:** Bounded to 100 workspace values; overflow goes to `__overflow`.
 

@@ -1,6 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { config } from '../config';
-import { isValidDynamicApiKey } from './dynamicApiKeys';
+import { isAuthDegraded, isDynamicApiKeyToken, isValidDynamicApiKey } from './dynamicApiKeys';
 import { workspaceIdFromHeaders } from './userKey';
 
 export async function bearerAuth(request: FastifyRequest, reply: FastifyReply) {
@@ -16,6 +16,17 @@ export async function bearerAuth(request: FastifyRequest, reply: FastifyReply) {
   const authorized = Boolean(token) && (globalAllowed || workspaceAllowed || dynamicAllowed);
 
   if (!authorized) {
+    const authState = isAuthDegraded();
+    if (token && isDynamicApiKeyToken(token) && authState.degraded) {
+      return reply.code(503).send({
+        success: false,
+        error: {
+          code: 'auth_degraded_fail_safe',
+          message: 'Dynamic API key auth is temporarily unavailable while auth storage is degraded',
+        },
+      });
+    }
+
     return reply.code(401).send({ success: false, error: { code: 'unauthorized', message: 'Invalid or missing API key' } });
   }
 }

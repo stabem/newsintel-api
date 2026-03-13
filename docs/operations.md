@@ -74,6 +74,21 @@ For VPS deployment with Cloudflare Tunnel and custom domain, see [`RUNBOOK_VPS_T
 
 - Set `REDIS_URL`; API still works with best-effort cache fallback.
 
+### Auth degraded mode (dynamic API keys fail-safe)
+
+When database access for dynamic API keys fails, the API enters **auth degraded fail-safe mode**:
+
+- Metric `auth_degraded_mode` switches to `1`
+- A security event is logged at `error` level
+- One Sentry event is emitted on transition to degraded mode
+- Dynamic API key bearer auth returns `503` with `auth_degraded_fail_safe`
+
+Operator actions:
+1. Check Postgres connectivity and credentials (`DATABASE_URL`, TLS, network reachability).
+2. Verify migration/table state for `dynamic_api_keys`.
+3. Confirm metric returns to `auth_degraded_mode 0` after recovery.
+4. Review Sentry/security logs around first transition timestamp for root cause.
+
 ### No external news fetched in local/test runs
 
 - Check `NEWSINTEL_DISABLE_REMOTE_FETCH` (tests intentionally force this to `true`).
