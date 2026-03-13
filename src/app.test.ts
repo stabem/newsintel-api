@@ -589,9 +589,12 @@ test('GET /metrics exposes Prometheus-format baseline metrics', async () => {
   assert.equal(syncQueueDegraded.statusCode, 200);
 
   const metricsUnauth = await request({ method: 'GET', url: '/v1/metrics' });
-  assert.equal(metricsUnauth.statusCode, 401, '/metrics requires auth');
+  assert.equal(metricsUnauth.statusCode, 401, '/metrics requires bearer auth');
 
-  const metrics = await request({ method: 'GET', url: '/v1/metrics' }, VALID_TOKEN);
+  const metricsNoAdmin = await request({ method: 'GET', url: '/v1/metrics' }, VALID_TOKEN);
+  assert.equal(metricsNoAdmin.statusCode, 403, '/metrics requires ops admin key');
+
+  const metrics = await request({ method: 'GET', url: '/v1/metrics' }, VALID_TOKEN, undefined, 'test-ops-admin-key');
   assert.equal(metrics.statusCode, 200);
   assert.match(String(metrics.headers['content-type']), /text\/plain/);
 
@@ -622,7 +625,7 @@ test('sync metrics reflect queue enqueue result (degraded or success)', async ()
 
     assert.equal(res.statusCode, 200);
 
-    const metrics = await request({ method: 'GET', url: '/v1/metrics' }, VALID_TOKEN);
+    const metrics = await request({ method: 'GET', url: '/v1/metrics' }, VALID_TOKEN, undefined, 'test-ops-admin-key');
     assert.equal(metrics.statusCode, 200);
 
     const body = metrics.body;

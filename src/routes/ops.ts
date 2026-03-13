@@ -9,7 +9,7 @@ import { getProviderMetrics } from '../lib/providerMetrics';
 import { getFeedQuality } from '../lib/feedQuality';
 import { workspaceIdFromHeaders } from '../lib/userKey';
 
-async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
+export async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
   if (!config.opsAdminKey) {
     return reply.code(403).send({ success: false, error: 'ops_admin_key_not_configured' });
   }
