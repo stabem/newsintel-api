@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { buildApp } from './app';
-import { withTestConfig } from './config';
+import { config, withTestConfig } from './config';
 import { resetMetricsForTests } from './lib/metrics';
 import { headlineFingerprint } from './lib/newsUtils';
 
@@ -809,20 +809,17 @@ test('rate limiter enforces limit and returns 429 after threshold (fail-closed)'
 test('DB SSL config defaults to rejectUnauthorized=true and supports explicit override', async () => {
   // Default: rejectUnauthorized is true (secure)
   await withTestConfig({ dbSsl: true }, async () => {
-    const { config: c } = await import('./config');
-    assert.equal(c.dbSslRejectUnauthorized, true, 'default must validate certificates');
-    assert.equal(c.dbSslCa, undefined, 'no CA by default');
+    assert.equal(config.dbSslRejectUnauthorized, true, 'default must validate certificates');
+    assert.equal(config.dbSslCa, undefined, 'no CA by default');
   });
 
   // Explicit insecure override
   await withTestConfig({ dbSsl: true, dbSslRejectUnauthorized: false }, async () => {
-    const { config: c } = await import('./config');
-    assert.equal(c.dbSslRejectUnauthorized, false, 'explicit override disables validation');
+    assert.equal(config.dbSslRejectUnauthorized, false, 'explicit override disables validation');
   });
 
   // CA path
   await withTestConfig({ dbSsl: true, dbSslCa: '/tmp/ca.pem' }, async () => {
-    const { config: c } = await import('./config');
-    assert.equal(c.dbSslCa, '/tmp/ca.pem', 'CA path passed through');
+    assert.equal(config.dbSslCa, '/tmp/ca.pem', 'CA path passed through');
   });
 });
