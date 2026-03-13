@@ -16,6 +16,8 @@
 
 - [**Operations Guide**](./operations.md) — Docker usage, container hardening, troubleshooting
 - [**Observability**](./observability.md) — metrics, logging, error tracking, health checks, SLO targets
+- [**Backup & Disaster Recovery**](./backup-recovery.md) — PostgreSQL backups, PITR, restore checklist, queue/cache recovery
+- [**Incident Response Runbook**](./incident-response.md) — severity model, escalation, comms templates, post-mortem process
 - [**Web Portal**](./portal.md) — self-serve portal, dashboard, OAuth onboarding flow
 
 ## Governance

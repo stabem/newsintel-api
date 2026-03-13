@@ -53,3 +53,6 @@ After rotation:
 - Verify health: `curl http://localhost:8090/healthz`.
 - Monitor `/ops/status` for component health.
 - Review Sentry for any post-rotation errors.
+
+For broader operational incidents (severity classification, escalation, communication, and post-mortems), see [`docs/incident-response.md`](./docs/incident-response.md).
+For backup, restore, and disaster recovery procedures, see [`docs/backup-recovery.md`](./docs/backup-recovery.md).
