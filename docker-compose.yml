@@ -87,5 +87,20 @@ services:
     ports:
       - "9093:9093"
 
+  grafana:
+    image: grafana/grafana:11.1.4
+    container_name: newsintel-grafana
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
 volumes:
   newsintel_pg:
