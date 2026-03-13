@@ -94,6 +94,9 @@ We use an issue-driven flow. Start from an issue whenever possible.
 - `enhancement`: new capability or behavior improvement
 - `good first issue`: low-risk starter task with clear acceptance criteria
 
+> Labels are source-controlled in [`.github/labels.yml`](./.github/labels.yml) and synchronized by [`.github/workflows/label-sync.yml`](./.github/workflows/label-sync.yml).
+> To update labels, edit the YAML file and open a PR; merge to `main` triggers sync automatically. Fork maintainers can run the same workflow with `workflow_dispatch`.
+
 ### Priority (recommended)
 - `P0`: production breakage, security, data loss
 - `P1`: important user-facing defect
