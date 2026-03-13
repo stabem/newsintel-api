@@ -8,6 +8,7 @@ import { getBoss } from '../jobs/queue';
 import { getProviderMetrics } from '../lib/providerMetrics';
 import { getFeedQuality } from '../lib/feedQuality';
 import { workspaceIdFromHeaders } from '../lib/userKey';
+import { logger } from '../lib/logger';
 
 export async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
   if (!config.opsAdminKey) {
@@ -63,7 +64,7 @@ export async function opsRoutes(app: FastifyInstance) {
       await db.query('SELECT 1');
       dbOk = true;
     } catch (err) {
-      console.warn('[ops] database health check failed', err);
+      logger.warn({ err, component: 'ops' }, 'database health check failed');
       dbOk = false;
     }
 
@@ -75,12 +76,12 @@ export async function opsRoutes(app: FastifyInstance) {
           await redis.connect();
         }
       } catch (err) {
-        console.warn('[ops] redis connect race/already-open error', err);
+        logger.warn({ err, component: 'ops' }, 'redis connect race/already-open error');
       }
       const pong = await redis.ping();
       redisOk = pong === 'PONG';
     } catch (err) {
-      console.warn('[ops] redis health check failed', err);
+      logger.warn({ err, component: 'ops' }, 'redis health check failed');
       redisOk = false;
     }
 
@@ -89,7 +90,7 @@ export async function opsRoutes(app: FastifyInstance) {
       const boss = await getBoss();
       queueOk = Boolean(boss);
     } catch (err) {
-      console.warn('[ops] queue health check failed', err);
+      logger.warn({ err, component: 'ops' }, 'queue health check failed');
       queueOk = false;
     }
 

@@ -1,5 +1,6 @@
 import { getDbPool } from './db';
 import { NewsItem } from '../types/news';
+import { logger } from './logger';
 
 export async function persistNewsItems(items: NewsItem[]): Promise<{ stored: number }> {
   if (!items || items.length === 0) return { stored: 0 };
@@ -51,7 +52,7 @@ export async function persistNewsItems(items: NewsItem[]): Promise<{ stored: num
 
     return { stored: items.length };
   } catch (err) {
-    console.warn('[newsStore] persistNewsItems database unavailable, using in-memory fallback', err);
+    logger.warn({ err, component: 'newsStore' }, 'persistNewsItems database unavailable, using in-memory fallback');
     return { stored: 0 };
   }
 }
@@ -102,7 +103,7 @@ export async function fetchStoredNewsPage(input: {
       .map((r: any) => r.raw_json as NewsItem)
       .filter((row) => row && row.source_id !== 'mock' && !/^Mock headline\s+\d+/i.test(String(row.title || '')));
   } catch (err) {
-    console.warn('[newsStore] fetchStoredNewsPage database unavailable, returning empty', err);
+    logger.warn({ err, component: 'newsStore' }, 'fetchStoredNewsPage database unavailable, returning empty');
     return [];
   }
 }

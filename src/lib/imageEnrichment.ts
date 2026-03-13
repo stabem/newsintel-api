@@ -3,6 +3,7 @@ import { config } from '../config';
 import { getRedis } from './cache';
 import { NewsItem } from '../types/news';
 import { finalPassPtBrTextCleanup } from './textNormalization';
+import { logger } from './logger';
 
 // ── Enrichment limits ───────────────────────────────────────────────
 /** Max bytes of HTML to read when scraping og:image tags. */
@@ -31,7 +32,7 @@ function unwrapKnownRedirectUrl(raw: string): string {
       }
     }
   } catch (err) {
-    console.warn('[imageEnrichment] unwrapKnownRedirectUrl URL parse failed', err);
+    logger.warn({ err, component: 'imageEnrichment' }, 'unwrapKnownRedirectUrl URL parse failed');
   }
 
   return trimmed;
@@ -112,7 +113,7 @@ async function readRedis(key: string): Promise<Enrichment | null> {
       ogTitle: parsed.ogTitle || null,
     };
   } catch (err) {
-    console.warn('[imageEnrichment] readRedis cache read failed', err);
+    logger.warn({ err, component: 'imageEnrichment' }, 'readRedis cache read failed');
     return null;
   }
 }
@@ -125,7 +126,7 @@ async function writeRedis(key: string, value: Enrichment): Promise<void> {
     await redis.connect();
     await redis.set(key, JSON.stringify(value), 'EX', config.imageEnrichmentCacheTtlSec);
   } catch (err) {
-    console.warn('[imageEnrichment] writeRedis cache write failed', err);
+    logger.warn({ err, component: 'imageEnrichment' }, 'writeRedis cache write failed');
   }
 }
 
@@ -154,7 +155,7 @@ async function enrichFromUrl(url: string): Promise<Enrichment> {
     const html = (await res.text()).slice(0, OG_HTML_MAX_CHARS);
     return extractOpenGraph(html);
   } catch (err) {
-    console.warn('[imageEnrichment] enrichFromUrl fetch failed', err);
+    logger.warn({ err, component: 'imageEnrichment' }, 'enrichFromUrl fetch failed');
     return { imageUrl: null, ogTitle: null };
   } finally {
     clearTimeout(timer);

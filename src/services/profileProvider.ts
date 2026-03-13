@@ -4,6 +4,7 @@ import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { NormalizedProfile, TopicSignal } from '../types/profile';
 import { XApiGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
+import { logger } from '../lib/logger';
 
 function defaultProfile(userKey: string): NormalizedProfile {
   const profile: NormalizedProfile = {
@@ -144,7 +145,7 @@ async function fetchTimelineTextFromNitter(xUsername: string): Promise<string> {
         .trim();
       if (text.length > 20) return text;
     } catch (err) {
-      console.warn(`[profileProvider] fetchTimelineTextFromNitter failed for ${base}`, err);
+      logger.warn({ err, component: 'profileProvider', base }, 'fetchTimelineTextFromNitter failed');
     }
   }
   return '';
@@ -189,7 +190,7 @@ async function upsertProfile(profile: NormalizedProfile): Promise<void> {
       ],
     );
   } catch (err) {
-    console.warn('[profileProvider] upsertProfile database write failed', err);
+    logger.warn({ err, component: 'profileProvider' }, 'upsertProfile database write failed');
   }
 }
 
@@ -206,7 +207,7 @@ async function insertSignals(userKey: string, provider: string, profile: Normali
       );
     }
   } catch (err) {
-    console.warn('[profileProvider] insertSignals database write failed', err);
+    logger.warn({ err, component: 'profileProvider' }, 'insertSignals database write failed');
   }
 }
 
@@ -219,7 +220,7 @@ async function getBaselineFollowIds(userKey: string): Promise<string[]> {
     );
     if (res.rows[0]?.follow_ids) return res.rows[0].follow_ids as string[];
   } catch (err) {
-    console.warn('[profileProvider] getBaselineFollowIds database read failed', err);
+    logger.warn({ err, component: 'profileProvider' }, 'getBaselineFollowIds database read failed');
   }
   return [];
 }
@@ -270,7 +271,7 @@ async function persistSocialGraphSyncRun(input: {
       );
     }
   } catch (err) {
-    console.warn('[profileProvider] persistSocialGraphSyncRun database write failed', err);
+    logger.warn({ err, component: 'profileProvider' }, 'persistSocialGraphSyncRun database write failed');
   }
 }
 
@@ -378,7 +379,7 @@ export async function getProfile(userKey: string): Promise<NormalizedProfile> {
       });
     }
   } catch (err) {
-    console.warn('[profileProvider] getProfile database read failed, using default profile', err);
+    logger.warn({ err, component: 'profileProvider' }, 'getProfile database read failed, using default profile');
   }
   return defaultProfile(userKey);
 }
@@ -512,7 +513,7 @@ export async function getLatestFollowingSnapshot(userKey: string): Promise<{ fol
     const follows = Array.isArray(snapshot?.follows) ? snapshot!.follows! : [];
     return { follows };
   } catch (err) {
-    console.warn('[profileProvider] getLatestFollowingSnapshot database read failed', err);
+    logger.warn({ err, component: 'profileProvider' }, 'getLatestFollowingSnapshot database read failed');
     return { follows: [] };
   }
 }
@@ -545,7 +546,7 @@ export async function getFollowingInterestSignals(userKey: string): Promise<{ ke
 
     return { keywords, count: follows.length };
   } catch (err) {
-    console.warn('[profileProvider] getFollowingInterestSignals failed', err);
+    logger.warn({ err, component: 'profileProvider' }, 'getFollowingInterestSignals failed');
     return { keywords: [], count: 0 };
   }
 }

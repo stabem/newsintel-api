@@ -3,6 +3,7 @@ import { getXOAuthTokensWithRefresh as getXOAuthTokens } from '../lib/xOAuthToke
 import { itemIdFromUrl } from '../lib/newsUtils';
 import { NewsItem } from '../types/news';
 import { getLatestFollowingSnapshot } from './profileProvider';
+import { logger } from '../lib/logger';
 
 type FollowLite = { id: string; username?: string; name?: string; description?: string; lang?: string };
 
@@ -90,7 +91,7 @@ export async function fetchXFollowingSignalsAsNews(userKey: string, limit = 8): 
       const item = await fetchLatestTweetForFollow(token.accessToken, follow);
       if (item) out.push(item);
     } catch (err) {
-      console.warn('[xSignals] fetchLatestTweetForFollow failed', err);
+      logger.warn({ err, component: 'xSignals' }, 'fetchLatestTweetForFollow failed');
     }
   }
 

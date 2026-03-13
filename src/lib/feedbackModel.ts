@@ -1,4 +1,5 @@
 import { getDbPool } from './db';
+import { logger } from './logger';
 
 export type FeedbackBoost = {
   sourceBoost: Record<string, number>;
@@ -111,7 +112,7 @@ export async function getFeedbackBoost(userKey: string): Promise<FeedbackBoost> 
 
     return { sourceBoost, topicBoost };
   } catch (err) {
-    console.warn('[feedbackModel] getFeedbackBoost database query failed', err);
+    logger.warn({ err, component: 'feedbackModel' }, 'getFeedbackBoost database query failed');
     return { sourceBoost: {}, topicBoost: {} };
   }
 }

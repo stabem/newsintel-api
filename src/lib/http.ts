@@ -1,3 +1,4 @@
+import { logger } from './logger';
 type FetchJsonOpts = {
   timeoutMs?: number;
   retries?: number;
@@ -36,7 +37,7 @@ export async function fetchJsonWithRetry<T = any>(url: string, opts?: FetchJsonO
 
       return (await res.json()) as T;
     } catch (err) {
-      console.warn(`[http] fetchJsonWithRetry attempt ${attempt + 1} failed for ${url}`, err);
+      logger.warn({ err, component: 'http', attempt: attempt + 1, url }, 'fetchJsonWithRetry failed');
       if (attempt < retries) {
         await sleep(retryDelayMs * (attempt + 1));
         continue;

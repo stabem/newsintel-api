@@ -4,6 +4,7 @@ import { bearerAuth } from '../lib/auth';
 import { generateBriefing } from '../services/briefingEngine';
 import { getDbPool } from '../lib/db';
 import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
+import { logger } from '../lib/logger';
 
 const briefingFeedbackSchema = {
   body: {
@@ -108,7 +109,7 @@ export async function briefingRoutes(app: FastifyInstance) {
       );
       return { success: true, accepted: true };
     } catch (err) {
-      console.warn('[briefing] feedback database insert failed', err);
+      logger.warn({ err, component: 'briefing' }, 'feedback database insert failed');
       return reply.code(202).send({ success: true, accepted: false, note: 'db_unavailable' });
     }
   });

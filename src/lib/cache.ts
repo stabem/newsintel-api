@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { config } from '../config';
+import { logger } from './logger';
 
 let redis: Redis | null = null;
 
@@ -13,7 +14,7 @@ function buildRedisClient() {
     retryStrategy: (times) => Math.min(times * 200, 1200),
   });
   client.on('error', (err: unknown) => {
-    console.warn('[cache] redis connection error', err);
+    logger.warn({ err, component: 'cache' }, 'redis connection error');
   });
   return client;
 }

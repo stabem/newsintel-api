@@ -16,6 +16,7 @@ import {
 import { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types/news';
 import { fetchNewsBatch } from './newsProviders';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
+import { logger } from '../lib/logger';
 
 // ── Briefing section caps ───────────────────────────────────────────
 /** Max items shown per section in the digest markdown. */
@@ -234,7 +235,7 @@ async function getCached(key: string): Promise<BriefingEnvelope | null> {
     parsed.cache_hit = true;
     return parsed;
   } catch (err) {
-    console.warn('[briefingEngine] getCached redis read failed', err);
+    logger.warn({ err, component: 'briefingEngine' }, 'getCached redis read failed');
     return null;
   }
 }
@@ -245,7 +246,7 @@ async function setCached(key: string, payload: BriefingEnvelope): Promise<void> 
     await redis.connect();
     await redis.set(key, JSON.stringify(payload), 'EX', config.briefingCacheTtlSec);
   } catch (err) {
-    console.warn('[briefingEngine] setCached redis write failed', err);
+    logger.warn({ err, component: 'briefingEngine' }, 'setCached redis write failed');
   }
 }
 

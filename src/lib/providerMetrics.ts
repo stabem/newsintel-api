@@ -1,3 +1,4 @@
+import { logger } from './logger';
 type ProviderMetric = {
   ok: number;
   fail: number;
@@ -37,7 +38,7 @@ function purgeStaleProviders() {
   }
 
   if (purged > 0) {
-    console.warn(`[providerMetrics] purged ${purged} stale provider entries`);
+    logger.warn({ component: 'providerMetrics', purged }, 'purged stale provider entries');
   }
 }
 
