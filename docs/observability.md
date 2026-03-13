@@ -108,6 +108,36 @@ Key SLOs monitored by rules:
 - Cache hit ratio > 50%
 - Health check availability > 99.5%
 
+## Grafana Dashboards
+
+Versioned dashboard templates and provisioning are included for fast setup:
+
+- `grafana/dashboards/newsintel-overview.json`
+  - Briefing SLOs: generation rate, p50/p95/p99 latency, error rate
+  - Cache performance: hit ratio
+  - Sync health: failure rate and p95 duration
+  - System overview: `up` status + `auth_degraded_mode`
+- `grafana/dashboards/newsintel-http.json`
+  - Request rate by route/method
+  - Request rate by status code
+  - Latency percentiles by route
+  - Top-10 slowest endpoints (p95)
+- `grafana/provisioning/`
+  - Datasource provisioning (`Prometheus` uid `prometheus`)
+  - Dashboard auto-loading from `/var/lib/grafana/dashboards`
+
+### Access (docker-compose monitoring profile)
+
+```bash
+docker compose --profile monitoring up -d
+# Prometheus: http://localhost:9090
+# Grafana:    http://localhost:3000 (admin/admin)
+```
+
+In Grafana, open folder **NewsIntel** and select:
+- **NewsIntel Overview**
+- **NewsIntel HTTP**
+
 ### Local validation
 
 ```bash
@@ -117,6 +147,10 @@ if command -v promtool >/dev/null 2>&1; then
 else
   docker run --rm -v $(pwd)/prometheus:/prometheus prom/prometheus promtool check rules /prometheus/alerts.yml
 fi
+
+# Validate dashboard JSON templates
+python3 -m json.tool grafana/dashboards/newsintel-overview.json >/dev/null
+python3 -m json.tool grafana/dashboards/newsintel-http.json >/dev/null
 
 # Bring up monitoring profile
 docker compose --profile monitoring up -d

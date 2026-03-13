@@ -33,7 +33,8 @@ Self-hosting is supported, but it is a secondary path for advanced teams that ne
 | Agent-friendly output | `/briefing/agent` for LLM/AI agent consumption |
 | Profile sync | Manual, X-browser, X-API modes with async queue |
 | Feedback loop | Like/skip/save/irrelevant signals influence ranking |
-| Prometheus metrics | 6 SLO metrics with bounded cardinality |
+| Prometheus metrics | SLO and traffic metrics with bounded cardinality |
+| Grafana dashboards | Provisioned templates for Overview + HTTP dashboards |
 | Sentry error tracking | Opt-in via `SENTRY_DSN` with PII scrubbing |
 | MCP server | AI agent integration via Model Context Protocol |
 | Self-serve portal | X OAuth onboarding with dark-mode dashboard |
