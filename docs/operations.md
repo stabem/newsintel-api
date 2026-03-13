@@ -28,7 +28,7 @@ docker run --rm -p 8090:8090 --env-file .env newsintel-api
 
 ### Container Hardening Baseline
 
-The runtime image runs as a non-root user (`node`) by default.
+The runtime image runs as a non-root user (`node`) by default, and `docker-compose.yml` enables the baseline hardening flags (`no-new-privileges`, `cap_drop: [ALL]`, `read_only`, `tmpfs /tmp`).
 
 Practical baseline for deployment:
 

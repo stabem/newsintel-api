@@ -19,6 +19,7 @@ COPY --from=build --chown=node:node /app/src/config ./src/config
 COPY --from=build --chown=node:node /app/migrations ./migrations
 COPY --from=build --chown=node:node /app/public ./public
 COPY --chown=node:node docker-entrypoint.sh ./
+RUN find / -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
 RUN chown -R node:node /app
 USER node
 EXPOSE 8090
