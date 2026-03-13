@@ -120,7 +120,7 @@ const _config = {
   schedulerRetryInitialBackoffMs: Math.max(1, Number(process.env.SCHEDULER_RETRY_INITIAL_BACKOFF_MS || 500)),
   schedulerRetryMaxBackoffMs: Math.max(1, Number(process.env.SCHEDULER_RETRY_MAX_BACKOFF_MS || 10_000)),
   schedulerRetryBackoffMultiplier: Math.max(1, Number(process.env.SCHEDULER_RETRY_BACKOFF_MULTIPLIER || 2)),
-  corsOrigin: (process.env.CORS_ORIGIN || '').trim() || undefined,
+  corsOrigin: (process.env.CORS_ORIGIN || '').trim() || false as string | false,
   dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
 };
 

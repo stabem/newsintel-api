@@ -714,3 +714,68 @@ test('error handler returns generic message for 5xx and preserves message for 4x
 
   await app.close();
 });
+
+test('CORS blocks cross-origin requests when CORS_ORIGIN is unset (default)', async () => {
+  await withTestConfig({ corsOrigin: false as unknown as string }, async () => {
+    const app = buildApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/healthz',
+      headers: { origin: 'https://evil.example.com' },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['access-control-allow-origin'], undefined, 'must not reflect arbitrary origins');
+    assert.equal(res.headers['access-control-allow-credentials'], undefined, 'must not send credentials header when origin is blocked');
+    await app.close();
+  });
+});
+
+test('CORS allows configured origin and sends credentials header', async () => {
+  await withTestConfig({ corsOrigin: 'https://app.newsintelapi.com' as string | false }, async () => {
+    const app = buildApp();
+
+    // Allowed origin
+    const allowed = await app.inject({
+      method: 'GET',
+      url: '/healthz',
+      headers: { origin: 'https://app.newsintelapi.com' },
+    });
+    assert.equal(allowed.statusCode, 200);
+    assert.equal(allowed.headers['access-control-allow-origin'], 'https://app.newsintelapi.com');
+    assert.equal(allowed.headers['access-control-allow-credentials'], 'true');
+
+    // Non-matching origin: header is set to the configured value (not reflected),
+    // so the browser blocks the cross-origin read for evil.example.com
+    const blocked = await app.inject({
+      method: 'GET',
+      url: '/healthz',
+      headers: { origin: 'https://evil.example.com' },
+    });
+    assert.equal(blocked.statusCode, 200);
+    assert.equal(
+      blocked.headers['access-control-allow-origin'],
+      'https://app.newsintelapi.com',
+      'header must be the configured origin, not the requesting origin',
+    );
+
+    await app.close();
+  });
+});
+
+test('CORS preflight returns correct headers for configured origin', async () => {
+  await withTestConfig({ corsOrigin: 'https://app.newsintelapi.com' as string | false }, async () => {
+    const app = buildApp();
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/v1/profile',
+      headers: {
+        origin: 'https://app.newsintelapi.com',
+        'access-control-request-method': 'GET',
+      },
+    });
+    assert.equal(preflight.statusCode, 204);
+    assert.equal(preflight.headers['access-control-allow-origin'], 'https://app.newsintelapi.com');
+    assert.equal(preflight.headers['access-control-allow-credentials'], 'true');
+    await app.close();
+  });
+});

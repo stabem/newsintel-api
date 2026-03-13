@@ -48,8 +48,8 @@ export function buildApp() {
   });
 
   app.register(cors, {
-    origin: config.corsOrigin || true,
-    credentials: true,
+    origin: config.corsOrigin,
+    credentials: config.corsOrigin !== false,
   });
 
   app.register(helmet, {
