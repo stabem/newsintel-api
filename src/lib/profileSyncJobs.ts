@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDbPool } from './db';
+import { logger } from './logger';
 
 export type ProfileSyncJobStatus = 'queued' | 'running' | 'completed' | 'failed';
 
@@ -63,7 +64,7 @@ export async function createProfileSyncJob(input: {
       [id, input.userKey, input.mode, input.xUsername || null],
     );
   } catch (err) {
-    console.warn('[profileSyncJobs] createProfileSyncJob database unavailable, using in-memory fallback', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'createProfileSyncJob database unavailable, using in-memory fallback');
   }
   return id;
 }
@@ -89,7 +90,7 @@ export async function markProfileSyncJobQueued(syncJobId: string, queueJobId: st
       [syncJobId, queueJobId],
     );
   } catch (err) {
-    console.warn('[profileSyncJobs] markProfileSyncJobQueued database update failed', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'markProfileSyncJobQueued database update failed');
   }
 }
 
@@ -114,7 +115,7 @@ export async function markProfileSyncJobRunning(syncJobId: string) {
       [syncJobId],
     );
   } catch (err) {
-    console.warn('[profileSyncJobs] markProfileSyncJobRunning database update failed', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'markProfileSyncJobRunning database update failed');
   }
 }
 
@@ -146,7 +147,7 @@ export async function markProfileSyncJobCompleted(
       [syncJobId, result.profileProvider, JSON.stringify(result.topics || [])],
     );
   } catch (err) {
-    console.warn('[profileSyncJobs] markProfileSyncJobCompleted database update failed', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'markProfileSyncJobCompleted database update failed');
   }
 }
 
@@ -173,7 +174,7 @@ export async function markProfileSyncJobFailed(syncJobId: string, errorMessage: 
       [syncJobId, errorMessage.slice(0, 400)],
     );
   } catch (err) {
-    console.warn('[profileSyncJobs] markProfileSyncJobFailed database update failed', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'markProfileSyncJobFailed database update failed');
   }
 }
 
@@ -204,7 +205,7 @@ export async function reconcileProfileSyncJobsFromQueue() {
         AND psj.status IN ('queued', 'running')
     `);
   } catch (err) {
-    console.warn('[profileSyncJobs] reconcileProfileSyncJobsFromQueue database query failed', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'reconcileProfileSyncJobsFromQueue database query failed');
   }
 }
 
@@ -230,7 +231,7 @@ export async function getProfileSyncJob(syncJobId: string) {
       };
     }
   } catch (err) {
-    console.warn('[profileSyncJobs] getProfileSyncJob database unavailable, using in-memory fallback', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'getProfileSyncJob database unavailable, using in-memory fallback');
   }
 
   return getInMemory(syncJobId);
@@ -259,7 +260,7 @@ export async function listProfileSyncJobs(userKey: string, limit = 20) {
       }));
     }
   } catch (err) {
-    console.warn('[profileSyncJobs] listProfileSyncJobs database unavailable, using in-memory fallback', err);
+    logger.warn({ err, component: 'profileSyncJobs' }, 'listProfileSyncJobs database unavailable, using in-memory fallback');
   }
 
   return Array.from(inMemoryJobs.values())

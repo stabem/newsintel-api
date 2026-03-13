@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { getDbPool } from './db';
 import { setAuthDegradedMode } from './metrics';
 import { captureException } from './sentry';
+import { logger } from './logger';
 
 const scryptAsync = promisify(scrypt);
 
@@ -47,13 +48,13 @@ function markDegraded(operation: string, err: unknown) {
   _lastDegradedAt = new Date().toISOString();
   setAuthDegradedMode(true);
 
-  console.error(
-    `[dynamicApiKeys] DEGRADED AUTH (fail-safe): "${operation}" cannot use database. ` +
-    `Dynamic keys are now rejected until DB recovers. ` +
-    `DB error: ${(err as Error)?.message ?? 'unknown'}. ` +
-    `In-memory keys count: ${inMemoryKeys.size}. ` +
-    `Timestamp: ${_lastDegradedAt}`,
-  );
+  logger.error({
+    component: 'dynamicApiKeys',
+    operation,
+    inMemoryKeysCount: inMemoryKeys.size,
+    degradedAt: _lastDegradedAt,
+    err,
+  }, 'DEGRADED AUTH (fail-safe): operation cannot use database; dynamic keys rejected until DB recovers');
 
   if (enteringDegraded && !_degradedSentryNotified) {
     captureException(err instanceof Error ? err : new Error(String(err)), {
@@ -68,7 +69,7 @@ function markDegraded(operation: string, err: unknown) {
 
 function clearDegraded() {
   if (_authDegradedMode) {
-    console.info('[dynamicApiKeys] Auth recovered — database is reachable again.');
+    logger.info({ component: 'dynamicApiKeys' }, 'Auth recovered — database is reachable again.');
   }
   _authDegradedMode = false;
   _lastDegradedAt = null;

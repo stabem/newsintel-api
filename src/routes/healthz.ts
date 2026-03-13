@@ -4,6 +4,7 @@ import { getDbPool } from '../lib/db';
 import { getRedis } from '../lib/cache';
 import { getBoss } from '../jobs/queue';
 import { isAuthDegraded } from '../lib/dynamicApiKeys';
+import { logger } from '../lib/logger';
 
 type CheckStatus = 'up' | 'down' | 'skipped';
 
@@ -55,7 +56,7 @@ async function checkRedis() {
       await redis.connect();
     }
   } catch (err) {
-    console.warn('[healthz] redis connect race/already-open error', err);
+    logger.warn({ err, component: 'healthz' }, 'redis connect race/already-open error');
   }
   const pong = await redis.ping();
   if (pong !== 'PONG') {

@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { logger } from './logger';
 
 export type SourceEntry = {
   id: string;
@@ -56,7 +57,7 @@ export async function loadSourceRegistry(): Promise<SourceEntry[]> {
         return parsed;
       }
     } catch (err) {
-      console.warn(`[sourceRegistry] loadSourceRegistry failed to read ${filePath}`, err);
+      logger.warn({ err, component: 'sourceRegistry', filePath }, 'loadSourceRegistry failed to read file');
     }
   }
 

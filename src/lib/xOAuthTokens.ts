@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { decryptString, encryptString } from './crypto';
 import { getDbPool } from './db';
+import { logger } from './logger';
 
 type TokenRecord = {
   id: string;
@@ -85,7 +86,7 @@ export async function upsertXOAuthTokens(input: {
       ],
     );
   } catch (err) {
-    console.warn('[xOAuthTokens] upsertXOAuthTokens database unavailable, using in-memory fallback', err);
+    logger.warn({ err, component: 'xOAuthTokens' }, 'upsertXOAuthTokens database unavailable, using in-memory fallback');
   }
 
   return {
@@ -118,7 +119,7 @@ export async function refreshXOAuthToken(userKey: string): Promise<{ accessToken
 
   const res = await fetch(config.xOAuthTokenUrl, { method: 'POST', headers, body: body.toString() });
   if (!res.ok) {
-    console.warn(`[xOAuthTokens] refreshXOAuthToken failed: HTTP ${res.status}`);
+    logger.warn({ component: 'xOAuthTokens', status: res.status }, 'refreshXOAuthToken failed');
     return null;
   }
 
@@ -195,7 +196,7 @@ export async function getXOAuthTokens(userKey: string) {
       };
     }
   } catch (err) {
-    console.warn('[xOAuthTokens] getXOAuthTokens database unavailable, using in-memory fallback', err);
+    logger.warn({ err, component: 'xOAuthTokens' }, 'getXOAuthTokens database unavailable, using in-memory fallback');
   }
 
   const row = inMemoryTokens.get(userKey);
