@@ -19,6 +19,8 @@
 - [**SLO & Operational Contract**](./SLO.md) — formal SLO/SLI targets, error budgets, and adopter responsibilities
 - [**Backup & Disaster Recovery**](./backup-recovery.md) — PostgreSQL backups, PITR, restore checklist, queue/cache recovery
 - [**Incident Response Runbook**](./incident-response.md) — severity model, escalation, comms templates, post-mortem process
+- [**On-Call Escalation Policy**](./ON_CALL.md) — escalation windows, handoff rules, communication cadence
+- [**Runbooks**](./runbooks/) — alert-by-alert triage and mitigation guides
 - [**Web Portal**](./portal.md) — self-serve portal, dashboard, OAuth onboarding flow
 
 ## Governance

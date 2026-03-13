@@ -55,4 +55,5 @@ After rotation:
 - Review Sentry for any post-rotation errors.
 
 For broader operational incidents (severity classification, escalation, communication, and post-mortems), see [`docs/incident-response.md`](./docs/incident-response.md).
+For escalation windows and on-call handoff expectations, see [`docs/ON_CALL.md`](./docs/ON_CALL.md).
 For backup, restore, and disaster recovery procedures, see [`docs/backup-recovery.md`](./docs/backup-recovery.md).
