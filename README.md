@@ -158,6 +158,7 @@ Full documentation: [`docs/`](./docs/)
 | [`docs/portal.md`](./docs/portal.md) | Self-serve portal and dashboard |
 | [`docs/RELEASE_POLICY.md`](./docs/RELEASE_POLICY.md) | Versioning and release checklist |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contributor guide, PR checklist, test matrix |
+| [`SUPPORT.md`](./SUPPORT.md) | Community support channels, response expectations, maintenance status |
 | [`SECURITY.md`](./SECURITY.md) | Vulnerability reporting, credential rotation |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Release history |
 

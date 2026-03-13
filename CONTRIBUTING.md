@@ -209,3 +209,4 @@ Conventional commits are preferred (e.g. `feat:`, `fix:`, `docs:`).
 - [docs/OPEN_SOURCE_ROADMAP.md](./docs/OPEN_SOURCE_ROADMAP.md)
 - [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
 - [SECURITY.md](./SECURITY.md)
+- [SUPPORT.md](./SUPPORT.md)
