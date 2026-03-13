@@ -109,6 +109,7 @@ Scheduler starts with the API process (`src/index.ts -> startSchedulers()`) when
 - **Retry/backoff:** bounded attempts with exponential backoff and structured logs (`status=attempt|failed|retrying|success|exhausted`).
 - **Idempotency guard:** if same job is still running, next trigger is skipped (`reason=already_running`).
 - **Manual endpoints unaffected:** `/profile/sync` and `/briefing` continue independent/manual execution.
+- **Queue retention note:** pg-boss retention/archive options are not currently exposed as env vars in this repository; queue boot uses `src/jobs/queue.ts` defaults.
 
 ## Observability
 
