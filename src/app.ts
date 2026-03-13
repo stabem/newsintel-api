@@ -59,7 +59,7 @@ export function buildApp() {
   app.register(rateLimit, {
     max: config.rateLimitMax,
     timeWindow: `${config.rateLimitWindowSec} seconds`,
-    skipOnError: true,
+    skipOnError: false,
   });
 
   // Capture unhandled 5xx errors in Sentry (no-op when SENTRY_DSN is unset)
