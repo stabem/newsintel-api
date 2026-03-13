@@ -650,10 +650,17 @@ test('GET /ops/status returns 403 without ops admin key', async () => {
   assert.equal(res.json().error, 'forbidden_ops_admin_key_required');
 });
 
-test('GET /ops/status returns 403 with invalid ops admin key', async () => {
-  const res = await request({ method: 'GET', url: '/v1/ops/status' }, VALID_TOKEN, undefined, 'invalid-ops-admin-key');
-  assert.equal(res.statusCode, 403);
-  assert.equal(res.json().error, 'forbidden_ops_admin_key_invalid');
+test('GET /ops/status returns 403 with invalid ops admin key (timing-safe)', async () => {
+  // Wrong key, same length as valid key — exercises timingSafeEqual path
+  const sameLen = 'x'.repeat('test-ops-admin-key'.length);
+  const sameLenRes = await request({ method: 'GET', url: '/v1/ops/status' }, VALID_TOKEN, undefined, sameLen);
+  assert.equal(sameLenRes.statusCode, 403);
+  assert.equal(sameLenRes.json().error, 'forbidden_ops_admin_key_invalid');
+
+  // Wrong key, different length — exercises length-check guard before timingSafeEqual
+  const diffLenRes = await request({ method: 'GET', url: '/v1/ops/status' }, VALID_TOKEN, undefined, 'short');
+  assert.equal(diffLenRes.statusCode, 403);
+  assert.equal(diffLenRes.json().error, 'forbidden_ops_admin_key_invalid');
 });
 
 test('GET /ops/status returns explicit deny when OPS_ADMIN_KEY is not configured', async () => {

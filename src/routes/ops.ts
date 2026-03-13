@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { getRedis } from '../lib/cache';
@@ -20,7 +21,10 @@ async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {
     return reply.code(403).send({ success: false, error: 'forbidden_ops_admin_key_required' });
   }
 
-  if (adminKey !== config.opsAdminKey) {
+  const expected = Buffer.from(config.opsAdminKey, 'utf8');
+  const received = Buffer.from(adminKey, 'utf8');
+
+  if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
     return reply.code(403).send({ success: false, error: 'forbidden_ops_admin_key_invalid' });
   }
 }
