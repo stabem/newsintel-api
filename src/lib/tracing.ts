@@ -5,7 +5,7 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 const endpoint = (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || '').trim();
 const isTracingEnabled = endpoint.length > 0 && process.env.NODE_ENV !== 'test';
 
-const { version: packageVersion } = require('../../package.json') as { version?: string };
+const { version: packageVersion } = require('../../../package.json') as { version?: string };
 const serviceName = (process.env.OTEL_SERVICE_NAME || 'newsintel-api').trim() || 'newsintel-api';
 const serviceVersion = (packageVersion || '0.0.0').trim();
 
