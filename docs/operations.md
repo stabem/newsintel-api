@@ -106,6 +106,63 @@ Operator actions:
 
 - Ensure Postgres is reachable; queue uses pg-boss on PostgreSQL.
 
+## pg-boss Retention, Failed Jobs, and Recovery
+
+### Current behavior in this codebase
+
+- Queue bootstrap lives in `src/jobs/queue.ts` and currently initializes pg-boss with `connectionString` only.
+- Scheduler retry/exhaustion logic lives in `src/jobs/scheduler.ts` (`status=attempt|failed|retrying|success|exhausted`), and exhausted attempts are captured to Sentry.
+- There is no dedicated application-level DLQ queue name configured in code today.
+
+Because retention/archive options are not explicitly set in `queue.ts`, effective retention follows pg-boss defaults for the installed version (`pg-boss` in `package.json`).
+
+### Operator investigation (failed/exhausted jobs)
+
+Use PostgreSQL to inspect failed jobs and recent outcomes:
+
+```sql
+-- failed jobs (candidate manual recovery set)
+select id, name, state, retrycount, startedon, completedon, output
+from pgboss.job
+where state = 'failed'
+order by completedon desc
+limit 100;
+
+-- recent terminal jobs (completed + failed)
+select id, name, state, createdon, completedon
+from pgboss.job
+where state in ('completed', 'failed')
+order by completedon desc
+limit 100;
+```
+
+If the incident involves profile sync, correlate with app-level tracking in `profile_sync_jobs` (see `src/lib/profileSyncJobs.ts`).
+
+### Recovery playbook (manual replay after root-cause fix)
+
+1. **Fix root cause first** (credentials, network, provider outage, schema mismatch, etc.).
+2. **Identify replay scope** with the failed-job query above (`name`, payload context, time window).
+3. **Replay via supported API path** (recommended): trigger a new sync using the normal endpoint (`POST /v1/profile/sync`) so a fresh `profile.sync` job is enqueued via `enqueueProfileSync`.
+4. **Observe execution** in logs/metrics (`worker` + `scheduler` components) and confirm terminal success.
+5. **Document incident linkage** in the incident runbook if this was customer-impacting.
+
+### DLQ handling stance
+
+- Operationally, treat `pgboss.job state='failed'` as the DLQ surface for investigation/replay.
+- Keep replay actions idempotent and bounded to a known incident window.
+- For larger recoveries, replay in batches and monitor Postgres + downstream rate limits.
+
+### Retention policy adjustments
+
+When changing retention/archive policy, make it explicit in `src/jobs/queue.ts` and release through normal PR flow.
+
+Recommended change-management checklist:
+
+- Decide retention targets (e.g., short completion retention, longer failed-job retention for forensics).
+- Apply pg-boss retention options in queue bootstrap.
+- Validate behavior in staging by forcing retries/exhaustion.
+- Re-check table growth and update this runbook with chosen values.
+
 ### Guardian results missing
 
 - Set `GUARDIAN_API_KEY`.
