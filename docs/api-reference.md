@@ -56,6 +56,28 @@ Full OpenAPI schema: `GET /openapi.json`
 - `x-workspace-id: <workspace>` (optional, defaults to `DEFAULT_WORKSPACE_ID`)
 - `x-ops-admin-key: <ops_admin_secret>` (required for `/v1/ops/status`)
 
+## Deprecation Signaling (RFC 8594)
+
+Legacy unversioned aliases (for example `/briefing`, `/profile`, `/sources`) redirect to `/v1/*` and include machine-readable lifecycle headers:
+
+- `Deprecation: true`
+- `Link: </v1/...>; rel="successor-version"`
+- `Sunset: <HTTP-date>` when a removal date is configured
+
+Example:
+
+```http
+HTTP/1.1 302 Found
+Location: /v1/briefing
+Deprecation: true
+Link: </v1/briefing>; rel="successor-version"
+Sunset: Sat, 01 Aug 2026 00:00:00 GMT
+```
+
+Configuration:
+
+- `LEGACY_API_SUNSET` (optional): accepted date/time string converted to HTTP-date and applied as `Sunset` for all legacy aliases.
+
 ## Query Parameters
 
 | Endpoints | Parameters |

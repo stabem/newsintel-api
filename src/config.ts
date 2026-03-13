@@ -63,6 +63,16 @@ function parseBoolean(value: string | undefined, defaultValue: boolean): boolean
   return defaultValue;
 }
 
+function parseHttpDate(value: string | undefined): string | undefined {
+  const raw = (value || '').trim();
+  if (!raw) return undefined;
+
+  const epochMs = Date.parse(raw);
+  if (!Number.isFinite(epochMs)) return undefined;
+
+  return new Date(epochMs).toUTCString();
+}
+
 const _config = {
   port: Number(process.env.PORT || 8090),
   host: process.env.HOST || '0.0.0.0',
@@ -86,6 +96,7 @@ const _config = {
   imageEnrichmentCacheTtlSec: Math.max(30, Number(process.env.IMAGE_ENRICHMENT_CACHE_TTL_SEC || 900)),
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX || 120),
   rateLimitWindowSec: Number(process.env.RATE_LIMIT_WINDOW_SEC || 60),
+  legacyApiSunset: parseHttpDate(process.env.LEGACY_API_SUNSET),
   disableRemoteFetch:
     process.env.NEWSINTEL_DISABLE_REMOTE_FETCH === 'true' ||
     process.env.NODE_ENV === 'test' ||

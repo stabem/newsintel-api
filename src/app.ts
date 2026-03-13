@@ -22,6 +22,22 @@ import { docsRoutes } from './routes/docs';
 
 const REQUEST_START_TIME_MS = Symbol('requestStartTimeMs');
 
+type DeprecationNotice = {
+  successorPath: string;
+  sunset?: string;
+};
+
+const LEGACY_API_DEPRECATIONS: Record<string, DeprecationNotice> = {
+  '/profile': { successorPath: '/v1/profile' },
+  '/briefing': { successorPath: '/v1/briefing' },
+  '/sources': { successorPath: '/v1/sources' },
+  '/news': { successorPath: '/v1/news' },
+  '/ops': { successorPath: '/v1/ops' },
+  '/hooks': { successorPath: '/v1/hooks' },
+  '/metrics': { successorPath: '/v1/metrics' },
+  '/keys': { successorPath: '/v1/keys' },
+};
+
 function sanitizeUrlForLogs(inputUrl: string) {
   try {
     const parsed = new URL(inputUrl, 'http://localhost');
@@ -106,27 +122,36 @@ export function buildApp() {
   app.register(keyRoutes, { prefix: '/v1' });
 
   // Backward-compatible aliases: old unprefixed paths redirect to /v1/*
-  const legacyApiPrefixes = [
-    '/profile',
-    '/briefing',
-    '/sources',
-    '/news',
-    '/ops',
-    '/hooks',
-    '/metrics',
-    '/keys',
-  ];
+  const deprecationsByPrefix = Object.fromEntries(
+    Object.entries(LEGACY_API_DEPRECATIONS).map(([prefix, notice]) => [
+      prefix,
+      {
+        ...notice,
+        sunset: notice.sunset ?? config.legacyApiSunset,
+      },
+    ]),
+  ) as Record<string, DeprecationNotice>;
+
+  const legacyApiPrefixes = Object.keys(deprecationsByPrefix);
 
   app.addHook('onRequest', async (request, reply) => {
     (request as any)[REQUEST_START_TIME_MS] = Date.now();
 
     const url = request.url;
-    const matched = legacyApiPrefixes.find(
+    const matchedPrefix = legacyApiPrefixes.find(
       (p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`),
     );
-    if (matched) {
-      const newUrl = `/v1${url}`;
-      return reply.redirect(newUrl);
+    if (matchedPrefix) {
+      const deprecation = deprecationsByPrefix[matchedPrefix];
+      const successorUrl = `${deprecation.successorPath}${url.slice(matchedPrefix.length)}`;
+
+      reply.header('Deprecation', 'true');
+      reply.header('Link', `<${deprecation.successorPath}>; rel="successor-version"`);
+      if (deprecation.sunset) {
+        reply.header('Sunset', deprecation.sunset);
+      }
+
+      return reply.redirect(successorUrl);
     }
   });
 

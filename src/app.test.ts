@@ -62,6 +62,26 @@ test('GET /healthz returns service status', async () => {
   assert.equal(body.data.service, 'newsintel-api');
 });
 
+test('legacy aliases return RFC 8594 deprecation headers on redirect', async () => {
+  await withTestConfig({ legacyApiSunset: 'Sat, 01 Aug 2026 00:00:00 GMT' }, async () => {
+    const res = await request({ method: 'GET', url: '/briefing?format=digest' }, VALID_TOKEN);
+
+    assert.equal(res.statusCode, 302);
+    assert.equal(res.headers.location, '/v1/briefing?format=digest');
+    assert.equal(res.headers.deprecation, 'true');
+    assert.equal(res.headers.link, '</v1/briefing>; rel="successor-version"');
+    assert.equal(res.headers.sunset, 'Sat, 01 Aug 2026 00:00:00 GMT');
+  });
+});
+
+test('versioned routes do not emit deprecation headers', async () => {
+  const res = await request({ method: 'GET', url: '/v1/briefing?limit=6' }, VALID_TOKEN);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers.deprecation, undefined);
+  assert.equal(res.headers.sunset, undefined);
+});
+
 test('GET /readyz returns deterministic readiness success in test/degraded mode', async () => {
   const res = await request({ method: 'GET', url: '/readyz' });
   assert.equal(res.statusCode, 200);

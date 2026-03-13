@@ -32,6 +32,12 @@ All configuration is via environment variables. Copy `.env.example` to `.env` fo
 | `RATE_LIMIT_MAX` | No | `120` | Max requests in rate-limit window |
 | `RATE_LIMIT_WINDOW_SEC` | No | `60` | Rate-limit window in seconds |
 
+## API Lifecycle / Deprecation
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `LEGACY_API_SUNSET` | No | _(empty)_ | Optional Sunset date for legacy unversioned aliases (`/briefing`, `/profile`, etc.). Accepts parseable datetime and emits RFC 8594 `Sunset` HTTP-date header on redirects. |
+
 ## News Providers
 
 | Variable | Required | Default | Description |
