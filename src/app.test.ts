@@ -74,6 +74,17 @@ test('legacy aliases return RFC 8594 deprecation headers on redirect', async () 
   });
 });
 
+test('legacy aliases emit deprecation headers without Sunset when LEGACY_API_SUNSET is unset', async () => {
+  await withTestConfig({ legacyApiSunset: undefined }, async () => {
+    const res = await request({ method: 'GET', url: '/briefing' }, VALID_TOKEN);
+
+    assert.equal(res.statusCode, 302);
+    assert.equal(res.headers.deprecation, 'true');
+    assert.equal(res.headers.link, '</v1/briefing>; rel="successor-version"');
+    assert.equal(res.headers.sunset, undefined);
+  });
+});
+
 test('versioned routes do not emit deprecation headers', async () => {
   const res = await request({ method: 'GET', url: '/v1/briefing?limit=6' }, VALID_TOKEN);
 
