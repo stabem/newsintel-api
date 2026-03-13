@@ -13,6 +13,15 @@ Services:
 - **Postgres:** `localhost:5436` (container `5432`)
 - **Redis:** `localhost:6386` (container `6379`)
 
+Optional monitoring profile:
+
+```bash
+docker compose --profile monitoring up -d
+```
+
+- **Prometheus:** `http://localhost:9090`
+- **Alertmanager:** `http://localhost:9093`
+
 ### Apply Migrations in Compose
 
 ```bash
