@@ -14,10 +14,13 @@ import { opsRoutes } from './routes/ops';
 import { oauthRoutes } from './routes/oauth';
 import { hooksRoutes } from './routes/hooks';
 import { metricsRoutes } from './routes/metrics';
+import { observeHttpRequest } from './lib/metrics';
 import { keyRoutes } from './routes/keys';
 import { portalRoutes } from './routes/portal';
 import { legalRoutes } from './routes/legal';
 import { docsRoutes } from './routes/docs';
+
+const REQUEST_START_TIME_MS = Symbol('requestStartTimeMs');
 
 function sanitizeUrlForLogs(inputUrl: string) {
   try {
@@ -115,6 +118,8 @@ export function buildApp() {
   ];
 
   app.addHook('onRequest', async (request, reply) => {
+    (request as any)[REQUEST_START_TIME_MS] = Date.now();
+
     const url = request.url;
     const matched = legacyApiPrefixes.find(
       (p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`),
@@ -123,6 +128,14 @@ export function buildApp() {
       const newUrl = `/v1${url}`;
       return reply.redirect(newUrl);
     }
+  });
+
+  app.addHook('onResponse', async (request, reply) => {
+    const startedAt = (request as any)[REQUEST_START_TIME_MS] || Date.now();
+    const latencySeconds = Math.max((Date.now() - startedAt) / 1000, 0);
+    const normalizedRoute = request.routeOptions?.url || '__unmatched';
+
+    observeHttpRequest(request.method, normalizedRoute, reply.statusCode, latencySeconds);
   });
 
   return app;

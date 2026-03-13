@@ -29,8 +29,12 @@ NewsIntel API provides a layered observability stack designed for container-nati
 | `briefing_cache_requests_total` | counter | workspace, result | Cache hit/miss rate |
 | `briefing_cache_hit_ratio` | gauge | workspace | Cache effectiveness |
 | `auth_degraded_mode` | gauge | _(none)_ | Dynamic API key auth degraded state (0 healthy, 1 degraded) |
+| `http_requests_total` | counter | method, route, status | HTTP request rate and status-code distribution |
+| `http_request_duration_seconds` | histogram | method, route, status | HTTP request latency distribution |
 
-**Label cardinality:** Bounded to 100 workspace values; overflow goes to `__overflow`.
+**Label cardinality:**
+- Workspace labels are bounded to 100 values; overflow goes to `__overflow`.
+- HTTP route labels use Fastify route templates (for example `/v1/profile/sync/:syncJobId`) to avoid path-param cardinality explosion.
 
 ## Logging
 

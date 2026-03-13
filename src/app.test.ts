@@ -606,6 +606,9 @@ test('GET /metrics exposes Prometheus-format baseline metrics', async () => {
   );
   assert.equal(syncQueueDegraded.statusCode, 200);
 
+  const syncById = await request({ method: 'GET', url: '/v1/profile/sync/abc123' }, VALID_TOKEN, 'workspace-metrics');
+  assert.equal(syncById.statusCode, 404);
+
   const metricsUnauth = await request({ method: 'GET', url: '/v1/metrics' });
   assert.equal(metricsUnauth.statusCode, 401, '/metrics requires bearer auth');
 
@@ -627,6 +630,11 @@ test('GET /metrics exposes Prometheus-format baseline metrics', async () => {
   assert.match(body, /briefing_cache_hit_ratio\{workspace="workspace-metrics"\} 0/);
   assert.match(body, /# TYPE auth_degraded_mode gauge/);
   assert.match(body, /auth_degraded_mode 0/);
+  assert.match(body, /# TYPE http_requests_total counter/);
+  assert.match(body, /http_requests_total\{method="GET",route="\/v1\/briefing",status="200"\} 1/);
+  assert.match(body, /http_requests_total\{method="GET",route="\/v1\/profile\/sync\/:syncJobId",status="404"\} 1/);
+  assert.match(body, /# TYPE http_request_duration_seconds histogram/);
+  assert.match(body, /http_request_duration_seconds_count\{method="POST",route="\/v1\/profile\/sync",status="400"\} 1/);
 });
 
 test('sync metrics reflect queue enqueue result (degraded or success)', async () => {
