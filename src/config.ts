@@ -122,6 +122,8 @@ const _config = {
   schedulerRetryBackoffMultiplier: Math.max(1, Number(process.env.SCHEDULER_RETRY_BACKOFF_MULTIPLIER || 2)),
   corsOrigin: (process.env.CORS_ORIGIN || '').trim() || false as string | false,
   dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
+  dbSslRejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+  dbSslCa: (process.env.DB_SSL_CA || '').trim() || undefined as string | undefined,
 };
 
 export type Config = typeof _config;
