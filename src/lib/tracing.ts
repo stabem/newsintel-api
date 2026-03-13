@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
@@ -5,9 +7,28 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 const endpoint = (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || '').trim();
 const isTracingEnabled = endpoint.length > 0 && process.env.NODE_ENV !== 'test';
 
-const { version: packageVersion } = require('../../../package.json') as { version?: string };
+function resolveServiceVersion(): string {
+  const candidates = [
+    path.resolve(__dirname, '../../../package.json'), // dist runtime
+    path.resolve(__dirname, '../../package.json'), // ts runtime from src
+    path.resolve(process.cwd(), 'package.json'), // final fallback
+  ];
+
+  for (const candidate of candidates) {
+    try {
+      if (!fs.existsSync(candidate)) continue;
+      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as { version?: string };
+      if (parsed.version && parsed.version.trim()) return parsed.version.trim();
+    } catch {
+      // try next candidate
+    }
+  }
+
+  return '0.0.0';
+}
+
 const serviceName = (process.env.OTEL_SERVICE_NAME || 'newsintel-api').trim() || 'newsintel-api';
-const serviceVersion = (packageVersion || '0.0.0').trim();
+const serviceVersion = resolveServiceVersion();
 
 let sdk: NodeSDK | null = null;
 let started = false;
