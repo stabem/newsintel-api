@@ -805,3 +805,24 @@ test('rate limiter enforces limit and returns 429 after threshold (fail-closed)'
     await app.close();
   });
 });
+
+test('DB SSL config defaults to rejectUnauthorized=true and supports explicit override', async () => {
+  // Default: rejectUnauthorized is true (secure)
+  await withTestConfig({ dbSsl: true }, async () => {
+    const { config: c } = await import('./config');
+    assert.equal(c.dbSslRejectUnauthorized, true, 'default must validate certificates');
+    assert.equal(c.dbSslCa, undefined, 'no CA by default');
+  });
+
+  // Explicit insecure override
+  await withTestConfig({ dbSsl: true, dbSslRejectUnauthorized: false }, async () => {
+    const { config: c } = await import('./config');
+    assert.equal(c.dbSslRejectUnauthorized, false, 'explicit override disables validation');
+  });
+
+  // CA path
+  await withTestConfig({ dbSsl: true, dbSslCa: '/tmp/ca.pem' }, async () => {
+    const { config: c } = await import('./config');
+    assert.equal(c.dbSslCa, '/tmp/ca.pem', 'CA path passed through');
+  });
+});
