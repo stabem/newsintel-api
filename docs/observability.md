@@ -5,15 +5,15 @@
 NewsIntel API provides a layered observability stack designed for container-native deployments.
 
 ```
-┌─────────────────────────────────────────────┐
-│                 Consumers                    │
-│   Prometheus  ·  Grafana  ·  Sentry  ·  ELK │
-└──────┬────────────┬───────────┬──────────────┘
-       │            │           │
-  ┌────▼────┐  ┌────▼────┐  ┌──▼───────┐
-  │ Metrics │  │  Logs   │  │  Errors  │
-  │ /metrics│  │ stdout  │  │  Sentry  │
-  └─────────┘  └─────────┘  └──────────┘
+┌────────────────────────────────────────────────────┐
+│                      Consumers                      │
+│   Prometheus · Grafana · Sentry · Jaeger/Tempo · ELK │
+└──────┬────────────┬───────────┬──────────────┬───────┘
+       │            │           │              │
+  ┌────▼────┐  ┌────▼────┐  ┌──▼───────┐  ┌───▼──────┐
+  │ Metrics │  │  Logs   │  │  Errors  │  │  Traces  │
+  │ /metrics│  │ stdout  │  │  Sentry  │  │  OTLP    │
+  └─────────┘  └─────────┘  └──────────┘  └──────────┘
 ```
 
 ## Metrics (Prometheus)
@@ -61,6 +61,27 @@ Every request log includes:
 - Request URL serializer strips query parameters (prevents token leakage in logs)
 - Authorization headers are never logged
 - Error messages are sanitized before external transmission
+
+## Distributed Tracing (OpenTelemetry)
+
+**Opt-in via `OTEL_EXPORTER_OTLP_ENDPOINT`.** Tracing remains disabled (no exporter/network calls) when unset.
+
+### What is auto-instrumented
+- Incoming and outgoing HTTP calls
+- Fastify request lifecycle
+- PostgreSQL queries (`pg`)
+- Redis commands (`ioredis`)
+
+### Configuration
+
+| Env var | Default | Description |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | _(empty)_ | OTLP collector endpoint (enables tracing when set) |
+| `OTEL_SERVICE_NAME` | `newsintel-api` | Service name in traces |
+| `OTEL_TRACES_SAMPLER` | `parentbased_traceidratio` | Sampling strategy |
+| `OTEL_TRACES_SAMPLER_ARG` | `1.0` | Sample rate (1.0 = 100%) |
+
+Each emitted trace includes `service.name` and `service.version`.
 
 ## Error Tracking (Sentry)
 

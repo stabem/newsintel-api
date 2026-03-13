@@ -1,14 +1,16 @@
+import { initTracing, shutdownTracing } from './lib/tracing';
 import { initSentry, captureException, flushSentry } from './lib/sentry';
-
-initSentry();
-
-import { buildApp } from './app';
 import { config } from './config';
 import { stopSchedulers, startSchedulers } from './jobs/scheduler';
 import { startQueueWorkers, stopQueueWorkers } from './jobs/workers';
 import { logger } from './lib/logger';
 import { closeDbPool } from './lib/db';
 
+// Tracing must be initialized before Fastify is imported so auto-instrumentation can patch modules.
+initTracing();
+initSentry();
+
+const { buildApp } = require('./app') as typeof import('./app');
 const app = buildApp();
 let isShuttingDown = false;
 
@@ -28,6 +30,7 @@ async function shutdown(signal: NodeJS.Signals) {
     stopSchedulers();
     await stopQueueWorkers();
     await closeDbPool();
+    await shutdownTracing();
     await flushSentry();
 
     clearTimeout(forceExitTimer);
@@ -37,6 +40,7 @@ async function shutdown(signal: NodeJS.Signals) {
     clearTimeout(forceExitTimer);
     logger.error({ err, signal, component: 'shutdown' }, 'graceful shutdown failed');
     captureException(err, { context: 'shutdown', signal });
+    await shutdownTracing();
     await flushSentry();
     process.exit(1);
   }
@@ -58,6 +62,7 @@ async function start() {
 start().catch(async (err) => {
   logger.fatal({ err, component: 'startup' }, 'failed to start');
   captureException(err, { context: 'startup' });
+  await shutdownTracing();
   await flushSentry();
   process.exit(1);
 });
