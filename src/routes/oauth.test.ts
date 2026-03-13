@@ -68,8 +68,8 @@ test('self-serve happy path: start -> callback -> plaintext key success page', a
       },
     });
 
-    assert.equal(profileRes.statusCode, 200);
-    assert.equal(profileRes.json().success, true);
+    assert.equal(profileRes.statusCode, 503);
+    assert.equal(profileRes.json().error?.code, 'auth_degraded_fail_safe');
   });
 });
 

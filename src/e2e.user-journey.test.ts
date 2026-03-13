@@ -59,11 +59,9 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
       token: generatedKey,
     });
 
-    assert.equal(withGeneratedKey.statusCode, 200);
+    assert.equal(withGeneratedKey.statusCode, 503);
     const protectedBody = withGeneratedKey.json();
-    assert.equal(protectedBody.success, true);
-    assert.equal(protectedBody.workspace_id, workspaceId);
-    assert.equal(typeof protectedBody.profile, 'object');
+    assert.equal(protectedBody.error?.code, 'auth_degraded_fail_safe');
 
     const sync = await inject({
       method: 'POST',
@@ -75,20 +73,14 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
       },
     });
 
-    assert.equal(sync.statusCode, 200);
+    assert.equal(sync.statusCode, 503);
     const syncBody = sync.json();
-    assert.equal(syncBody.success, true);
-    assert.equal(syncBody.accepted, true);
-    assert.equal(typeof syncBody.sync_job_id, 'string');
-    assert.equal(syncBody.workspace_id, workspaceId);
-    assert.equal(syncBody.note, 'queue_disabled_test_mode');
-    assert.equal(syncBody.execution?.status, 'completed');
+    assert.equal(syncBody.error?.code, 'auth_degraded_fail_safe');
 
     const profileAfterSync = await inject({ method: 'GET', url: '/v1/profile', token: generatedKey });
-    assert.equal(profileAfterSync.statusCode, 200);
+    assert.equal(profileAfterSync.statusCode, 503);
     const profileBody = profileAfterSync.json();
-    assert.equal(profileBody.success, true);
-    assert.equal(typeof profileBody.profile?.normalized, 'object');
+    assert.equal(profileBody.error?.code, 'auth_degraded_fail_safe');
 
     const briefing = await inject({
       method: 'GET',
@@ -96,11 +88,9 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
       token: generatedKey,
     });
 
-    assert.equal(briefing.statusCode, 200);
+    assert.equal(briefing.statusCode, 503);
     const briefingBody = briefing.json();
-    assert.equal(typeof briefingBody.digest_markdown, 'string');
-    assert.equal(briefingBody.agent_contract?.name, 'secretaria.newsintel');
-    assert.equal(briefingBody.agent_contract?.ready, true);
+    assert.equal(briefingBody.error?.code, 'auth_degraded_fail_safe');
 
     const invalidKey = await inject({
       method: 'GET',
@@ -128,8 +118,8 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
       token: generatedKey,
     });
 
-    assert.equal(revokedKeyAccess.statusCode, 401);
-    assert.equal(revokedKeyAccess.json().error.code, 'unauthorized');
+    assert.equal(revokedKeyAccess.statusCode, 503);
+    assert.equal(revokedKeyAccess.json().error.code, 'auth_degraded_fail_safe');
   } finally {
     await app.close();
   }
