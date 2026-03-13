@@ -181,6 +181,25 @@ function purgeExpiredStates(ttlMs: number) {
   }
 }
 
+/**
+ * Validate that a redirect URI is safe against open-redirect attacks.
+ * Allows https:// origins (and http://localhost for local development).
+ * Rejects javascript:, data:, protocol-relative, and non-URL strings.
+ */
+function isValidRedirectUri(uri: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(uri);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol === 'https:') return true;
+  if (parsed.protocol === 'http:' && parsed.hostname === 'localhost') return true;
+
+  return false;
+}
+
 function portalLikePage(title: string, body: string, actionsHtml: string, extraScript = '') {
   return `<!doctype html>
 <html lang="pt-BR">
@@ -322,6 +341,7 @@ export async function oauthRoutes(app: FastifyInstance) {
     const workspaceId = String(body.workspace_id || config.defaultWorkspaceId).trim().toLowerCase();
 
     if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
+    if (!isValidRedirectUri(redirectUri)) return reply.code(400).send({ success: false, error: 'invalid_redirect_uri' });
 
     purgeExpiredStates(config.oauthStateTtlSec * 1000);
 
