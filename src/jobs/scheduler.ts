@@ -202,8 +202,12 @@ export function startSchedulers() {
   stopCurrent = runtime.stop;
 }
 
-export function stopSchedulersForTests() {
+export function stopSchedulers() {
   stopCurrent?.();
   stopCurrent = null;
   started = false;
+}
+
+export function stopSchedulersForTests() {
+  stopSchedulers();
 }
