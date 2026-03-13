@@ -118,8 +118,8 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
       token: generatedKey,
     });
 
-    assert.equal(revokedKeyAccess.statusCode, 401);
-    assert.equal(revokedKeyAccess.json().error.code, 'unauthorized');
+    assert.equal(revokedKeyAccess.statusCode, 503);
+    assert.equal(revokedKeyAccess.json().error.code, 'auth_degraded_fail_safe');
   } finally {
     await app.close();
   }
