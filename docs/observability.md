@@ -117,6 +117,8 @@ Each emitted trace includes `service.name` and `service.version`.
 
 ## Recommended Alerting Rules
 
+Formal SLO definitions, 30-day targets, and the adopter operational contract are published in [`docs/SLO.md`](./SLO.md).
+
 Version-controlled Prometheus rules and config live in:
 
 - `prometheus/alerts.yml`
