@@ -18,6 +18,12 @@ export async function getBoss() {
   return boss;
 }
 
+export async function stopBoss() {
+  if (!boss) return;
+  await boss.stop();
+  boss = null;
+}
+
 export async function enqueueProfileSync(
   userKey: string,
   payload?: {

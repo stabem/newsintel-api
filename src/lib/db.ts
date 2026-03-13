@@ -29,3 +29,9 @@ export function getDbPool() {
   }
   return pool;
 }
+
+export async function closeDbPool() {
+  if (!pool) return;
+  await pool.end();
+  pool = null;
+}

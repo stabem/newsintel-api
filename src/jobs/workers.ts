@@ -1,4 +1,4 @@
-import { getBoss } from './queue';
+import { getBoss, stopBoss } from './queue';
 import {
   markProfileSyncJobCompleted,
   markProfileSyncJobFailed,
@@ -10,6 +10,11 @@ import { logger } from '../lib/logger';
 import { captureException } from '../lib/sentry';
 
 let started = false;
+
+export async function stopQueueWorkers() {
+  await stopBoss();
+  started = false;
+}
 
 export async function startQueueWorkers() {
   if (started) return;
