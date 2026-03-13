@@ -91,10 +91,29 @@ Every request log includes:
 
 ## Recommended Alerting Rules
 
-See starter Prometheus alert rules in the main `README.md` under "Observability Baseline".
+Version-controlled Prometheus rules and config live in:
 
-Key SLOs to monitor:
+- `prometheus/alerts.yml`
+- `prometheus/prometheus.yml`
+- `prometheus/alertmanager.yml`
+
+Key SLOs monitored by rules:
 - Briefing p95 latency < 2s
 - Sync failure rate < 5%
 - Cache hit ratio > 50%
 - Health check availability > 99.5%
+
+### Local validation
+
+```bash
+# Validate alert syntax
+if command -v promtool >/dev/null 2>&1; then
+  promtool check rules prometheus/alerts.yml
+else
+  docker run --rm -v $(pwd)/prometheus:/prometheus prom/prometheus promtool check rules /prometheus/alerts.yml
+fi
+
+# Bring up monitoring profile
+docker compose --profile monitoring up -d
+# Rules UI: http://localhost:9090/rules
+```
