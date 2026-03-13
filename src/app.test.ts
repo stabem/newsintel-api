@@ -535,9 +535,9 @@ test('POST /briefing/feedback validates schema and enforces response contract', 
     const invalid = await request({ method: 'POST', url: '/v1/briefing/feedback', payload }, VALID_TOKEN);
     assert.equal(invalid.statusCode, 400);
     const invalidBody = invalid.json();
-    assert.equal(typeof invalidBody.code, 'string');
-    assert.equal(typeof invalidBody.message, 'string');
-    assert.equal(invalidBody.error, 'Bad Request');
+    assert.equal(invalidBody.success, false);
+    assert.equal(typeof invalidBody.error.code, 'string');
+    assert.equal(typeof invalidBody.error.message, 'string');
   }
 
   const valid = await request(
