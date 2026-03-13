@@ -1,6 +1,8 @@
 import crypto, { randomUUID, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { getDbPool } from './db';
+import { setAuthDegradedMode } from './metrics';
+import { captureException } from './sentry';
 
 const scryptAsync = promisify(scrypt);
 
@@ -33,20 +35,35 @@ const inMemoryKeys = new Map<string, DynamicApiKeyRecord>();
  */
 let _authDegradedMode = false;
 let _lastDegradedAt: string | null = null;
+let _degradedSentryNotified = false;
 
 export function isAuthDegraded(): { degraded: boolean; since: string | null } {
   return { degraded: _authDegradedMode, since: _lastDegradedAt };
 }
 
 function markDegraded(operation: string, err: unknown) {
+  const enteringDegraded = !_authDegradedMode;
   _authDegradedMode = true;
   _lastDegradedAt = new Date().toISOString();
-  console.warn(
-    `[dynamicApiKeys] DEGRADED AUTH: "${operation}" fell back to in-memory store. ` +
+  setAuthDegradedMode(true);
+
+  console.error(
+    `[dynamicApiKeys] DEGRADED AUTH (fail-safe): "${operation}" cannot use database. ` +
+    `Dynamic keys are now rejected until DB recovers. ` +
     `DB error: ${(err as Error)?.message ?? 'unknown'}. ` +
     `In-memory keys count: ${inMemoryKeys.size}. ` +
     `Timestamp: ${_lastDegradedAt}`,
   );
+
+  if (enteringDegraded && !_degradedSentryNotified) {
+    captureException(err instanceof Error ? err : new Error(String(err)), {
+      component: 'auth',
+      operation,
+      mode: 'degraded_fail_safe',
+      security_event: 'dynamic_api_key_validation_degraded',
+    });
+    _degradedSentryNotified = true;
+  }
 }
 
 function clearDegraded() {
@@ -55,6 +72,8 @@ function clearDegraded() {
   }
   _authDegradedMode = false;
   _lastDegradedAt = null;
+  _degradedSentryNotified = false;
+  setAuthDegradedMode(false);
 }
 
 function nowIso() {
@@ -83,6 +102,10 @@ function secureEqualHex(aHex: string, bHex: string) {
   const b = Buffer.from(bHex, 'hex');
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+export function isDynamicApiKeyToken(token: string): boolean {
+  return parseDynamicApiKey(token) !== null;
 }
 
 function parseDynamicApiKey(token: string): { keyPrefix: string; publicId: string } | null {
@@ -266,14 +289,8 @@ export async function isValidDynamicApiKey(input: { token: string; workspaceId: 
     clearDegraded();
     return secureEqualHex(candidateHash, row.key_hash);
   } catch (err) {
-    // FALLBACK: validates against in-memory keys only — keys from prior processes are unreachable.
+    // FAIL-SAFE: never silently weaken auth when DB is unavailable.
     markDegraded('isValidDynamicApiKey', err);
-    const mem = [...inMemoryKeys.values()].find(
-      (row) => row.workspace_id === input.workspaceId && row.key_prefix === parsed.keyPrefix,
-    );
-
-    if (!mem || mem.status !== 'active' || mem.revoked_at) return false;
-    const candidateHash = await hashApiKey(input.token, mem.key_salt);
-    return secureEqualHex(candidateHash, mem.key_hash);
+    return false;
   }
 }

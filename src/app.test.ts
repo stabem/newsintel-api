@@ -185,7 +185,7 @@ test('workspace-scoped API key works only for its configured workspace', async (
   assert.equal(denied.json().error.code, 'unauthorized');
 });
 
-test('dynamic key provisioning authenticates and listing never exposes plaintext', async () => {
+test('dynamic key provisioning is fail-safe explicit when auth storage is degraded', async () => {
   const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'ci-key' } }, VALID_TOKEN, 'ws-dyn-1');
   assert.equal(created.statusCode, 201);
   assert.equal(created.json().success, true);
@@ -193,8 +193,9 @@ test('dynamic key provisioning authenticates and listing never exposes plaintext
   assert.equal(created.json().key.startsWith('ni_live_'), true);
 
   const dynamicKey = created.json().key as string;
-  const profileOk = await request({ method: 'GET', url: '/v1/profile' }, dynamicKey, 'ws-dyn-1');
-  assert.equal(profileOk.statusCode, 200);
+  const profileBlocked = await request({ method: 'GET', url: '/v1/profile' }, dynamicKey, 'ws-dyn-1');
+  assert.equal(profileBlocked.statusCode, 503);
+  assert.equal(profileBlocked.json().error.code, 'auth_degraded_fail_safe');
 
   const listed = await request({ method: 'GET', url: '/v1/keys' }, VALID_TOKEN, 'ws-dyn-1');
   assert.equal(listed.statusCode, 200);
@@ -208,7 +209,7 @@ test('dynamic key provisioning authenticates and listing never exposes plaintext
   }
 });
 
-test('dynamic key revoked or invalid token is rejected by bearer auth', async () => {
+test('dynamic key returns explicit fail-safe response in degraded mode', async () => {
   const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'revoke-me' } }, VALID_TOKEN, 'ws-dyn-2');
   assert.equal(created.statusCode, 201);
 
@@ -216,18 +217,35 @@ test('dynamic key revoked or invalid token is rejected by bearer auth', async ()
   const keyId = created.json().meta.id as string;
 
   const beforeRevoke = await request({ method: 'GET', url: '/v1/profile' }, dynamicKey, 'ws-dyn-2');
-  assert.equal(beforeRevoke.statusCode, 200);
+  assert.equal(beforeRevoke.statusCode, 503);
+  assert.equal(beforeRevoke.json().error.code, 'auth_degraded_fail_safe');
 
   const revoked = await request({ method: 'POST', url: `/v1/keys/${keyId}/revoke` }, VALID_TOKEN, 'ws-dyn-2');
   assert.equal(revoked.statusCode, 200);
   assert.equal(revoked.json().key.status, 'revoked');
 
   const afterRevoke = await request({ method: 'GET', url: '/v1/profile' }, dynamicKey, 'ws-dyn-2');
-  assert.equal(afterRevoke.statusCode, 401);
-  assert.equal(afterRevoke.json().error.code, 'unauthorized');
+  assert.equal(afterRevoke.statusCode, 503);
+  assert.equal(afterRevoke.json().error.code, 'auth_degraded_fail_safe');
 
   const invalidDyn = await request({ method: 'GET', url: '/v1/profile' }, 'ni_live_deadbeefdeadbeef_invalidsecret', 'ws-dyn-2');
   assert.equal(invalidDyn.statusCode, 401);
+  assert.equal(invalidDyn.json().error.code, 'unauthorized');
+});
+
+test('auth degraded mode is exposed in Prometheus metrics', async () => {
+  resetMetricsForTests();
+
+  const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'metric-key' } }, VALID_TOKEN, 'ws-auth-metric');
+  assert.equal(created.statusCode, 201);
+
+  const dynamicKey = created.json().key as string;
+  const blocked = await request({ method: 'GET', url: '/v1/profile' }, dynamicKey, 'ws-auth-metric');
+  assert.equal(blocked.statusCode, 503);
+
+  const metrics = await request({ method: 'GET', url: '/v1/metrics' }, VALID_TOKEN, undefined, 'test-ops-admin-key');
+  assert.equal(metrics.statusCode, 200);
+  assert.match(metrics.body, /auth_degraded_mode 1/);
 });
 
 test('GET /profile returns normalized profile with valid auth', async () => {
@@ -607,6 +625,8 @@ test('GET /metrics exposes Prometheus-format baseline metrics', async () => {
   assert.match(body, /sync_duration_seconds_count\{mode="manual",status="success",workspace="workspace-metrics"\} 1/);
   assert.match(body, /# TYPE briefing_cache_hit_ratio gauge/);
   assert.match(body, /briefing_cache_hit_ratio\{workspace="workspace-metrics"\} 0/);
+  assert.match(body, /# TYPE auth_degraded_mode gauge/);
+  assert.match(body, /auth_degraded_mode 0/);
 });
 
 test('sync metrics reflect queue enqueue result (degraded or success)', async () => {

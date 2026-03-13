@@ -91,6 +91,7 @@ const counters = {
 
 const gauges = {
   briefing_cache_hit_ratio: createGauge('Briefing cache hit ratio by workspace (hits / total requests).'),
+  auth_degraded_mode: createGauge('Auth degraded mode status (1 when degraded, 0 when healthy).'),
 };
 
 const histograms = {
@@ -169,6 +170,12 @@ export function observeSyncDuration(workspace: string, mode: string, status: 'su
   observeHistogram(histograms.sync_duration_seconds, { workspace, mode, status }, seconds);
 }
 
+export function setAuthDegradedMode(isDegraded: boolean) {
+  setGauge(gauges.auth_degraded_mode, {}, isDegraded ? 1 : 0);
+}
+
+setAuthDegradedMode(false);
+
 export function metricsToPrometheusText() {
   const lines: string[] = [];
 
@@ -213,4 +220,5 @@ export function resetMetricsForTests() {
   Object.values(counters).forEach((m) => m.samples.clear());
   Object.values(gauges).forEach((m) => m.samples.clear());
   Object.values(histograms).forEach((m) => m.samples.clear());
+  setAuthDegradedMode(false);
 }
