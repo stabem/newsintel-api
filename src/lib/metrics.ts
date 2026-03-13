@@ -87,6 +87,7 @@ const counters = {
   briefing_generated_total: createCounter('Total number of briefing generation requests by status and workspace.'),
   sync_failures_total: createCounter('Total number of profile sync failures by workspace/mode/stage.'),
   briefing_cache_requests_total: createCounter('Total briefing cache lookup outcomes by workspace and result.'),
+  http_requests_total: createCounter('Total HTTP requests by method, normalized route, and status code.'),
 };
 
 const gauges = {
@@ -97,7 +98,25 @@ const gauges = {
 const histograms = {
   briefing_latency_seconds: createHistogram('Latency for briefing generation in seconds.', histogramBuckets),
   sync_duration_seconds: createHistogram('Duration of profile sync requests in seconds.', histogramBuckets),
+  http_request_duration_seconds: createHistogram(
+    'HTTP request duration in seconds by method, normalized route, and status code.',
+    histogramBuckets,
+  ),
 };
+
+const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
+
+function normalizeHttpMethod(method: string): string {
+  const normalized = String(method || '').toUpperCase();
+  return HTTP_METHODS.has(normalized) ? normalized : 'OTHER';
+}
+
+function normalizeHttpRoute(route: string): string {
+  const raw = String(route || '').trim();
+  if (!raw) return '__unmatched';
+  if (!raw.startsWith('/')) return `/${raw}`;
+  return raw;
+}
 
 function incCounter(metric: CounterMetric, labels: LabelSet, value = 1) {
   const normalized = normalizeLabels(labels);
@@ -168,6 +187,16 @@ export function incSyncFailures(workspace: string, mode: string, stage: 'sync_pr
 
 export function observeSyncDuration(workspace: string, mode: string, status: 'success' | 'degraded' | 'error', seconds: number) {
   observeHistogram(histograms.sync_duration_seconds, { workspace, mode, status }, seconds);
+}
+
+export function observeHttpRequest(method: string, route: string, statusCode: number, seconds: number) {
+  const labels = {
+    method: normalizeHttpMethod(method),
+    route: normalizeHttpRoute(route),
+    status: String(statusCode || 0),
+  };
+  incCounter(counters.http_requests_total, labels);
+  observeHistogram(histograms.http_request_duration_seconds, labels, seconds);
 }
 
 export function setAuthDegradedMode(isDegraded: boolean) {
