@@ -33,9 +33,9 @@
         "noStaticOnlyClass": "off"
       },
       "style": {
-        "noNonNullAssertion": "off",
-        "useConst": "warn",
-        "useImportType": "warn",
+        "noNonNullAssertion": "warn",
+        "useConst": "error",
+        "useImportType": "error",
         "noParameterAssign": "off",
         "useDefaultParameterLast": "off",
         "useTemplate": "off",
@@ -44,18 +44,18 @@
         "noUselessElse": "off"
       },
       "suspicious": {
-        "noExplicitAny": "off",
+        "noExplicitAny": "warn",
         "noAssignInExpressions": "off",
         "noConsole": "off",
         "noControlCharactersInRegex": "off",
-        "noPrototypeBuiltins": "warn",
-        "noImplicitAnyLet": "warn",
+        "noPrototypeBuiltins": "error",
+        "noImplicitAnyLet": "error",
         "useIterableCallbackReturn": "warn",
         "noUselessEscapeInString": "warn"
       },
       "correctness": {
-        "noUnusedVariables": "warn",
-        "noUnusedImports": "warn"
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error"
       },
       "performance": {
         "noDelete": "off"
