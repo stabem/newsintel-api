@@ -13,7 +13,7 @@ services:
       TOKEN_ENCRYPTION_SECRET: ${TOKEN_ENCRYPTION_SECRET:?TOKEN_ENCRYPTION_SECRET must be set}
       X_OAUTH_CLIENT_ID: ${X_OAUTH_CLIENT_ID:?X_OAUTH_CLIENT_ID must be set}
       DATABASE_URL: ${DATABASE_URL:-postgresql://newsintel:newsintel@postgres:5432/newsintel}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      REDIS_URL: ${REDIS_URL:-redis://:newsintel@redis:6379}
       NEWSINTEL_DISABLE_REMOTE_FETCH: ${NEWSINTEL_DISABLE_REMOTE_FETCH:-true}
     ports:
       - "8090:8090"
@@ -46,10 +46,11 @@ services:
   redis:
     image: redis:7-alpine
     container_name: newsintel-redis
+    command: redis-server --requirepass ${REDIS_PASSWORD:-newsintel}
     ports:
       - "6386:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-newsintel}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20

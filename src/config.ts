@@ -125,6 +125,8 @@ const _config = {
   xScraperProxyUrl: (process.env.X_SCRAPER_PROXY_URL || '').trim(),
   corsOrigin: (process.env.CORS_ORIGIN || '').trim() || undefined,
   dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
+  dbSslRejectUnauthorized: parseBoolean(process.env.DB_SSL_REJECT_UNAUTHORIZED, true),
+  bodyLimit: Math.max(1024, Number(process.env.BODY_LIMIT || 1_048_576)),
 };
 
 export type Config = typeof _config;

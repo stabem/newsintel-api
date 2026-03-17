@@ -151,6 +151,7 @@ Based on `.env.example`:
 | `BRIEFING_SOURCE_MIN_RELIABILITY` | No | `0.7` | Source-quality gate threshold for briefing items (`reliability_score >= threshold`) |
 | `BRIEFING_BIAS_TARGETS` | No | `left,center,right` | Target bias labels required by diversity gate |
 | `BRIEFING_BIAS_STRICT` | No | `false` | If `true`, briefing returns degraded payload with explicit note when diversity targets are unmet |
+| `CORS_ORIGIN` | Recommended | _(empty = deny cross-origin)_ | Allowed CORS origin (e.g. `https://app.example.com`). If unset, cross-origin requests are blocked |
 | `RATE_LIMIT_MAX` | No | `120` | Max requests in rate-limit window |
 | `RATE_LIMIT_WINDOW_SEC` | No | `60` | Rate-limit window in seconds |
 | `DATABASE_URL` | Yes (for persistence/queue) | _(empty)_ | PostgreSQL connection string |
@@ -184,6 +185,9 @@ Based on `.env.example`:
 | `SCHEDULER_RETRY_INITIAL_BACKOFF_MS` | No | `500` | First retry backoff delay in milliseconds |
 | `SCHEDULER_RETRY_MAX_BACKOFF_MS` | No | `10000` | Upper cap for retry backoff delay |
 | `SCHEDULER_RETRY_BACKOFF_MULTIPLIER` | No | `2` | Exponential multiplier applied between retry attempts |
+| `DB_SSL` | No | _(auto from DATABASE_URL)_ | Force SSL for PostgreSQL connections |
+| `DB_SSL_REJECT_UNAUTHORIZED` | No | `true` | Verify SSL certificates for DB connections (disable only for self-signed certs in dev) |
+| `BODY_LIMIT` | No | `1048576` | Max request body size in bytes (1 MiB default) |
 
 ## Run Scripts
 
@@ -442,9 +446,13 @@ npm test
 npm run build
 ```
 
-Linting:
+Linting (via [Biome](https://biomejs.dev/)):
 
-- There is currently no lint script configured in `package.json`.
+```bash
+npm run lint
+npm run lint:fix
+npm run format
+```
 
 ## VPS + Tunnel runbook
 
@@ -503,9 +511,12 @@ npm run build
 5. For every new/changed endpoint, include E2E coverage and keep docs in sync in the same PR.
 6. Open a PR with a clear summary, API impact, and validation evidence.
 
+## Legal Disclaimer
+
+This project integrates with third-party services (X/Twitter, GDELT, Guardian, Nitter mirrors). Users are solely responsible for compliance with each service's terms of use. The X scraper fallback (`agent-twitter-client`) uses unofficial methods that may conflict with X.com's Terms of Service — **use it at your own risk and responsibility**. The project authors disclaim any liability for misuse or ToS violations by operators or downstream users.
+
 ## Roadmap / Known Limitations
 
-- No dedicated lint/format script is configured yet (CI currently runs typecheck/test/build).
 - Source registry is currently file-based (`src/config/sources.json`) rather than fully DB-managed.
 - `news_items` persistence is write-through/best-effort and not yet optimized for bulk inserts.
 - API pagination and richer query semantics are limited in current routes.

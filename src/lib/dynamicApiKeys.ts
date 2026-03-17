@@ -98,7 +98,7 @@ function parseDynamicApiKey(token: string): { keyPrefix: string; publicId: strin
   const secret = rest.slice(divider + 1);
 
   if (!/^[a-f0-9]{16}$/.test(publicId)) return null;
-  if (secret.length < 24) return null;
+  if (secret.length < 24 || secret.length > 256) return null;
 
   return { keyPrefix: `${KEY_PREFIX}_${publicId}`, publicId };
 }

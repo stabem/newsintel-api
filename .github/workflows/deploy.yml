@@ -10,42 +10,33 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+# This is an EXAMPLE deployment workflow.
+# Adapt `runs-on`, paths, and secrets to your own infrastructure.
+# See docs/RUNBOOK_VPS_TUNNEL.md for a full VPS + Cloudflare Tunnel guide.
+
 jobs:
   deploy:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
-    runs-on: [self-hosted, newsintel]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
     steps:
-      - name: Pull latest
-        run: |
-          cd ~/clawd/projects/newsintel-api
-          git fetch origin main
-          git reset --hard origin/main
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Inject scraper credentials
+      - name: Deploy to server
         env:
-          X_SCRAPER_USERNAME: ${{ secrets.X_SCRAPER_USERNAME }}
-          X_SCRAPER_PASSWORD: ${{ secrets.X_SCRAPER_PASSWORD }}
-          X_SCRAPER_PROXY_URL: ${{ secrets.X_SCRAPER_PROXY_URL }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          cd ~/clawd/projects/newsintel-api
-          # Remove old entries if present, then append
-          sed -i '/^X_SCRAPER_USERNAME=/d' .env 2>/dev/null || true
-          sed -i '/^X_SCRAPER_PASSWORD=/d' .env 2>/dev/null || true
-          sed -i '/^X_SCRAPER_PROXY_URL=/d' .env 2>/dev/null || true
-          echo "X_SCRAPER_USERNAME=${X_SCRAPER_USERNAME}" >> .env
-          echo "X_SCRAPER_PASSWORD=${X_SCRAPER_PASSWORD}" >> .env
-          echo "X_SCRAPER_PROXY_URL=${X_SCRAPER_PROXY_URL}" >> .env
-
-      - name: Build and restart
-        run: |
-          cd ~/clawd/projects/newsintel-api
-          docker compose build --no-cache newsintel-api
-          docker compose up -d newsintel-api
+          echo "Deploy step — customize for your infrastructure."
+          echo "Example: ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $DEPLOY_PATH && git pull && docker compose up -d --build'"
 
       - name: Health check
+        env:
+          HEALTH_URL: ${{ secrets.HEALTH_URL || 'http://localhost:8090/healthz' }}
         run: |
           sleep 8
-          curl -sf http://localhost:8090/healthz || { echo "Health check failed!"; exit 1; }
+          curl -sf "$HEALTH_URL" || { echo "Health check failed!"; exit 1; }
           echo "Deploy OK"

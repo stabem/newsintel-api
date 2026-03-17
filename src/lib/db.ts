@@ -8,7 +8,7 @@ export function getDbPool() {
     if (!config.databaseUrl) throw new Error('DATABASE_URL is not configured');
     pool = new Pool({
       connectionString: config.databaseUrl,
-      ...(config.dbSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+      ...(config.dbSsl ? { ssl: { rejectUnauthorized: config.dbSslRejectUnauthorized } } : {}),
     });
   }
   return pool;
