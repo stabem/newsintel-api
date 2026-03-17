@@ -132,6 +132,7 @@ const _config = {
   schedulerRetryMaxBackoffMs: Math.max(1, Number(process.env.SCHEDULER_RETRY_MAX_BACKOFF_MS || 10_000)),
   schedulerRetryBackoffMultiplier: Math.max(1, Number(process.env.SCHEDULER_RETRY_BACKOFF_MULTIPLIER || 2)),
   shutdownGraceMs: Math.max(1_000, Number(process.env.SHUTDOWN_GRACE_MS || 30_000)),
+  bodyLimit: Math.max(1024, Number(process.env.BODY_LIMIT || 1_048_576)),
   corsOrigin: (process.env.CORS_ORIGIN || '').trim() || false as string | false,
   dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
   dbSslRejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
