@@ -47,7 +47,14 @@ export class XApiGraphAdapter implements XGraphAdapter {
     }
 
     type XFollowingApiResponse = {
-      data?: Array<{ id?: string; username?: string; name?: string; description?: string; location?: string; lang?: string }>;
+      data?: Array<{
+        id?: string;
+        username?: string;
+        name?: string;
+        description?: string;
+        location?: string;
+        lang?: string;
+      }>;
       meta?: { next_token?: string };
     };
     const json = (await res.json()) as XFollowingApiResponse;
@@ -84,9 +91,7 @@ export class XScraperGraphAdapter implements XGraphAdapter {
 
     // Build base fetch — all requests go through proxy when configured.
     // Datacenter IPs are blocked by Cloudflare on twitter.com/x.com.
-    const baseFetch = config.xScraperProxyUrl
-      ? await this.buildProxyFetch()
-      : fetch;
+    const baseFetch = config.xScraperProxyUrl ? await this.buildProxyFetch() : fetch;
 
     // X deprecated guest/activate.json — scrape guest token from x.com HTML instead.
     const guestToken = await this.fetchGuestTokenFromHtml(baseFetch);
@@ -94,10 +99,12 @@ export class XScraperGraphAdapter implements XGraphAdapter {
     const patchedFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('guest/activate.json')) {
-        return Promise.resolve(new Response(JSON.stringify({ guest_token: guestToken }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }));
+        return Promise.resolve(
+          new Response(JSON.stringify({ guest_token: guestToken }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
       }
       return baseFetch(input, init);
     }) as typeof fetch;
@@ -111,7 +118,8 @@ export class XScraperGraphAdapter implements XGraphAdapter {
   private async fetchGuestTokenFromHtml(fetchFn: typeof fetch): Promise<string> {
     const res = await fetchFn('https://x.com/', {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       },
     });
     const html = await res.text();
@@ -163,15 +171,17 @@ export class XScraperGraphAdapter implements XGraphAdapter {
     };
   }
 
-  private async resolveXUserId(userKey: string, scraper: import('agent-twitter-client').Scraper): Promise<string | null> {
+  private async resolveXUserId(
+    userKey: string,
+    scraper: import('agent-twitter-client').Scraper,
+  ): Promise<string | null> {
     // Try to get X user ID from the database profile first
     try {
       const { getDbPool } = await import('../lib/db');
       const db = getDbPool();
-      const res = await db.query(
-        `SELECT x_user_id, x_username FROM user_profiles WHERE user_key=$1 LIMIT 1`,
-        [userKey],
-      );
+      const res = await db.query(`SELECT x_user_id, x_username FROM user_profiles WHERE user_key=$1 LIMIT 1`, [
+        userKey,
+      ]);
       const row = res.rows?.[0] as { x_user_id?: string; x_username?: string } | undefined;
       if (row?.x_user_id) return row.x_user_id;
 

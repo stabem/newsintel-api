@@ -1,7 +1,7 @@
 import { config } from '../config';
-import { getXOAuthTokensWithRefresh as getXOAuthTokens } from '../lib/xOAuthTokens';
 import { itemIdFromUrl } from '../lib/newsUtils';
-import { NewsItem } from '../types/news';
+import { getXOAuthTokensWithRefresh as getXOAuthTokens } from '../lib/xOAuthTokens';
+import type { NewsItem } from '../types/news';
 import { getLatestFollowingSnapshot } from './profileProvider';
 
 type FollowLite = { id: string; username?: string; name?: string; description?: string; lang?: string };
@@ -21,7 +21,9 @@ export function inferTopics(text: string): string[] {
   return topics.length ? topics : ['world'];
 }
 
-export function scoreFromMetrics(metrics: { like_count?: number; retweet_count?: number; quote_count?: number; reply_count?: number } | undefined): number {
+export function scoreFromMetrics(
+  metrics: { like_count?: number; retweet_count?: number; quote_count?: number; reply_count?: number } | undefined,
+): number {
   const likes = Number(metrics?.like_count || 0);
   const reposts = Number(metrics?.retweet_count || 0) + Number(metrics?.quote_count || 0);
   const replies = Number(metrics?.reply_count || 0);
@@ -51,7 +53,9 @@ async function fetchLatestTweetForFollow(token: string, follow: FollowLite): Pro
 
   const username = follow.username || follow.name || 'x_user';
   const url = `https://x.com/${encodeURIComponent(follow.username || 'i')}/status/${tweet.id}`;
-  const text = String(tweet.text || '').replace(/\s+/g, ' ').trim();
+  const text = String(tweet.text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   return {
     id: itemIdFromUrl(url),

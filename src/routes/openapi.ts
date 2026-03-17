@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 
 const ErrorResponse = {
   type: 'object',
@@ -30,8 +30,7 @@ export async function openapiRoutes(app: FastifyInstance) {
       info: {
         title: 'NewsIntel API',
         version: '1.0.0',
-        description:
-          'Free-first personalized news briefing API. Multi-workspace via header x-workspace-id.',
+        description: 'Free-first personalized news briefing API. Multi-workspace via header x-workspace-id.',
       },
       servers: [{ url: '/' }],
       tags: [
@@ -317,14 +316,7 @@ export async function openapiRoutes(app: FastifyInstance) {
                           type: 'array',
                           items: {
                             type: 'object',
-                            required: [
-                              'id',
-                              'name',
-                              'bias_label',
-                              'reliability_score',
-                              'enabled',
-                              'tags',
-                            ],
+                            required: ['id', 'name', 'bias_label', 'reliability_score', 'enabled', 'tags'],
                             properties: {
                               id: { type: 'string' },
                               name: { type: 'string' },
@@ -933,13 +925,7 @@ export async function openapiRoutes(app: FastifyInstance) {
                   'application/json': {
                     schema: {
                       type: 'object',
-                      required: [
-                        'success',
-                        'accepted',
-                        'workspace_id',
-                        'sync_job_id',
-                        'status',
-                      ],
+                      required: ['success', 'accepted', 'workspace_id', 'sync_job_id', 'status'],
                       properties: {
                         success: { type: 'boolean', enum: [true] },
                         accepted: { type: 'boolean', enum: [true] },
@@ -966,8 +952,7 @@ export async function openapiRoutes(app: FastifyInstance) {
           post: {
             tags: ['OAuth'],
             operationId: 'startOAuthX',
-            summary:
-              'Public self-serve start for X OAuth2 PKCE (no bearer bootstrap required)',
+            summary: 'Public self-serve start for X OAuth2 PKCE (no bearer bootstrap required)',
             requestBody: {
               required: false,
               content: {

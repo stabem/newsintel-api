@@ -1,6 +1,6 @@
-import { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
 
 const publicDir = join(process.cwd(), 'public');
 const css = readFileSync(join(publicDir, 'portal.css'), 'utf-8');
@@ -15,7 +15,7 @@ const html = `<!doctype html>
   <title>NewsIntel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="/portal.css?v=\${assetVersion}" />
+  <link rel="stylesheet" href="/portal.css?v=${assetVersion}" />
 </head>
 <body>
   <div class="app">
@@ -167,7 +167,7 @@ const html = `<!doctype html>
     </button>
   </nav>
 
-  <script src="/portal.js?v=\${assetVersion}"></script>
+  <script src="/portal.js?v=${assetVersion}"></script>
 </body>
 </html>`;
 

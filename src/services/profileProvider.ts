@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
-import { NormalizedProfile, TopicSignal } from '../types/profile';
-import { XApiGraphAdapter, XScraperGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
+import type { NormalizedProfile, TopicSignal } from '../types/profile';
+import { XApiGraphAdapter, type XFollowUser, type XGraphAdapter, XScraperGraphAdapter } from './xGraphAdapter';
 
 function defaultProfile(userKey: string): NormalizedProfile {
   const profile: NormalizedProfile = {
@@ -189,10 +189,9 @@ async function insertSignals(userKey: string, provider: string, profile: Normali
 async function getBaselineFollowIds(userKey: string): Promise<string[]> {
   try {
     const db = getDbPool();
-    const res = await db.query(
-      `SELECT follow_ids FROM x_social_graph_sync_baseline WHERE user_key=$1 LIMIT 1`,
-      [userKey],
-    );
+    const res = await db.query(`SELECT follow_ids FROM x_social_graph_sync_baseline WHERE user_key=$1 LIMIT 1`, [
+      userKey,
+    ]);
     if (res.rows[0]?.follow_ids) return res.rows[0].follow_ids as string[];
   } catch (err) {
     console.warn('[profileProvider] getBaselineFollowIds database read failed', err);
@@ -304,7 +303,9 @@ async function ingestXFollowingGraph(
 }
 
 function normalizeFromFollows(userKey: string, follows: XFollowUser[]): NormalizedProfile {
-  const text = follows.map((f) => `${f.name || ''} ${f.description || ''} ${f.location || ''} ${f.lang || ''}`).join(' ');
+  const text = follows
+    .map((f) => `${f.name || ''} ${f.description || ''} ${f.location || ''} ${f.lang || ''}`)
+    .join(' ');
   const profile: NormalizedProfile = {
     ...defaultProfile(userKey),
     profile_provider: 'x-api',

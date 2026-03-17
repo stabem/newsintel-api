@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { clamp, recencyWeight, signalWeight } from './feedbackModel';
 
 test('clamp returns value when within range', () => {

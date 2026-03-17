@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { buildApp } from './app';
 
 const BOOTSTRAP_TOKEN = 'test-newsintel-key';
@@ -8,12 +8,7 @@ test('E2E self-service journey: portal -> generate key -> auth -> sync -> profil
   const app = buildApp();
   const workspaceId = `ws-e2e-self-service-${Date.now()}`;
 
-  const inject = (opts: {
-    method: 'GET' | 'POST';
-    url: string;
-    token?: string;
-    payload?: Record<string, unknown>;
-  }) => {
+  const inject = (opts: { method: 'GET' | 'POST'; url: string; token?: string; payload?: Record<string, unknown> }) => {
     const headers: Record<string, string> = {
       'x-workspace-id': workspaceId,
     };

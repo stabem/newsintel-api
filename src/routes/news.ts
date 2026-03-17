@@ -1,21 +1,26 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
-import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
-import { fetchNewsBatch } from '../services/newsProviders';
-import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
-import { fetchXFollowingSignalsAsNews } from '../services/xSignals';
-import { applyBasicFilters, computeFocusScore, dedupNewsItems, splitCsv, stableSortByRelevance } from '../lib/newsUtils';
-import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
+import { recordFeedQuality } from '../lib/feedQuality';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 import { fetchStoredNewsPage, persistNewsItems } from '../lib/newsStore';
-import { recordFeedQuality } from '../lib/feedQuality';
+import {
+  applyBasicFilters,
+  computeFocusScore,
+  dedupNewsItems,
+  splitCsv,
+  stableSortByRelevance,
+} from '../lib/newsUtils';
+import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
+import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
+import { fetchNewsBatch } from '../services/newsProviders';
 import {
   applyFollowingSignalsBoost,
   applyHybridSourceBlend,
   applyTrendingBoost,
-  buildStoryBundles,
   selectStoryLeaders,
 } from '../services/newsRanking';
+import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
+import { fetchXFollowingSignalsAsNews } from '../services/xSignals';
 
 const newsSearchQuerySchema = {
   querystring: {
@@ -45,13 +50,23 @@ export async function newsRoutes(app: FastifyInstance) {
     const followingSignals = await getFollowingInterestSignals(userKey);
 
     const requestedTopics = splitCsv(query.topics);
-    const profileTopics = (profile.topics || []).map((t) => String(t.label || '').trim()).filter(Boolean).slice(0, 5);
+    const profileTopics = (profile.topics || [])
+      .map((t) => String(t.label || '').trim())
+      .filter(Boolean)
+      .slice(0, 5);
     const effectiveTopics = requestedTopics.length > 0 ? requestedTopics : profileTopics;
 
     const requestedLang = splitCsv(query.lang).map((l) => l.toLowerCase());
-    const profileLang = (profile.languages || []).map((l) => String(l || '').trim().toLowerCase()).filter(Boolean);
-    const effectiveLang = (requestedLang.length > 0 ? requestedLang : (profileLang.length > 0 ? profileLang : ['pt', 'en']))
-      .filter((l) => ['pt', 'en'].includes(l));
+    const profileLang = (profile.languages || [])
+      .map((l) =>
+        String(l || '')
+          .trim()
+          .toLowerCase(),
+      )
+      .filter(Boolean);
+    const effectiveLang = (
+      requestedLang.length > 0 ? requestedLang : profileLang.length > 0 ? profileLang : ['pt', 'en']
+    ).filter((l) => ['pt', 'en'].includes(l));
 
     const followingKeywords = followingSignals.keywords.slice(0, 5);
     const queryTopics = [...new Set([...effectiveTopics, ...followingKeywords])].slice(0, 10);
@@ -65,7 +80,7 @@ export async function newsRoutes(app: FastifyInstance) {
     };
 
     const fetchLimit = Math.max(limit, Math.min(200, limit * page));
-    const { items: externalItems, sourcesQueried } = await fetchNewsBatch({
+    const { items: externalItems } = await fetchNewsBatch({
       country: filters.country,
       topics: queryTopics,
       lang: filters.lang,
@@ -106,11 +121,10 @@ export async function newsRoutes(app: FastifyInstance) {
     const boosted = applyTrendingBoost(hybridBlended);
 
     const sortedStories = stableSortByRelevance(dedupNewsItems(boosted));
-    const bundles = buildStoryBundles(sortedStories);
     const leaders = selectStoryLeaders(sortedStories);
 
     const offset = (page - 1) * limit;
-    let selectedItems = leaders.slice(offset, offset + limit);
+    const selectedItems = leaders.slice(offset, offset + limit);
 
     if (selectedItems.length < limit) {
       const seen = new Set(selectedItems.map((i) => i.id));
@@ -145,9 +159,7 @@ export async function newsRoutes(app: FastifyInstance) {
       }
     }
 
-    const normalizedItems = selectedItems
-      .map(normalizeNewsItemText)
-      .map(normalizeNewsItemFinalPass);
+    const normalizedItems = selectedItems.map(normalizeNewsItemText).map(normalizeNewsItemFinalPass);
 
     const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
     const items = enrichedItems.map((item) => ({

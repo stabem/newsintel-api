@@ -1,9 +1,9 @@
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
-import { incBriefingGenerated, observeBriefingLatency, trackBriefingCacheLookup } from '../lib/metrics';
-import { normalizeBrokenUtf8Text, normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
-import { persistNewsItems } from '../lib/newsStore';
 import { getFeedbackBoost } from '../lib/feedbackModel';
+import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
+import { incBriefingGenerated, observeBriefingLatency, trackBriefingCacheLookup } from '../lib/metrics';
+import { persistNewsItems } from '../lib/newsStore';
 import {
   applyBasicFilters,
   dedupNewsItems,
@@ -13,9 +13,9 @@ import {
   stableSortByRelevance,
   withDashboardCardSignals,
 } from '../lib/newsUtils';
-import { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types/news';
+import { normalizeBrokenUtf8Text, normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
+import type { BiasLabel, BriefingEnvelope, BriefingFilters, NewsItem } from '../types/news';
 import { fetchNewsBatch } from './newsProviders';
-import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 
 // ── Briefing section caps ───────────────────────────────────────────
 /** Max items shown per section in the digest markdown. */
@@ -114,10 +114,13 @@ function parseFilters(query: Record<string, string | undefined>): BriefingFilter
 }
 
 export function applyBriefingGates(items: NewsItem[], limit: number): BriefingGateResult {
-  const minReliability = Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || DEFAULT_MIN_RELIABILITY)));
-  const targetBiases = (config.briefingBiasTargets.length > 0
-    ? config.briefingBiasTargets
-    : DEFAULT_BIAS_TARGETS) as TargetBias[];
+  const minReliability = Math.max(
+    0,
+    Math.min(1, Number(config.briefingSourceMinReliability || DEFAULT_MIN_RELIABILITY)),
+  );
+  const targetBiases = (
+    config.briefingBiasTargets.length > 0 ? config.briefingBiasTargets : DEFAULT_BIAS_TARGETS
+  ) as TargetBias[];
 
   const qualityPassed = items.filter((i) => i.reliability_score >= minReliability);
   const qualityRemovedCount = Math.max(0, items.length - qualityPassed.length);
@@ -320,7 +323,9 @@ export async function generateBriefing(
     const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
     items = enrichedItems.map(withDashboardCardSignals);
 
-    const breaking = items.filter((i) => hoursSince(i.published_at) <= BREAKING_HOURS_THRESHOLD).slice(0, BREAKING_SECTION_CAP);
+    const breaking = items
+      .filter((i) => hoursSince(i.published_at) <= BREAKING_HOURS_THRESHOLD)
+      .slice(0, BREAKING_SECTION_CAP);
     const local = items.filter((i) => i.section === 'local').slice(0, SECTION_CAP);
     const world = items.filter((i) => i.section === 'world').slice(0, SECTION_CAP);
     const topics = items.filter((i) => i.section === 'topic').slice(0, SECTION_CAP);
@@ -350,17 +355,19 @@ export async function generateBriefing(
             ? 'no_items_after_filters'
             : null,
         personalization_applied:
-          Object.keys(feedbackBoost.sourceBoost).length > 0 ||
-          Object.keys(feedbackBoost.topicBoost).length > 0,
+          Object.keys(feedbackBoost.sourceBoost).length > 0 || Object.keys(feedbackBoost.topicBoost).length > 0,
         gates: {
           source_quality: {
-            min_reliability_score: Math.max(0, Math.min(1, Number(config.briefingSourceMinReliability || DEFAULT_MIN_RELIABILITY))),
+            min_reliability_score: Math.max(
+              0,
+              Math.min(1, Number(config.briefingSourceMinReliability || DEFAULT_MIN_RELIABILITY)),
+            ),
             removed_count: gateResult.qualityRemovedCount,
           },
           bias_diversity: {
-            targets: ((config.briefingBiasTargets.length > 0
+            targets: (config.briefingBiasTargets.length > 0
               ? config.briefingBiasTargets
-              : DEFAULT_BIAS_TARGETS) as TargetBias[]),
+              : DEFAULT_BIAS_TARGETS) as TargetBias[],
             missing_labels: gateResult.missingBiasLabels,
             strict_mode: config.briefingBiasStrict,
             passed: gateResult.diversityPassed,

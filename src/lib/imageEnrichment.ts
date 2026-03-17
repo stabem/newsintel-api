@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { config } from '../config';
+import type { NewsItem } from '../types/news';
 import { getRedis } from './cache';
-import { NewsItem } from '../types/news';
 import { finalPassPtBrTextCleanup } from './textNormalization';
 
 // ── Enrichment limits ───────────────────────────────────────────────

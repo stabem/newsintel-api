@@ -1,11 +1,11 @@
 import Parser from 'rss-parser';
 import { config } from '../config';
 import { fetchJsonWithRetry } from '../lib/http';
-import { markProviderResult } from '../lib/providerMetrics';
-import { loadSourceRegistry, SourceEntry } from '../lib/sourceRegistry';
 import { itemIdFromUrl, recencyScore, splitCsv } from '../lib/newsUtils';
+import { markProviderResult } from '../lib/providerMetrics';
+import { loadSourceRegistry, type SourceEntry } from '../lib/sourceRegistry';
 import { normalizeNewsItemText } from '../lib/textNormalization';
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 
 const rssParser = new Parser();
 
@@ -196,7 +196,9 @@ function makeItem(args: {
   const publishedAt = Number.isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
 
   const reliability = Number(args.source.reliability_score || DEFAULT_RELIABILITY_SCORE);
-  const score = ITEM_SCORE_WEIGHT_RELIABILITY * reliability + ITEM_SCORE_WEIGHT_RECENCY * recencyScore(publishedAt, ITEM_SCORE_RECENCY_HALF_LIFE_HOURS);
+  const score =
+    ITEM_SCORE_WEIGHT_RELIABILITY * reliability +
+    ITEM_SCORE_WEIGHT_RECENCY * recencyScore(publishedAt, ITEM_SCORE_RECENCY_HALF_LIFE_HOURS);
 
   return normalizeNewsItemText({
     id: itemIdFromUrl(args.url),
@@ -280,10 +282,14 @@ async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): 
   return [];
 }
 
-async function fetchGdelt(country?: string, topics?: string[], limit = 20 /* overridden by caller */): Promise<NewsItem[]> {
+async function fetchGdelt(
+  country?: string,
+  topics?: string[],
+  limit = 20 /* overridden by caller */,
+): Promise<NewsItem[]> {
   const qParts: string[] = [];
   if (topics && topics.length > 0) {
-    qParts.push(`(${topics.map((t) => `\"${t}\"`).join(' OR ')})`);
+    qParts.push(`(${topics.map((t) => `"${t}"`).join(' OR ')})`);
   } else {
     qParts.push('(technology OR economy OR geopolitics OR ai OR crypto)');
   }
@@ -296,12 +302,17 @@ async function fetchGdelt(country?: string, topics?: string[], limit = 20 /* ove
     Math.min(PROVIDER_MAX_RECORDS, limit),
   )}&format=json&sort=datedesc`;
 
-  const json = await fetchJsonWithRetry<any>(url, { retries: PROVIDER_HTTP_RETRIES, timeoutMs: PROVIDER_HTTP_TIMEOUT_MS });
+  const json = await // biome-ignore lint/suspicious/noExplicitAny: external API response shape
+  fetchJsonWithRetry<any>(url, {
+    retries: PROVIDER_HTTP_RETRIES,
+    timeoutMs: PROVIDER_HTTP_TIMEOUT_MS,
+  });
   if (!json) {
     markProviderResult('gdelt', false, 'fetch_failed');
     return [];
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: GDELT API response rows
   const rows: any[] = Array.isArray(json?.articles) ? json.articles : [];
 
   const sourceTemplate: SourceEntry = {
@@ -355,12 +366,17 @@ async function fetchGuardian(topics?: string[], limit = 20): Promise<NewsItem[]>
     q,
   )}`;
 
-  const json = await fetchJsonWithRetry<any>(url, { retries: PROVIDER_HTTP_RETRIES, timeoutMs: PROVIDER_HTTP_TIMEOUT_MS });
+  const json = await // biome-ignore lint/suspicious/noExplicitAny: external API response shape
+  fetchJsonWithRetry<any>(url, {
+    retries: PROVIDER_HTTP_RETRIES,
+    timeoutMs: PROVIDER_HTTP_TIMEOUT_MS,
+  });
   if (!json) {
     markProviderResult('guardian', false, 'fetch_failed');
     return [];
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: Guardian API response rows
   const rows: any[] = Array.isArray(json?.response?.results) ? json.response.results : [];
 
   const mapped = rows

@@ -139,9 +139,7 @@ export type Config = typeof _config;
  */
 export const config: Readonly<Config> = new Proxy(_config, {
   set(_target, prop, _value) {
-    throw new TypeError(
-      `Cannot assign to config.${String(prop)} — use withTestConfig() for test overrides`,
-    );
+    throw new TypeError(`Cannot assign to config.${String(prop)} — use withTestConfig() for test overrides`);
   },
 });
 
@@ -150,10 +148,7 @@ export const config: Readonly<Config> = new Proxy(_config, {
  * Bypasses the Proxy guard and mutates the underlying config store directly.
  * Original values are restored even if the callback throws.
  */
-export async function withTestConfig<T>(
-  overrides: Partial<Config>,
-  fn: () => T | Promise<T>,
-): Promise<T> {
+export async function withTestConfig<T>(overrides: Partial<Config>, fn: () => T | Promise<T>): Promise<T> {
   const saved: Partial<Record<keyof Config, unknown>> = {};
   const keys = Object.keys(overrides) as Array<keyof Config>;
 

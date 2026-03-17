@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recordFeedQuality, getFeedQuality } from './feedQuality';
+import test from 'node:test';
+import { getFeedQuality, recordFeedQuality } from './feedQuality';
 
 test('getFeedQuality returns null for unknown workspace', () => {
   assert.equal(getFeedQuality('nonexistent-ws'), null);

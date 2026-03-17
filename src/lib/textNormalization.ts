@@ -1,4 +1,4 @@
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 
 const MOJIBAKE_PATTERN = /(Ã.|Â.|â.|ð.|�|[\u0080-\u009F])/;
 const CONTROL_CHAR_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;

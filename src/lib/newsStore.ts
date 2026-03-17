@@ -1,5 +1,5 @@
+import type { NewsItem } from '../types/news';
 import { getDbPool } from './db';
-import { NewsItem } from '../types/news';
 
 export async function persistNewsItems(items: NewsItem[]): Promise<{ stored: number }> {
   if (!items || items.length === 0) return { stored: 0 };
@@ -66,7 +66,7 @@ export async function fetchStoredNewsPage(input: {
   try {
     const pool = getDbPool();
     const where: string[] = ["source_id <> 'mock'", "title NOT ILIKE 'Mock headline %'"];
-    const params: any[] = [];
+    const params: unknown[] = [];
 
     if (input.country) {
       params.push(input.country.toUpperCase());
@@ -99,7 +99,7 @@ export async function fetchStoredNewsPage(input: {
 
     const res = await pool.query(sql, params);
     return (res.rows || [])
-      .map((r: any) => r.raw_json as NewsItem)
+      .map((r: { raw_json: NewsItem }) => r.raw_json)
       .filter((row) => row && row.source_id !== 'mock' && !/^Mock headline\s+\d+/i.test(String(row.title || '')));
   } catch (err) {
     console.warn('[newsStore] fetchStoredNewsPage database unavailable, returning empty', err);

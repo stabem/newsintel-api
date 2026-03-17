@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
@@ -24,12 +24,7 @@ const OAUTH_STATE_TTL_SEC = 600;
 async function storeState(state: string, entry: PendingState): Promise<void> {
   try {
     const redis = getRedis();
-    await redis.set(
-      `${OAUTH_STATE_PREFIX}${state}`,
-      JSON.stringify(entry),
-      'EX',
-      OAUTH_STATE_TTL_SEC,
-    );
+    await redis.set(`${OAUTH_STATE_PREFIX}${state}`, JSON.stringify(entry), 'EX', OAUTH_STATE_TTL_SEC);
     return;
   } catch {
     /* Redis unavailable — fall back to in-memory */
@@ -83,7 +78,12 @@ let tokenExchanger: TokenExchanger | null = null;
 let userInfoFetcher: UserInfoFetcher | null = null;
 
 function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function base64Url(input: Buffer) {
@@ -114,7 +114,7 @@ function getTokenExchanger(): TokenExchanger {
       });
     };
 
-    let res;
+    let res: Response;
 
     if (config.xOAuthClientSecret) {
       // Confidential client flow preferred by many OAuth providers (including X):
@@ -314,108 +314,100 @@ const oauthCallbackQuerySchema = {
 } as const;
 
 export async function oauthRoutes(app: FastifyInstance) {
-  app.post('/oauth/x/start', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } }, schema: oauthStartBodySchema }, async (request, reply) => {
-    if (!config.xOAuthClientId) return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
+  app.post(
+    '/oauth/x/start',
+    { config: { rateLimit: { max: 12, timeWindow: '1 minute' } }, schema: oauthStartBodySchema },
+    async (request, reply) => {
+      if (!config.xOAuthClientId) return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
 
-    const body = (request.body || {}) as { redirect_uri?: string; workspace_id?: string };
-    const redirectUri = (body.redirect_uri || config.xOAuthRedirectUri || '').trim();
-    const workspaceId = String(body.workspace_id || config.defaultWorkspaceId).trim().toLowerCase();
+      const body = (request.body || {}) as { redirect_uri?: string; workspace_id?: string };
+      const redirectUri = (body.redirect_uri || config.xOAuthRedirectUri || '').trim();
+      const workspaceId = String(body.workspace_id || config.defaultWorkspaceId)
+        .trim()
+        .toLowerCase();
 
-    if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
+      if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
 
-    // Validate redirect_uri against configured allowed value to prevent open redirect
-    if (config.xOAuthRedirectUri && redirectUri !== config.xOAuthRedirectUri) {
-      return reply.code(400).send({ success: false, error: 'redirect_uri_not_allowed' });
-    }
+      // Validate redirect_uri against configured allowed value to prevent open redirect
+      if (config.xOAuthRedirectUri && redirectUri !== config.xOAuthRedirectUri) {
+        return reply.code(400).send({ success: false, error: 'redirect_uri_not_allowed' });
+      }
 
-    purgeExpiredStates(config.oauthStateTtlSec * 1000);
+      purgeExpiredStates(config.oauthStateTtlSec * 1000);
 
-    const state = base64Url(randomBytes(24));
-    const codeVerifier = base64Url(randomBytes(64));
-    const codeChallenge = codeChallengeFromVerifier(codeVerifier);
+      const state = base64Url(randomBytes(24));
+      const codeVerifier = base64Url(randomBytes(64));
+      const codeChallenge = codeChallengeFromVerifier(codeVerifier);
 
-    await storeState(state, {
-      state,
-      codeVerifier,
-      redirectUri,
-      workspaceId,
-      createdAt: Date.now(),
-    });
-
-    const authUrl = new URL(config.xOAuthAuthorizeUrl);
-    authUrl.searchParams.set('response_type', 'code');
-    authUrl.searchParams.set('client_id', config.xOAuthClientId);
-    authUrl.searchParams.set('redirect_uri', redirectUri);
-    authUrl.searchParams.set('scope', config.xOAuthScopes.join(' '));
-    authUrl.searchParams.set('state', state);
-    authUrl.searchParams.set('code_challenge', codeChallenge);
-    authUrl.searchParams.set('code_challenge_method', 'S256');
-
-    return { success: true, provider: 'x', authorize_url: authUrl.toString(), state };
-  });
-
-  app.get('/oauth/x/callback', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, schema: oauthCallbackQuerySchema }, async (request, reply) => {
-    const query = (request.query || {}) as Record<string, string | undefined>;
-    const state = (query.state || '').trim();
-    const code = (query.code || '').trim();
-
-    if (!state) {
-      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing state parameter.'));
-    }
-
-    const pending = await consumeState(state);
-    if (!pending) {
-      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Invalid or already used OAuth state.'));
-    }
-
-    if (Date.now() - pending.createdAt > config.oauthStateTtlSec * 1000) {
-      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('OAuth state expired. Please try again.'));
-    }
-
-    if (!code) {
-      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing authorization code.'));
-    }
-
-    try {
-      const tokenData = await getTokenExchanger()({
-        code,
-        codeVerifier: pending.codeVerifier,
-        redirectUri: pending.redirectUri,
+      await storeState(state, {
+        state,
+        codeVerifier,
+        redirectUri,
+        workspaceId,
+        createdAt: Date.now(),
       });
 
-      if (!tokenData.access_token) throw new Error('token_exchange_missing_access_token');
+      const authUrl = new URL(config.xOAuthAuthorizeUrl);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('client_id', config.xOAuthClientId);
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('scope', config.xOAuthScopes.join(' '));
+      authUrl.searchParams.set('state', state);
+      authUrl.searchParams.set('code_challenge', codeChallenge);
+      authUrl.searchParams.set('code_challenge_method', 'S256');
 
-      const me = await getUserInfoFetcher()({ accessToken: tokenData.access_token });
-      const userKey = userKeyFromXIdentity(me.id, pending.workspaceId);
+      return { success: true, provider: 'x', authorize_url: authUrl.toString(), state };
+    },
+  );
 
-      const now = Date.now();
-      const expiresAt = tokenData.expires_in ? new Date(now + tokenData.expires_in * 1000) : null;
-      const refreshExpiresAt = tokenData.refresh_token_expires_in
-        ? new Date(now + tokenData.refresh_token_expires_in * 1000)
-        : null;
+  app.get(
+    '/oauth/x/callback',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, schema: oauthCallbackQuerySchema },
+    async (request, reply) => {
+      const query = (request.query || {}) as Record<string, string | undefined>;
+      const state = (query.state || '').trim();
+      const code = (query.code || '').trim();
 
-      await upsertXOAuthTokens({
-        userKey,
-        accessToken: tokenData.access_token,
-        refreshToken: tokenData.refresh_token,
-        tokenType: tokenData.token_type,
-        scope: tokenData.scope,
-        expiresAt,
-        refreshExpiresAt,
-      });
+      if (!state) {
+        return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing state parameter.'));
+      }
 
-      const created = await provisionDynamicApiKeyForIdentity({
-        workspaceId: pending.workspaceId,
-        userKey,
-        name: me.username ? `selfserve-x-${me.username}` : 'selfserve-x',
-      });
+      const pending = await consumeState(state);
+      if (!pending) {
+        return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Invalid or already used OAuth state.'));
+      }
 
-      // Backward-compatible mapping: runtime routes often derive userKey from the presented bearer.
-      // Keep token available for both identity-based and bearer-derived user keys.
-      const bearerDerivedUserKey = userKeyFromAuth(created.key, pending.workspaceId);
-      if (bearerDerivedUserKey !== userKey) {
+      if (Date.now() - pending.createdAt > config.oauthStateTtlSec * 1000) {
+        return reply
+          .code(400)
+          .type('text/html; charset=utf-8')
+          .send(errorPage('OAuth state expired. Please try again.'));
+      }
+
+      if (!code) {
+        return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing authorization code.'));
+      }
+
+      try {
+        const tokenData = await getTokenExchanger()({
+          code,
+          codeVerifier: pending.codeVerifier,
+          redirectUri: pending.redirectUri,
+        });
+
+        if (!tokenData.access_token) throw new Error('token_exchange_missing_access_token');
+
+        const me = await getUserInfoFetcher()({ accessToken: tokenData.access_token });
+        const userKey = userKeyFromXIdentity(me.id, pending.workspaceId);
+
+        const now = Date.now();
+        const expiresAt = tokenData.expires_in ? new Date(now + tokenData.expires_in * 1000) : null;
+        const refreshExpiresAt = tokenData.refresh_token_expires_in
+          ? new Date(now + tokenData.refresh_token_expires_in * 1000)
+          : null;
+
         await upsertXOAuthTokens({
-          userKey: bearerDerivedUserKey,
+          userKey,
           accessToken: tokenData.access_token,
           refreshToken: tokenData.refresh_token,
           tokenType: tokenData.token_type,
@@ -423,30 +415,57 @@ export async function oauthRoutes(app: FastifyInstance) {
           expiresAt,
           refreshExpiresAt,
         });
-      }
 
-      // Fire-and-forget: sync following list for both userKey variants
-      const keysToSync = [userKey];
-      if (bearerDerivedUserKey !== userKey) keysToSync.push(bearerDerivedUserKey);
-
-      for (const syncKey of keysToSync) {
-        syncProfile(syncKey, { mode: 'x-api' }).catch((err) => {
-          request.log.warn({ code: 'auto_sync_failed', userKey: syncKey, error: String(err?.message) }, 'auto_sync_failed');
+        const created = await provisionDynamicApiKeyForIdentity({
+          workspaceId: pending.workspaceId,
+          userKey,
+          name: me.username ? `selfserve-x-${me.username}` : 'selfserve-x',
         });
-      }
 
-      return reply.type('text/html; charset=utf-8').send(
-        successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),
-      );
-    } catch (error: any) {
-      request.log.error(
-        {
-          code: 'x_oauth_callback_failed',
-          reason: String(error?.message || 'unknown_error').slice(0, 140),
-        },
-        'x_oauth_callback_failed',
-      );
-      return reply.code(502).type('text/html; charset=utf-8').send(errorPage('Could not complete X authorization. Please retry.'));
-    }
-  });
+        // Backward-compatible mapping: runtime routes often derive userKey from the presented bearer.
+        // Keep token available for both identity-based and bearer-derived user keys.
+        const bearerDerivedUserKey = userKeyFromAuth(created.key, pending.workspaceId);
+        if (bearerDerivedUserKey !== userKey) {
+          await upsertXOAuthTokens({
+            userKey: bearerDerivedUserKey,
+            accessToken: tokenData.access_token,
+            refreshToken: tokenData.refresh_token,
+            tokenType: tokenData.token_type,
+            scope: tokenData.scope,
+            expiresAt,
+            refreshExpiresAt,
+          });
+        }
+
+        // Fire-and-forget: sync following list for both userKey variants
+        const keysToSync = [userKey];
+        if (bearerDerivedUserKey !== userKey) keysToSync.push(bearerDerivedUserKey);
+
+        for (const syncKey of keysToSync) {
+          syncProfile(syncKey, { mode: 'x-api' }).catch((err) => {
+            request.log.warn(
+              { code: 'auto_sync_failed', userKey: syncKey, error: String(err?.message) },
+              'auto_sync_failed',
+            );
+          });
+        }
+
+        return reply
+          .type('text/html; charset=utf-8')
+          .send(successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }));
+      } catch (error: unknown) {
+        request.log.error(
+          {
+            code: 'x_oauth_callback_failed',
+            reason: String(error instanceof Error ? error.message : 'unknown_error').slice(0, 140),
+          },
+          'x_oauth_callback_failed',
+        );
+        return reply
+          .code(502)
+          .type('text/html; charset=utf-8')
+          .send(errorPage('Could not complete X authorization. Please retry.'));
+      }
+    },
+  );
 }

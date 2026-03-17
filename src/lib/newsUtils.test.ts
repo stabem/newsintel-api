@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NewsItem } from '../types/news';
+import test from 'node:test';
+import type { NewsItem } from '../types/news';
 import { dedupNewsItems, stableSortByRelevance } from './newsUtils';
 
 function makeItem(overrides: Partial<NewsItem>): NewsItem {

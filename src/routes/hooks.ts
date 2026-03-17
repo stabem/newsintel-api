@@ -1,9 +1,9 @@
-import { FastifyInstance } from 'fastify';
-import { bearerAuth } from '../lib/auth';
+import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
+import { bearerAuth } from '../lib/auth';
+import { incSyncFailures } from '../lib/metrics';
 import { createProfileSyncJob, markProfileSyncJobQueued } from '../lib/profileSyncJobs';
 import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
-import { incSyncFailures } from '../lib/metrics';
 
 const triggerSyncSchema = {
   body: {
@@ -28,10 +28,7 @@ const triggerSyncSchema = {
         job_id: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         status: { type: 'string', enum: ['queued'] },
         note: {
-          anyOf: [
-            { type: 'string', enum: ['queue_disabled_test_mode', 'queue_unavailable'] },
-            { type: 'null' },
-          ],
+          anyOf: [{ type: 'string', enum: ['queue_disabled_test_mode', 'queue_unavailable'] }, { type: 'null' }],
         },
       },
     },

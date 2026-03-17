@@ -43,9 +43,9 @@ function markDegraded(operation: string, err: unknown) {
   _lastDegradedAt = new Date().toISOString();
   console.warn(
     `[dynamicApiKeys] DEGRADED AUTH: "${operation}" fell back to in-memory store. ` +
-    `DB error: ${(err as Error)?.message ?? 'unknown'}. ` +
-    `In-memory keys count: ${inMemoryKeys.size}. ` +
-    `Timestamp: ${_lastDegradedAt}`,
+      `DB error: ${(err as Error)?.message ?? 'unknown'}. ` +
+      `In-memory keys count: ${inMemoryKeys.size}. ` +
+      `Timestamp: ${_lastDegradedAt}`,
   );
 }
 
@@ -236,7 +236,11 @@ export async function revokeDynamicApiKey(input: { id: string; workspaceId: stri
   return null;
 }
 
-export async function provisionDynamicApiKeyForIdentity(input: { workspaceId: string; userKey: string; name?: string }) {
+export async function provisionDynamicApiKeyForIdentity(input: {
+  workspaceId: string;
+  userKey: string;
+  name?: string;
+}) {
   // Keep previously issued active keys valid to preserve long-lived browser sessions.
   // Explicit revocation remains available via /keys/:id/revoke.
   const created = await createDynamicApiKey(input);

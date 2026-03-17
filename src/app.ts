@@ -1,22 +1,22 @@
-import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import Fastify from 'fastify';
 import { config } from './config';
-import { healthzRoutes } from './routes/healthz';
-import { profileRoutes } from './routes/profile';
 import { briefingRoutes } from './routes/briefing';
-import { sourceRoutes } from './routes/sources';
+import { docsRoutes } from './routes/docs';
+import { healthzRoutes } from './routes/healthz';
+import { hooksRoutes } from './routes/hooks';
+import { keyRoutes } from './routes/keys';
+import { legalRoutes } from './routes/legal';
+import { metricsRoutes } from './routes/metrics';
 import { newsRoutes } from './routes/news';
+import { oauthRoutes } from './routes/oauth';
 import { openapiRoutes } from './routes/openapi';
 import { opsRoutes } from './routes/ops';
-import { oauthRoutes } from './routes/oauth';
-import { hooksRoutes } from './routes/hooks';
-import { metricsRoutes } from './routes/metrics';
-import { keyRoutes } from './routes/keys';
 import { portalRoutes } from './routes/portal';
-import { legalRoutes } from './routes/legal';
-import { docsRoutes } from './routes/docs';
+import { profileRoutes } from './routes/profile';
+import { sourceRoutes } from './routes/sources';
 
 function sanitizeUrlForLogs(inputUrl: string) {
   try {
@@ -93,22 +93,11 @@ export function buildApp() {
   app.register(keyRoutes, { prefix: '/v1' });
 
   // Backward-compatible aliases: old unprefixed paths redirect to /v1/*
-  const legacyApiPrefixes = [
-    '/profile',
-    '/briefing',
-    '/sources',
-    '/news',
-    '/ops',
-    '/hooks',
-    '/metrics',
-    '/keys',
-  ];
+  const legacyApiPrefixes = ['/profile', '/briefing', '/sources', '/news', '/ops', '/hooks', '/metrics', '/keys'];
 
   app.addHook('onRequest', async (request, reply) => {
     const url = request.url;
-    const matched = legacyApiPrefixes.find(
-      (p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`),
-    );
+    const matched = legacyApiPrefixes.find((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
     if (matched) {
       const newUrl = `/v1${url}`;
       return reply.redirect(newUrl);

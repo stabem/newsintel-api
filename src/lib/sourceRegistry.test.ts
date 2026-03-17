@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSourceRegistry, SourceEntry } from './sourceRegistry';
+import test from 'node:test';
+import { loadSourceRegistry } from './sourceRegistry';
 
 test('loadSourceRegistry returns an array of sources', async () => {
   const sources = await loadSourceRegistry();

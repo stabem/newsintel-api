@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 
 type EndpointDoc = {
   method: 'GET' | 'POST' | 'DELETE';
@@ -35,8 +35,7 @@ const endpointDocs: EndpointDoc[] = [
     purpose: 'Main ranked feed endpoint (supports pagination + language filters).',
     query: ['limit:number', 'page:number', 'lang:string csv', 'country:string', 'topics:string csv'],
     response: ['success:boolean', 'count:number', 'quality:object', 'items:NewsItem[]'],
-    sample:
-      `curl -s -H "Authorization: Bearer <API_KEY>" \\
+    sample: `curl -s -H "Authorization: Bearer <API_KEY>" \\
   "http://localhost:8090/v1/news/search?limit=24&page=1&lang=pt,en"`,
   },
   {
@@ -46,8 +45,7 @@ const endpointDocs: EndpointDoc[] = [
     purpose: 'Generates briefing payload or digest for end-user and agent usage.',
     query: ['format: json|digest', 'for_agent:1', 'country', 'topics', 'bias', 'since_hours', 'limit'],
     response: ['success:boolean', 'status:string', 'sections:object', 'digest_markdown?:string'],
-    sample:
-      `curl -s -H "Authorization: Bearer <API_KEY>" \\
+    sample: `curl -s -H "Authorization: Bearer <API_KEY>" \\
   "http://localhost:8090/v1/briefing?format=digest&country=BR"`,
   },
   {
@@ -65,8 +63,7 @@ const endpointDocs: EndpointDoc[] = [
     purpose: 'Triggers profile sync from manual/x-browser/x-api modes.',
     body: ['mode: manual|x-browser|x-api', 'free_text?: string', 'x_username?: string'],
     response: ['success:boolean', 'sync_job_id:string', 'status:string'],
-    sample:
-      `curl -s -X POST -H "Authorization: Bearer <API_KEY>" -H "content-type: application/json" \\
+    sample: `curl -s -X POST -H "Authorization: Bearer <API_KEY>" -H "content-type: application/json" \\
   -d '{"mode":"manual","free_text":"crypto macro AI"}' http://localhost:8090/v1/profile/sync`,
   },
   {
@@ -84,8 +81,7 @@ const endpointDocs: EndpointDoc[] = [
     purpose: 'Starts X OAuth PKCE flow for self-serve onboarding.',
     body: ['redirect_uri:string', 'workspace_id?:string'],
     response: ['success:boolean', 'authorize_url:string'],
-    sample:
-      `curl -s -X POST -H "content-type: application/json" \\
+    sample: `curl -s -X POST -H "content-type: application/json" \\
   -d '{"redirect_uri":"http://localhost:8090/oauth/x/callback"}' http://localhost:8090/oauth/x/start`,
   },
   {

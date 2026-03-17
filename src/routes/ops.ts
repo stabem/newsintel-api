@@ -1,11 +1,11 @@
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { config } from '../config';
+import { getBoss } from '../jobs/queue';
 import { bearerAuth } from '../lib/auth';
 import { getRedis } from '../lib/cache';
-import { config } from '../config';
 import { getDbPool } from '../lib/db';
-import { getBoss } from '../jobs/queue';
-import { getProviderMetrics } from '../lib/providerMetrics';
 import { getFeedQuality } from '../lib/feedQuality';
+import { getProviderMetrics } from '../lib/providerMetrics';
 import { workspaceIdFromHeaders } from '../lib/userKey';
 
 async function opsAdminAuth(request: FastifyRequest, reply: FastifyReply) {

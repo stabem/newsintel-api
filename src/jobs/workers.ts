@@ -1,11 +1,11 @@
-import { getBoss } from './queue';
+import { incSyncFailures } from '../lib/metrics';
 import {
   markProfileSyncJobCompleted,
   markProfileSyncJobFailed,
   markProfileSyncJobRunning,
 } from '../lib/profileSyncJobs';
 import { syncProfile } from '../services/profileProvider';
-import { incSyncFailures } from '../lib/metrics';
+import { getBoss } from './queue';
 
 let started = false;
 
@@ -19,6 +19,7 @@ export async function startQueueWorkers() {
 
     await boss.createQueue('profile.sync');
 
+    // biome-ignore lint/suspicious/noExplicitAny: pg-boss job type is generic
     await boss.work('profile.sync', async (job: any) => {
       const data = (job?.data || {}) as {
         userKey?: string;

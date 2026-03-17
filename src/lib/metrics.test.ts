@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { metricsToPrometheusText, resetMetricsForTests, incBriefingGenerated } from './metrics';
+import test from 'node:test';
+import { incBriefingGenerated, metricsToPrometheusText, resetMetricsForTests } from './metrics';
 
 test('metrics workspace label cardinality is bounded with overflow bucket', () => {
   resetMetricsForTests();

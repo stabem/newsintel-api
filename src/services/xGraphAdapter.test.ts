@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MockXGraphAdapter, XFollowingPage, XFollowUser } from './xGraphAdapter';
+import test from 'node:test';
+import { MockXGraphAdapter, type XFollowingPage, type XFollowUser } from './xGraphAdapter';
 
 function makeUser(id: string, username?: string): XFollowUser {
   return { id, username, name: username || `User ${id}` };
@@ -59,9 +59,7 @@ test('MockXGraphAdapter respects limit parameter', async () => {
 });
 
 test('MockXGraphAdapter limit=1 returns single user', async () => {
-  const pages: XFollowingPage[] = [
-    { users: [makeUser('1'), makeUser('2')], nextCursor: null },
-  ];
+  const pages: XFollowingPage[] = [{ users: [makeUser('1'), makeUser('2')], nextCursor: null }];
 
   const adapter = new MockXGraphAdapter(pages);
   const result = await adapter.listFollowing('any-user', { limit: 1 });

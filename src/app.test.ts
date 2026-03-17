@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import vm from 'node:vm';
 import { buildApp } from './app';
 import { withTestConfig } from './config';
@@ -186,7 +186,11 @@ test('workspace-scoped API key works only for its configured workspace', async (
 });
 
 test('dynamic key provisioning authenticates and listing never exposes plaintext', async () => {
-  const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'ci-key' } }, VALID_TOKEN, 'ws-dyn-1');
+  const created = await request(
+    { method: 'POST', url: '/v1/keys', payload: { name: 'ci-key' } },
+    VALID_TOKEN,
+    'ws-dyn-1',
+  );
   assert.equal(created.statusCode, 201);
   assert.equal(created.json().success, true);
   assert.equal(typeof created.json().key, 'string');
@@ -209,7 +213,11 @@ test('dynamic key provisioning authenticates and listing never exposes plaintext
 });
 
 test('dynamic key revoked or invalid token is rejected by bearer auth', async () => {
-  const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'revoke-me' } }, VALID_TOKEN, 'ws-dyn-2');
+  const created = await request(
+    { method: 'POST', url: '/v1/keys', payload: { name: 'revoke-me' } },
+    VALID_TOKEN,
+    'ws-dyn-2',
+  );
   assert.equal(created.statusCode, 201);
 
   const dynamicKey = created.json().key as string;
@@ -226,7 +234,11 @@ test('dynamic key revoked or invalid token is rejected by bearer auth', async ()
   assert.equal(afterRevoke.statusCode, 401);
   assert.equal(afterRevoke.json().error.code, 'unauthorized');
 
-  const invalidDyn = await request({ method: 'GET', url: '/v1/profile' }, 'ni_live_deadbeefdeadbeef_invalidsecret', 'ws-dyn-2');
+  const invalidDyn = await request(
+    { method: 'GET', url: '/v1/profile' },
+    'ni_live_deadbeefdeadbeef_invalidsecret',
+    'ws-dyn-2',
+  );
   assert.equal(invalidDyn.statusCode, 401);
 });
 
@@ -349,10 +361,7 @@ test('GET /profile/sync returns recent jobs list (with limit)', async () => {
 });
 
 test('GET /profile/sync/:syncJobId returns job details and 404 for unknown ids', async () => {
-  const create = await request(
-    { method: 'POST', url: '/v1/profile/sync', payload: { mode: 'manual' } },
-    VALID_TOKEN,
-  );
+  const create = await request({ method: 'POST', url: '/v1/profile/sync', payload: { mode: 'manual' } }, VALID_TOKEN);
 
   const syncJobId = create.json().sync_job_id as string;
   const found = await request({ method: 'GET', url: `/v1/profile/sync/${syncJobId}` }, VALID_TOKEN);
@@ -373,11 +382,7 @@ test('profile sync job enforces workspace isolation (forbidden across workspaces
   assert.equal(created.statusCode, 200);
   const syncJobId = created.json().sync_job_id as string;
 
-  const forbidden = await request(
-    { method: 'GET', url: `/v1/profile/sync/${syncJobId}` },
-    VALID_TOKEN,
-    'workspace-b',
-  );
+  const forbidden = await request({ method: 'GET', url: `/v1/profile/sync/${syncJobId}` }, VALID_TOKEN, 'workspace-b');
 
   assert.equal(forbidden.statusCode, 403);
   assert.equal(forbidden.json().error, 'forbidden_job_scope');
@@ -414,7 +419,7 @@ test('GET /news/search respects limit bounds and returns deterministic fallback 
   assert.ok(low.json().pagination, 'response must include pagination envelope');
   assert.equal(typeof low.json().pagination.has_more, 'boolean');
   const firstLow = low.json().items[0] as Record<string, unknown>;
-  assert.equal(Object.prototype.hasOwnProperty.call(firstLow, 'image_url'), true);
+  assert.equal(Object.hasOwn(firstLow, 'image_url'), true);
   assert.ok(firstLow.image_url === null || typeof firstLow.image_url === 'string');
   assert.equal(typeof firstLow.title, 'string');
   // Ensure no debug/internal fields leak through
@@ -451,7 +456,7 @@ test('GET /briefing returns digest payload and supports for_agent mode', async (
 
   const firstBriefingItem = digestBody.sections?.world?.[0] as Record<string, unknown> | undefined;
   if (firstBriefingItem) {
-    assert.equal(Object.prototype.hasOwnProperty.call(firstBriefingItem, 'image_url'), true);
+    assert.equal(Object.hasOwn(firstBriefingItem, 'image_url'), true);
     assert.ok(firstBriefingItem.image_url === null || typeof firstBriefingItem.image_url === 'string');
     assert.equal(firstBriefingItem.thumbnail_url, firstBriefingItem.image_url);
     assert.equal(typeof firstBriefingItem.focus_score, 'number');
@@ -477,28 +482,25 @@ test('GET /briefing/agent returns contract-ready digest', async () => {
 });
 
 test('GET /briefing returns explicit strict diversity note when gate fails', async () => {
-  await withTestConfig(
-    { briefingBiasStrict: true, briefingBiasTargets: ['left', 'center', 'right'] },
-    async () => {
-      const apiRes = await request({ method: 'GET', url: '/v1/briefing?limit=6' }, VALID_TOKEN);
-      assert.equal(apiRes.statusCode, 200);
-      const apiBody = apiRes.json();
-      assert.equal(apiBody.status, 'degraded');
-      assert.equal(apiBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
-      assert.equal(typeof apiBody.meta?.note, 'string');
-      assert.equal(apiBody.meta?.gates?.bias_diversity?.strict_mode, true);
-      assert.equal(apiBody.meta?.gates?.bias_diversity?.passed, false);
+  await withTestConfig({ briefingBiasStrict: true, briefingBiasTargets: ['left', 'center', 'right'] }, async () => {
+    const apiRes = await request({ method: 'GET', url: '/v1/briefing?limit=6' }, VALID_TOKEN);
+    assert.equal(apiRes.statusCode, 200);
+    const apiBody = apiRes.json();
+    assert.equal(apiBody.status, 'degraded');
+    assert.equal(apiBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
+    assert.equal(typeof apiBody.meta?.note, 'string');
+    assert.equal(apiBody.meta?.gates?.bias_diversity?.strict_mode, true);
+    assert.equal(apiBody.meta?.gates?.bias_diversity?.passed, false);
 
-      const agentRes = await request({ method: 'GET', url: '/v1/briefing/agent?limit=6' }, VALID_TOKEN);
-      assert.equal(agentRes.statusCode, 200);
-      const agentBody = agentRes.json();
-      assert.equal(agentBody.status, 'degraded');
-      assert.equal(agentBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
-      assert.equal(typeof agentBody.meta?.note, 'string');
-      assert.equal(agentBody.meta?.gates?.bias_diversity?.strict_mode, true);
-      assert.equal(agentBody.meta?.gates?.bias_diversity?.passed, false);
-    },
-  );
+    const agentRes = await request({ method: 'GET', url: '/v1/briefing/agent?limit=6' }, VALID_TOKEN);
+    assert.equal(agentRes.statusCode, 200);
+    const agentBody = agentRes.json();
+    assert.equal(agentBody.status, 'degraded');
+    assert.equal(agentBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
+    assert.equal(typeof agentBody.meta?.note, 'string');
+    assert.equal(agentBody.meta?.gates?.bias_diversity?.strict_mode, true);
+    assert.equal(agentBody.meta?.gates?.bias_diversity?.passed, false);
+  });
 });
 
 test('POST /briefing/feedback validates schema and enforces response contract', async () => {

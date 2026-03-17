@@ -29,11 +29,7 @@ function getInMemory(syncJobId: string) {
   return inMemoryJobs.get(syncJobId) || null;
 }
 
-export async function createProfileSyncJob(input: {
-  userKey: string;
-  mode: string;
-  xUsername?: string;
-}) {
+export async function createProfileSyncJob(input: { userKey: string; mode: string; xUsername?: string }) {
   const id = randomUUID();
   const now = nowIso();
 

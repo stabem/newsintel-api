@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markProviderResult, getProviderMetrics } from './providerMetrics';
+import test from 'node:test';
+import { getProviderMetrics, markProviderResult } from './providerMetrics';
 
 test('markProviderResult tracks success counts', () => {
   markProviderResult('test-provider-ok', true);

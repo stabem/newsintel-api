@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { createDynamicApiKey, listDynamicApiKeys, revokeDynamicApiKey } from '../lib/dynamicApiKeys';
 import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
@@ -57,10 +57,14 @@ export async function keyRoutes(app: FastifyInstance) {
     const params = request.params as { id?: string };
 
     const id = String(params.id || '').trim();
-    if (!id) return reply.code(400).send({ success: false, error: { code: 'invalid_key_id', message: 'Key ID is required' } });
+    if (!id)
+      return reply.code(400).send({ success: false, error: { code: 'invalid_key_id', message: 'Key ID is required' } });
 
     const revoked = await revokeDynamicApiKey({ id, workspaceId });
-    if (!revoked) return reply.code(404).send({ success: false, error: { code: 'key_not_found', message: 'Key not found or already revoked' } });
+    if (!revoked)
+      return reply
+        .code(404)
+        .send({ success: false, error: { code: 'key_not_found', message: 'Key not found or already revoked' } });
 
     return { success: true, key: revoked };
   }

@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 
 function page(title: string, body: string) {
   return `<!doctype html>
@@ -48,7 +48,7 @@ const termsHtml = page(
   <p>We may suspend or revoke access for misuse, abuse, or policy violations.</p>
   <h2>Contact</h2>
   <p>Website: <a href="https://newsintelapi.com">https://newsintelapi.com</a><br/>Docs: <a href="https://newsintelapi.com/docs">https://newsintelapi.com/docs</a></p>
-`
+`,
 );
 
 const privacyHtml = page(
@@ -75,7 +75,7 @@ const privacyHtml = page(
   <p>You may revoke API keys and disconnect third-party access. Contact us for data-related requests.</p>
   <h2>Contact</h2>
   <p>Website: <a href="https://newsintelapi.com">https://newsintelapi.com</a><br/>Docs: <a href="https://newsintelapi.com/docs">https://newsintelapi.com/docs</a></p>
-`
+`,
 );
 
 export async function legalRoutes(app: FastifyInstance) {
