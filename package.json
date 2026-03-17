@@ -40,6 +40,16 @@
   "engines": {
     "node": ">=22"
   },
+  "files": [
+    "dist",
+    "src/config",
+    "migrations",
+    "public",
+    "scripts",
+    "docker-entrypoint.sh",
+    "Dockerfile",
+    "docker-compose.yml"
+  ],
   "private": false,
   "type": "commonjs",
   "dependencies": {

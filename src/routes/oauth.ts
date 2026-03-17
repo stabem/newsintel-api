@@ -323,6 +323,11 @@ export async function oauthRoutes(app: FastifyInstance) {
 
     if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
 
+    // Validate redirect_uri against configured allowed value to prevent open redirect
+    if (config.xOAuthRedirectUri && redirectUri !== config.xOAuthRedirectUri) {
+      return reply.code(400).send({ success: false, error: 'redirect_uri_not_allowed' });
+    }
+
     purgeExpiredStates(config.oauthStateTtlSec * 1000);
 
     const state = base64Url(randomBytes(24));

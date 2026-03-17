@@ -15,3 +15,6 @@ coverage
 .vscode
 .idea
 *.log
+**/*.test.ts
+**/.DS_Store
+biome.json

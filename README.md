@@ -151,6 +151,9 @@ Based on `.env.example`:
 | `BRIEFING_SOURCE_MIN_RELIABILITY` | No | `0.7` | Source-quality gate threshold for briefing items (`reliability_score >= threshold`) |
 | `BRIEFING_BIAS_TARGETS` | No | `left,center,right` | Target bias labels required by diversity gate |
 | `BRIEFING_BIAS_STRICT` | No | `false` | If `true`, briefing returns degraded payload with explicit note when diversity targets are unmet |
+| `IMAGE_ENRICHMENT_TIMEOUT_MS` | No | `1200` | Timeout for og:image scraping per article |
+| `IMAGE_ENRICHMENT_MAX_ITEMS_PER_RESPONSE` | No | `24` | Max articles to enrich per response |
+| `IMAGE_ENRICHMENT_CACHE_TTL_SEC` | No | `900` | Cache TTL for enrichment results |
 | `CORS_ORIGIN` | Recommended | _(empty = deny cross-origin)_ | Allowed CORS origin (e.g. `https://app.example.com`). If unset, cross-origin requests are blocked |
 | `RATE_LIMIT_MAX` | No | `120` | Max requests in rate-limit window |
 | `RATE_LIMIT_WINDOW_SEC` | No | `60` | Rate-limit window in seconds |
@@ -454,10 +457,9 @@ npm run lint:fix
 npm run format
 ```
 
-## VPS + Tunnel runbook
+## Deployment
 
-Deploy operacional para VPS com Cloudflare Tunnel e domínio customizado:
-- [`docs/RUNBOOK_VPS_TUNNEL.md`](./docs/RUNBOOK_VPS_TUNNEL.md)
+For VPS deployment with Cloudflare Tunnel, see the example workflow in `.github/workflows/deploy.yml` and the container hardening section above.
 
 ## Troubleshooting
 
@@ -521,7 +523,4 @@ This project integrates with third-party services (X/Twitter, GDELT, Guardian, N
 - `news_items` persistence is write-through/best-effort and not yet optimized for bulk inserts.
 - API pagination and richer query semantics are limited in current routes.
 
-## QA Guardian Smoke Marker
-
-- Added on 2026-03-09 to verify Claude QA workflow execution after bootstrap merge.
 

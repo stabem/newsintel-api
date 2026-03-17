@@ -12,9 +12,9 @@ Make `newsintel-api` easy to adopt, easy to contribute, and reliable for communi
 
 ## Milestone 2 — Contributor Experience
 - [ ] Add `good first issue` tasks
-- [ ] Add architecture diagram (`docs/architecture.md`)
+- [x] Add architecture diagram (`docs/architecture.md`)
 - [ ] Add local dev troubleshooting matrix
-- [ ] Add release notes/changelog policy
+- [x] Add release notes/changelog policy (`docs/RELEASE_POLICY.md`)
 
 ## Milestone 3 — API Contract Quality
 - [ ] Add Fastify schemas on all routes

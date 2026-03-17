@@ -18,7 +18,7 @@ const endpointDocs: EndpointDoc[] = [
     auth: 'None',
     purpose: 'Liveness check for service process availability.',
     response: ['success:boolean', 'data.status:string'],
-    sample: `curl -s https://newsintelapi.com/healthz`,
+    sample: `curl -s http://localhost:8090/healthz`,
   },
   {
     method: 'GET',
@@ -26,7 +26,7 @@ const endpointDocs: EndpointDoc[] = [
     auth: 'None',
     purpose: 'Readiness check for db/redis/queue dependencies.',
     response: ['success:boolean', 'data.ready:boolean'],
-    sample: `curl -s https://newsintelapi.com/readyz`,
+    sample: `curl -s http://localhost:8090/readyz`,
   },
   {
     method: 'GET',
@@ -37,7 +37,7 @@ const endpointDocs: EndpointDoc[] = [
     response: ['success:boolean', 'count:number', 'quality:object', 'items:NewsItem[]'],
     sample:
       `curl -s -H "Authorization: Bearer <API_KEY>" \\
-  "https://newsintelapi.com/v1/news/search?limit=24&page=1&lang=pt,en"`,
+  "http://localhost:8090/v1/news/search?limit=24&page=1&lang=pt,en"`,
   },
   {
     method: 'GET',
@@ -48,7 +48,7 @@ const endpointDocs: EndpointDoc[] = [
     response: ['success:boolean', 'status:string', 'sections:object', 'digest_markdown?:string'],
     sample:
       `curl -s -H "Authorization: Bearer <API_KEY>" \\
-  "https://newsintelapi.com/v1/briefing?format=digest&country=BR"`,
+  "http://localhost:8090/v1/briefing?format=digest&country=BR"`,
   },
   {
     method: 'GET',
@@ -56,7 +56,7 @@ const endpointDocs: EndpointDoc[] = [
     auth: 'Bearer API key',
     purpose: 'Agent-optimized contract payload for automated workflows.',
     response: ['success:boolean', 'agent_contract:object', 'sections:object'],
-    sample: `curl -s -H "Authorization: Bearer <API_KEY>" "https://newsintelapi.com/v1/briefing/agent"`,
+    sample: `curl -s -H "Authorization: Bearer <API_KEY>" "http://localhost:8090/v1/briefing/agent"`,
   },
   {
     method: 'POST',
@@ -67,7 +67,7 @@ const endpointDocs: EndpointDoc[] = [
     response: ['success:boolean', 'sync_job_id:string', 'status:string'],
     sample:
       `curl -s -X POST -H "Authorization: Bearer <API_KEY>" -H "content-type: application/json" \\
-  -d '{"mode":"manual","free_text":"crypto macro AI"}' https://newsintelapi.com/v1/profile/sync`,
+  -d '{"mode":"manual","free_text":"crypto macro AI"}' http://localhost:8090/v1/profile/sync`,
   },
   {
     method: 'GET',
@@ -75,7 +75,7 @@ const endpointDocs: EndpointDoc[] = [
     auth: 'Bearer API key',
     purpose: 'Lists source registry used in ranking and ingestion.',
     response: ['success:boolean', 'count:number', 'sources:Source[]'],
-    sample: `curl -s -H "Authorization: Bearer <API_KEY>" https://newsintelapi.com/v1/sources`,
+    sample: `curl -s -H "Authorization: Bearer <API_KEY>" http://localhost:8090/v1/sources`,
   },
   {
     method: 'POST',
@@ -86,7 +86,7 @@ const endpointDocs: EndpointDoc[] = [
     response: ['success:boolean', 'authorize_url:string'],
     sample:
       `curl -s -X POST -H "content-type: application/json" \\
-  -d '{"redirect_uri":"https://newsintelapi.com/oauth/x/callback"}' https://newsintelapi.com/oauth/x/start`,
+  -d '{"redirect_uri":"http://localhost:8090/oauth/x/callback"}' http://localhost:8090/oauth/x/start`,
   },
   {
     method: 'GET',
@@ -94,7 +94,7 @@ const endpointDocs: EndpointDoc[] = [
     auth: 'None',
     purpose: 'Machine-readable OpenAPI schema reference.',
     response: ['openapi:string', 'paths:object', 'components:object'],
-    sample: `curl -s https://newsintelapi.com/openapi.json`,
+    sample: `curl -s http://localhost:8090/openapi.json`,
   },
 ];
 
