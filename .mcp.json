@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "newsintel": {
+      "command": "node",
+      "args": ["integrations/newsintel-mcp/server.mjs"],
+      "env": {
+        "NEWSINTEL_API_BASE": "https://newsintelapi.com"
+      }
+    }
+  }
+}
