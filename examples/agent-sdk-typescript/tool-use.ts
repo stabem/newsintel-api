@@ -195,5 +195,5 @@ async function run(userPrompt: string) {
 
 // ── Main ────────────────────────────────────────────────────────────
 
-const prompt = process.argv.slice(2).join(' ') || 'Get me a tech news briefing in Portuguese, then show my profile.';
+const prompt = process.argv.slice(2).join(' ') || 'Check my profile first, then get a personalized news briefing based on my topics and languages.';
 run(prompt).catch(console.error);

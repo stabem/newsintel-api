@@ -178,8 +178,8 @@ User request: ${task}`,
 
 const task =
   process.argv.slice(2).join(' ') ||
-  'First sync my profile with interests in AI, startups, and crypto. ' +
-  'Then fetch the latest tech news in Portuguese and English, ' +
-  'and give me a 3-bullet executive summary.';
+  'Check my profile to see my topics and preferred languages, ' +
+  'then fetch a personalized briefing using those preferences. ' +
+  'Give me a concise executive summary.';
 
 runAgent(task).catch(console.error);
