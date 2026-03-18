@@ -218,6 +218,25 @@ async function upsertProfile(profile: NormalizedProfile): Promise<void> {
   }
 }
 
+/**
+ * Link X identity (user_id + username) to an existing profile.
+ * Called by OAuth callback to ensure the bearer-derived user_key
+ * has the X identity needed for x-api sync.
+ */
+export async function linkXIdentityToProfile(userKey: string, xUserId: string, xUsername?: string): Promise<void> {
+  try {
+    const db = getDbPool();
+    await db.query(
+      `UPDATE user_profiles
+       SET x_user_id = $2, x_username = COALESCE($3, x_username), updated_at = now()
+       WHERE user_key = $1 AND (x_user_id IS NULL OR x_user_id = '')`,
+      [userKey, xUserId, xUsername || null],
+    );
+  } catch (err) {
+    logger.warn({ err, component: 'profileProvider' }, 'linkXIdentityToProfile failed');
+  }
+}
+
 async function insertSignals(userKey: string, provider: string, profile: NormalizedProfile): Promise<void> {
   try {
     const db = getDbPool();
@@ -442,6 +461,13 @@ export async function syncProfile(
     const startedAt = new Date().toISOString();
     const adapter = opts?.xGraphAdapter || new XApiGraphAdapter();
 
+    // Resolve x_username from profile if not explicitly provided (needed for x-browser fallback)
+    let xUsername = opts?.x_username;
+    if (!xUsername) {
+      const stored = await getProfile(userKey);
+      if (stored.x_username) xUsername = stored.x_username;
+    }
+
     try {
       const ingestion = await ingestXFollowingGraph(userKey, adapter, opts?.pagination);
       profile = normalizeFromFollows(userKey, ingestion.follows, opts?.topics);
@@ -475,13 +501,13 @@ export async function syncProfile(
       }
 
       let text = opts?.free_text || '';
-      if (!text && opts?.x_username) {
-        text = await fetchTimelineTextFromNitter(opts.x_username);
+      if (!text && xUsername) {
+        text = await fetchTimelineTextFromNitter(xUsername);
       }
 
       profile = withNormalizedView({
         ...profile,
-        x_username: opts?.x_username || null,
+        x_username: xUsername || null,
         profile_provider: 'x-browser',
         topics: mergeTopicSignals(inferTopicsFromText(text), opts?.topics),
         country_code: inferCountryFromText(text),
