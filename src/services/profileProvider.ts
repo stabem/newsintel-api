@@ -63,13 +63,18 @@ function mergeTopicSignals(primary: TopicSignal[], explicit?: string[]): TopicSi
 function inferTopicsFromText(raw: string): TopicSignal[] {
   const lowered = raw.toLowerCase();
   const pairs: Array<[string, string[]]> = [
-    ['ai', ['ai', 'llm', 'machine learning', 'openai', 'anthropic']],
-    ['crypto', ['crypto', 'bitcoin', 'ethereum', 'bybit', 'blockchain']],
-    ['macro', ['macro', 'fed', 'juros', 'inflation', 'fomc']],
-    ['dev', ['dev', 'software', 'api', 'backend', 'javascript', 'typescript']],
-    ['markets', ['stocks', 'nasdaq', 'sp500', 'equities', 'futures']],
-    ['sports', ['football', 'soccer', 'nba', 'sports', 'futebol']],
-    ['politics', ['politics', 'eleições', 'election', 'congress', 'senate', 'governo']],
+    ['ai', ['ai', 'llm', 'machine learning', 'openai', 'anthropic', 'gpt', 'deep learning', 'neural', 'chatbot', 'generative']],
+    ['crypto', ['crypto', 'bitcoin', 'ethereum', 'bybit', 'blockchain', 'defi', 'web3', 'nft', 'solana', 'binance']],
+    ['macro', ['macro', 'fed', 'juros', 'inflation', 'fomc', 'gdp', 'pib', 'selic', 'treasury', 'monetary']],
+    ['dev', ['dev', 'software', 'api', 'backend', 'javascript', 'typescript', 'python', 'rust', 'github', 'open source', 'frontend', 'devops']],
+    ['markets', ['stocks', 'nasdaq', 'sp500', 'equities', 'futures', 'trading', 'hedge', 'portfolio', 'dow jones', 'ibovespa']],
+    ['sports', ['football', 'soccer', 'nba', 'sports', 'futebol', 'f1', 'formula 1', 'champions league', 'premier league', 'copa']],
+    ['politics', ['politics', 'eleições', 'election', 'congress', 'senate', 'governo', 'trump', 'lula', 'democracy', 'diplomacy']],
+    ['health', ['health', 'saúde', 'medicine', 'vaccine', 'hospital', 'mental health', 'wellness', 'nutrition', 'fitness']],
+    ['science', ['science', 'ciência', 'nasa', 'physics', 'biology', 'research', 'climate', 'environment', 'space']],
+    ['business', ['startup', 'entrepreneur', 'venture', 'vc', 'fundraising', 'ceo', 'founder', 'scale', 'saas', 'b2b']],
+    ['culture', ['music', 'cinema', 'film', 'arte', 'design', 'fashion', 'photography', 'literatura', 'book', 'podcast']],
+    ['education', ['education', 'educação', 'university', 'learning', 'teacher', 'student', 'course', 'academia']],
   ];
 
   const out: TopicSignal[] = [];
@@ -86,11 +91,30 @@ function inferTopicsFromText(raw: string): TopicSignal[] {
 
 function inferCountryFromText(raw: string): string {
   const txt = raw.toLowerCase();
-  if (txt.includes('brasil') || txt.includes('brazil') || txt.includes('são paulo')) return 'BR';
-  if (txt.includes('usa') || txt.includes('united states') || txt.includes('new york')) return 'US';
-  if (txt.includes('argentina') || txt.includes('buenos aires')) return 'AR';
-  if (txt.includes('uk') || txt.includes('london') || txt.includes('united kingdom')) return 'GB';
-  return 'BR';
+
+  // Score each country by keyword hits instead of first-match
+  const countryScores: Array<[string, string[]]> = [
+    ['BR', ['brasil', 'brazil', 'são paulo', 'rio de janeiro', 'brasileiro', 'brasileira', 'folha', 'globo']],
+    ['US', ['usa', 'united states', 'new york', 'silicon valley', 'washington', 'american', 'california']],
+    ['AR', ['argentina', 'buenos aires', 'argentino']],
+    ['GB', ['uk', 'london', 'united kingdom', 'british', 'england']],
+    ['DE', ['germany', 'deutschland', 'berlin', 'münchen']],
+    ['FR', ['france', 'paris', 'français']],
+    ['JP', ['japan', 'tokyo', '日本']],
+    ['IN', ['india', 'mumbai', 'delhi', 'bangalore']],
+  ];
+
+  let bestCountry = '';
+  let bestScore = 0;
+  for (const [code, keywords] of countryScores) {
+    const hits = keywords.filter((k) => txt.includes(k)).length;
+    if (hits > bestScore) {
+      bestScore = hits;
+      bestCountry = code;
+    }
+  }
+
+  return bestCountry || '';
 }
 
 function inferLanguagesFromText(raw: string): string[] {

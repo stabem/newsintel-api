@@ -61,7 +61,7 @@ async function fetchLatestTweetForFollow(token: string, follow: FollowLite): Pro
     url,
     source_id: `x:${follow.id}`,
     source_name: follow.name || `@${username}`,
-    country_code: 'BR',
+    country_code: '',
     bias_label: 'center',
     reliability_score: 0.72,
     topics: inferTopics(`${text} ${follow.description || ''}`),

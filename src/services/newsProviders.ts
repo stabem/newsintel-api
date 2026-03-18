@@ -431,7 +431,18 @@ export async function fetchNewsBatch(opts: {
   }
 
   const registry = (await loadSourceRegistry()).filter((s) => s.enabled);
-  const rssSources = registry.filter((s) => s.rss_url);
+  const allRssSources = registry.filter((s) => s.rss_url);
+
+  // Pre-filter sources by user's preferred languages to avoid wasting requests
+  const allowedLang = splitCsv((opts.lang || []).join(','));
+  let rssSources = allRssSources;
+  if (allowedLang.length > 0) {
+    const langFiltered = allRssSources.filter((s) => !s.language || allowedLang.includes(s.language));
+    // Only apply filter if it leaves at least some sources; otherwise fall back to all
+    if (langFiltered.length >= 3) {
+      rssSources = langFiltered;
+    }
+  }
 
   const perSource = Math.max(PER_SOURCE_MIN_ITEMS, Math.ceil(opts.limit / Math.max(1, rssSources.length)));
   const rssPromises = rssSources.map((s) => fetchRssFromSource(s, perSource));
@@ -444,7 +455,7 @@ export async function fetchNewsBatch(opts: {
 
   let items = [...rssGroups.flat(), ...gdeltItems, ...guardianItems];
 
-  const allowedLang = splitCsv((opts.lang || []).join(','));
+  // Post-filter for safety (catches GDELT/Guardian items in wrong language)
   if (allowedLang.length > 0) {
     items = items.filter((i) => !i.language || allowedLang.includes(i.language));
   }
