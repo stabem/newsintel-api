@@ -1,13 +1,44 @@
 {
-  "name": "newsintel-mcp-server",
+  "name": "@stabem/newsintel-mcp",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "MCP server for dynamic NewsIntel integrations using per-user API tokens",
+  "description": "MCP server for NewsIntel — personalized news intelligence for AI agents",
+  "mcpName": "io.github.stabem/newsintel",
   "main": "server.mjs",
+  "bin": {
+    "newsintel-mcp": "server.mjs"
+  },
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test server.test.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "newsintel",
+    "news",
+    "ai-agent",
+    "claude",
+    "llm",
+    "briefing"
+  ],
+  "author": "stabem",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stabem/newsintel-api.git",
+    "directory": "integrations/newsintel-mcp"
+  },
+  "homepage": "https://github.com/stabem/newsintel-api/tree/main/integrations/newsintel-mcp",
+  "bugs": {
+    "url": "https://github.com/stabem/newsintel-api/issues"
+  },
+  "files": [
+    "server.mjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.2"
