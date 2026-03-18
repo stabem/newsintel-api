@@ -5,7 +5,7 @@ import { getRedis } from '../lib/cache';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
 import { userKeyFromAuth, userKeyFromXIdentity } from '../lib/userKey';
 import { upsertXOAuthTokens } from '../lib/xOAuthTokens';
-import { syncProfile } from '../services/profileProvider';
+import { linkXIdentityToProfile, syncProfile } from '../services/profileProvider';
 
 type PendingState = {
   state: string;
@@ -509,12 +509,17 @@ export async function oauthRoutes(app: FastifyInstance) {
         });
       }
 
+      // Link X identity to both user_key variants so x-api sync works
+      for (const key of [userKey, bearerDerivedUserKey]) {
+        linkXIdentityToProfile(key, me.id, me.username).catch(() => {});
+      }
+
       // Fire-and-forget: sync following list for both userKey variants
       const keysToSync = [userKey];
       if (bearerDerivedUserKey !== userKey) keysToSync.push(bearerDerivedUserKey);
 
       for (const syncKey of keysToSync) {
-        syncProfile(syncKey, { mode: 'x-api' }).catch((err) => {
+        syncProfile(syncKey, { mode: 'x-api', x_username: me.username }).catch((err) => {
           request.log.warn({ code: 'auto_sync_failed', userKey: syncKey, error: String(err?.message) }, 'auto_sync_failed');
         });
       }
