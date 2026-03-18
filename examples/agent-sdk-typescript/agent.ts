@@ -30,7 +30,7 @@ const tools: Anthropic.Tool[] = [
     name: 'newsintel_get_news_briefing',
     description:
       'Fetch personalized news from NewsIntel with topic, country, and language filters. ' +
-      'Returns ranked, deduplicated articles from 100+ sources.',
+      'Returns ranked, deduplicated articles from 20+ sources.',
     input_schema: {
       type: 'object' as const,
       properties: {

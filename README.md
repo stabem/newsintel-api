@@ -15,7 +15,7 @@
 <p align="center">
   <strong>Personalized news intelligence for AI agents, MCP integrations, and developer workflows.</strong>
   <br />
-  <sub>100+ sources. Real-time ranking. Agent-ready digests. Self-serve onboarding.</sub>
+  <sub>20+ sources. Real-time ranking. Agent-ready digests. Self-serve onboarding.</sub>
 </p>
 
 <p align="center">
@@ -60,7 +60,7 @@ curl -sS "https://newsintelapi.com/v1/briefing?format=digest&limit=6" \
 ```
  INGEST           PROCESS              DELIVER             OBSERVE
  ------           -------              -------             -------
- RSS (100+)  -->  Dedup & Normalize    REST API            Prometheus
+ RSS (20+)  -->  Dedup & Normalize    REST API            Prometheus
  GDELT       -->  Bias-aware ranking   Agent digests       Grafana
  Guardian    -->  Topic inference      MCP server          Sentry
  X signals   -->  Feedback loop        Self-serve portal   OpenTelemetry
@@ -68,7 +68,7 @@ curl -sS "https://newsintelapi.com/v1/briefing?format=digest&limit=6" \
 
 | | Feature | Details |
 |---|---|---|
-| **News** | Multi-source aggregation | RSS (100+ sources), GDELT, Guardian API, X following signals |
+| **News** | Multi-source aggregation | RSS (20+ sources), GDELT, Guardian API, X following signals |
 | **AI** | Agent-ready output | `/briefing/agent` endpoint + standalone MCP server |
 | **Ranking** | Smart filtering | Bias diversity gates, source reliability scoring, recency weighting |
 | **Auth** | Multi-workspace | Per-workspace API keys, dynamic key provisioning, X OAuth self-serve |
@@ -186,7 +186,7 @@ See [`examples/`](./examples/) for tool-use and agent patterns.
             +-------+-------+-------+-------+
             |       |       |       |       |
           RSS    GDELT  Guardian  X API   pg-boss
-         (100+)                           (queue)
+         (20+)                           (queue)
             |       |       |       |       |
             +-------+-------+---+---+-------+
                                 |
