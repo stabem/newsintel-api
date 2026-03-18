@@ -124,17 +124,49 @@ Full reference: [`docs/api-reference.md`](./docs/api-reference.md) | OpenAPI sch
 | `POST` | `/v1/keys` | Bearer | Provision dynamic API key |
 | `GET` | `/v1/ops/status` | Admin | Operational health dashboard |
 
-## MCP Integration
+## AI Integration
 
-The main open source use case. Ships as a standalone MCP server for Claude, GPT, and other AI agents.
+### MCP Server (for Claude Desktop, Cursor, Windsurf, etc.)
+
+Ships a standalone MCP server — plug into any MCP-compatible client:
 
 ```bash
 cd integrations/newsintel-mcp && npm install
 ```
 
+Or add to your `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "newsintel": {
+      "command": "node",
+      "args": ["integrations/newsintel-mcp/server.mjs"],
+      "env": { "NEWSINTEL_API_BASE": "https://newsintelapi.com" }
+    }
+  }
+}
+```
+
 Tools: `sync_profile` | `get_profile` | `get_news_briefing`
 
-See [`integrations/newsintel-mcp/README.md`](./integrations/newsintel-mcp/README.md) for setup.
+See [`integrations/newsintel-mcp/README.md`](./integrations/newsintel-mcp/README.md) for full docs.
+
+### Anthropic SDK (tool use + agents)
+
+Build AI agents that use NewsIntel as a tool — examples in TypeScript and Python:
+
+```bash
+# TypeScript — agentic loop
+cd examples/agent-sdk-typescript && npm install
+ANTHROPIC_API_KEY=sk-... NEWSINTEL_API_KEY=ni_live_... npx tsx agent.ts
+
+# Python — agentic loop
+cd examples/agent-sdk-python && pip install -r requirements.txt
+ANTHROPIC_API_KEY=sk-... NEWSINTEL_API_KEY=ni_live_... python agent.py
+```
+
+See [`examples/`](./examples/) for tool-use and agent patterns.
 
 ## Architecture
 
