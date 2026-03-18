@@ -1,217 +1,202 @@
 # NewsIntel MCP Server
 
 [![MCP](https://img.shields.io/badge/MCP-compatible-6f42c1)](https://modelcontextprotocol.io)
+[![npm](https://img.shields.io/npm/v/@stabem/newsintel-mcp)](https://www.npmjs.com/package/@stabem/newsintel-mcp)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-339933)](https://nodejs.org)
 
-MCP server para integrações dinâmicas com NewsIntel usando **token do próprio usuário** em cada chamada.
+MCP server for NewsIntel — personalized news intelligence for AI agents.
 
-> Objetivo: permitir que qualquer cliente de IA (secretaria, assistentes, apps de terceiros) use o mesmo contrato MCP, sem hardcode por usuário.
+Works with **Claude Desktop**, **Cursor**, **Windsurf**, and any MCP-compatible client.
 
----
+## Quick Start
 
-## Sumário
+### Option 1: npx (zero install)
 
-- [Arquitetura](#arquitetura)
-- [Pré-requisitos](#pré-requisitos)
-- [Instalação](#instalação)
-- [Executar](#executar)
-- [Configuração](#configuração)
-- [Ferramentas MCP](#ferramentas-mcp)
-- [Exemplos de uso](#exemplos-de-uso)
-- [Modelo de erros](#modelo-de-erros)
-- [Segurança](#segurança)
-- [Desenvolvimento](#desenvolvimento)
-- [FAQ](#faq)
+```bash
+npx @stabem/newsintel-mcp
+```
 
----
-
-## Arquitetura
-
-O servidor roda via `stdio` e atua como **proxy fino** para a API NewsIntel:
-
-1. Cliente MCP chama uma tool
-2. Tool recebe `apiToken` do usuário final
-3. Servidor chama endpoint NewsIntel correspondente
-4. Retorna JSON estruturado para o cliente MCP
-
-Sem estado local por usuário, sem sessão persistente no MCP.
-
----
-
-## Pré-requisitos
-
-- Node.js `>= 22`
-- Acesso HTTP ao endpoint da NewsIntel API
-- Token de usuário NewsIntel (`ni_live_...`)
-
----
-
-## Instalação
+### Option 2: Clone from repo
 
 ```bash
 cd integrations/newsintel-mcp
-npm install
+npm install && npm start
 ```
 
----
-
-## Executar
+### Authenticate (get your API key from terminal)
 
 ```bash
-npm start
+npx @stabem/newsintel-mcp auth
 ```
 
-Isso inicia o servidor MCP em `stdio` (modo esperado por clientes MCP).
+This opens an X OAuth link — authorize in your browser, and the API key appears in the terminal.
 
 ---
 
-## Configuração
+## IDE / Client Setup
 
-Variáveis de ambiente suportadas:
+### Claude Desktop
 
-| Variável | Obrigatória | Default | Descrição |
-|---|---:|---|---|
-| `NEWSINTEL_API_BASE` | não | `https://newsintelapi.com` | Base URL da API NewsIntel |
-
-Exemplo:
-
-```bash
-NEWSINTEL_API_BASE=https://newsintelapi.com npm start
-```
-
----
-
-## Ferramentas MCP
-
-### 1) `newsintel_sync_profile`
-Sincroniza/personaliza o perfil do usuário.
-
-**Input**
-- `apiToken` (string, obrigatório)
-- `mode` (`manual` | `x-browser` | `x-api`, opcional, default `manual`)
-- `topics` (string[], opcional)
-- `free_text` (string, opcional)
-- `x_username` (string, opcional)
-
-**Backend**
-- `POST /v1/profile/sync`
-
----
-
-### 2) `newsintel_get_profile`
-Busca perfil/interesses atuais do usuário.
-
-**Input**
-- `apiToken` (string, obrigatório)
-
-**Backend**
-- `GET /v1/profile`
-
----
-
-### 3) `newsintel_get_news_briefing`
-Busca notícias personalizadas com filtros.
-
-**Input**
-- `apiToken` (string, obrigatório)
-- `topics` (string[], opcional)
-- `country` (string, opcional, ex: `BR`, `US`)
-- `lang` (string[], opcional, ex: `['pt','en']`)
-- `limit` (number, opcional, `5..50`, default `20`)
-
-**Backend**
-- `GET /v1/news/search`
-
----
-
-## Exemplos de uso
-
-### Sync manual com tópicos explícitos
+Add to your `claude_desktop_config.json`:
 
 ```json
 {
-  "apiToken": "ni_live_xxx",
-  "mode": "manual",
-  "topics": ["spfc", "crypto", "macro"]
+  "mcpServers": {
+    "newsintel": {
+      "command": "npx",
+      "args": ["-y", "@stabem/newsintel-mcp"],
+      "env": {
+        "NEWSINTEL_API_BASE": "https://newsintelapi.com"
+      }
+    }
+  }
 }
 ```
 
-### Buscar perfil
+Config file location:
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+- **Linux**: `~/.config/Claude/claude_desktop_config.json`
+
+### Cursor
+
+Add to `.cursor/mcp.json` in your project root:
 
 ```json
 {
-  "apiToken": "ni_live_xxx"
+  "mcpServers": {
+    "newsintel": {
+      "command": "npx",
+      "args": ["-y", "@stabem/newsintel-mcp"],
+      "env": {
+        "NEWSINTEL_API_BASE": "https://newsintelapi.com"
+      }
+    }
+  }
 }
 ```
 
-### Buscar briefing BR/PT
+### Windsurf
+
+Add to `~/.codeium/windsurf/mcp_config.json`:
 
 ```json
 {
-  "apiToken": "ni_live_xxx",
-  "topics": ["spfc", "mercados"],
-  "country": "BR",
-  "lang": ["pt"],
-  "limit": 20
+  "mcpServers": {
+    "newsintel": {
+      "command": "npx",
+      "args": ["-y", "@stabem/newsintel-mcp"],
+      "env": {
+        "NEWSINTEL_API_BASE": "https://newsintelapi.com"
+      }
+    }
+  }
+}
+```
+
+### Any MCP Client (generic `.mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "newsintel": {
+      "command": "npx",
+      "args": ["-y", "@stabem/newsintel-mcp"],
+      "env": {
+        "NEWSINTEL_API_BASE": "https://newsintelapi.com"
+      }
+    }
+  }
 }
 ```
 
 ---
 
-## Modelo de erros
+## Tools
 
-Erros de API são retornados como:
+| Tool | Description | Backend |
+|------|-------------|---------|
+| `newsintel_sync_profile` | Sync/personalize user profile | `POST /v1/profile/sync` |
+| `newsintel_get_profile` | Get user profile and interests | `GET /v1/profile` |
+| `newsintel_get_news_briefing` | Fetch personalized news with filters | `GET /v1/news/search` |
 
-```text
-newsintel_api_error <status>: <payload-json-truncado>
-```
+### `newsintel_sync_profile`
 
-Exemplos comuns:
-- `401/403`: token inválido ou sem permissão
-- `429`: rate limit
-- `5xx`: indisponibilidade temporária
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `apiToken` | string | Yes | User API token (`ni_live_...`) |
+| `mode` | string | No | `manual` / `x-browser` / `x-api` (default: `manual`) |
+| `topics` | string[] | No | Interest topics |
+| `free_text` | string | No | Free-text interests description |
+| `x_username` | string | No | X username for profile sync |
 
-Recomendado no cliente:
-- retry com backoff para `429/5xx`
-- refresh/reauth para `401/403`
+### `newsintel_get_profile`
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `apiToken` | string | Yes | User API token (`ni_live_...`) |
+
+### `newsintel_get_news_briefing`
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `apiToken` | string | Yes | User API token (`ni_live_...`) |
+| `topics` | string[] | No | Topic filters |
+| `country` | string | No | ISO country code (e.g. `BR`, `US`) |
+| `lang` | string[] | No | Languages (e.g. `["pt", "en"]`) |
+| `limit` | number | No | Results count (5-50, default 20) |
 
 ---
 
-## Segurança
+## Configuration
 
-- Trate `apiToken` como segredo.
-- Não salve token em logs, analytics ou mensagens de erro públicas.
-- Prefira injeção via secrets manager.
-- Se houver suspeita de vazamento: rotacione o token imediatamente.
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `NEWSINTEL_API_BASE` | No | `https://newsintelapi.com` | API base URL |
 
 ---
 
-## Desenvolvimento
-
-Estrutura:
-
-```text
-integrations/newsintel-mcp/
-├── server.mjs
-├── package.json
-└── README.md
-```
-
-Checagem rápida de sintaxe:
+## CLI Commands
 
 ```bash
-node --check server.mjs
+npx @stabem/newsintel-mcp           # Start MCP server (stdio)
+npx @stabem/newsintel-mcp auth      # Authenticate and get API key
+npx @stabem/newsintel-mcp help      # Show help
 ```
+
+---
+
+## Error Handling
+
+API errors are returned as:
+
+```
+newsintel_api_error <status>: <payload>
+```
+
+| Status | Meaning | Action |
+|--------|---------|--------|
+| `401/403` | Invalid or missing token | Re-authenticate with `auth` command |
+| `429` | Rate limited | Retry with backoff |
+| `5xx` | Temporary unavailability | Retry with backoff |
+
+---
+
+## Security
+
+- Treat `apiToken` as a secret — do not log or expose it.
+- Prefer injection via environment variables or secrets manager.
+- If a token is compromised, rotate immediately via the portal.
 
 ---
 
 ## FAQ
 
-**Preciso de um MCP por usuário?**
-- Não. O mesmo servidor atende múltiplos usuários via `apiToken` por chamada.
+**Do I need one MCP server per user?**
+No. The same server handles multiple users via `apiToken` per tool call.
 
-**Posso apontar para outra API base (staging)?**
-- Sim, usando `NEWSINTEL_API_BASE`.
+**Can I point to a different API (staging/self-hosted)?**
+Yes, set `NEWSINTEL_API_BASE` environment variable.
 
-**Esse MCP guarda estado?**
-- Não. É stateless; toda personalização vem da API NewsIntel.
+**Does this MCP server store state?**
+No. It's fully stateless — all personalization comes from the NewsIntel API.
