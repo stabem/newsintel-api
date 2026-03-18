@@ -172,64 +172,132 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
 export { server, apiRequest };
 
+// ── CLI helpers ─────────────────────────────────────────────────────
+
+const DIM = '\x1b[2m';
+const BOLD = '\x1b[1m';
+const GREEN = '\x1b[32m';
+const CYAN = '\x1b[36m';
+const YELLOW = '\x1b[33m';
+const RED = '\x1b[31m';
+const RESET = '\x1b[0m';
+const CHECK = `${GREEN}\u2714${RESET}`;
+const CROSS = `${RED}\u2718${RESET}`;
+const BOLT = `${CYAN}\u26A1${RESET}`;
+
+function hyperlink(url, label) {
+  // OSC 8 terminal hyperlink — works in iTerm2, Windows Terminal, most modern terminals
+  return `\x1b]8;;${url}\x07${label || url}\x1b]8;;\x07`;
+}
+
+const spinnerFrames = ['\u280B', '\u2819', '\u2839', '\u2838', '\u283C', '\u2834', '\u2826', '\u2827', '\u2807', '\u280F'];
+
+function cliHelp() {
+  console.log(`
+  ${BOLT} ${BOLD}NewsIntel MCP Server${RESET}
+
+  ${BOLD}Usage:${RESET}
+    node server.mjs              Start MCP server (stdio transport)
+    node server.mjs auth         Authenticate with X and get your API key
+    node server.mjs help         Show this help message
+
+  ${BOLD}Auth flow:${RESET}
+    1. Run ${CYAN}node server.mjs auth${RESET}
+    2. Open the authorization link in your browser
+    3. Approve access on X
+    4. Your API key appears in the terminal
+
+  ${BOLD}Environment:${RESET}
+    NEWSINTEL_API_BASE    API URL (default: https://newsintelapi.com)
+
+  ${BOLD}npm usage:${RESET}
+    npx @stabem/newsintel-mcp auth
+`);
+}
+
 // ── CLI auth command ────────────────────────────────────────────────
 async function cliAuth() {
   const redirectUri = `${API_BASE}/oauth/x/callback`;
 
-  console.log('\n  NewsIntel — Connect with X\n');
-  console.log('  Starting OAuth flow...\n');
+  console.log(`
+  ${BOLT} ${BOLD}NewsIntel${RESET} ${DIM}— Connect with X${RESET}
+  `);
 
   // Step 1: call /oauth/x/start
-  const startRes = await fetch(`${API_BASE}/oauth/x/start`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ redirect_uri: redirectUri }),
-  });
+  let startRes;
+  try {
+    startRes = await fetch(`${API_BASE}/oauth/x/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ redirect_uri: redirectUri }),
+    });
+  } catch (err) {
+    console.error(`  ${CROSS} Could not reach ${API_BASE}`);
+    console.error(`  ${DIM}Check your network or NEWSINTEL_API_BASE env var.${RESET}\n`);
+    process.exit(1);
+  }
 
   if (!startRes.ok) {
-    const err = await startRes.text();
-    console.error(`  Error: ${err}`);
+    let detail = '';
+    try { detail = JSON.stringify(await startRes.json()); } catch { detail = await startRes.text(); }
+    console.error(`  ${CROSS} API returned ${startRes.status}: ${detail}\n`);
     process.exit(1);
   }
 
   const { authorize_url, state } = await startRes.json();
 
-  console.log('  Open this link in your browser to authorize:\n');
-  console.log(`  ${authorize_url}\n`);
-  console.log('  Waiting for authorization...');
+  console.log(`  Open this link to authorize with X:\n`);
+  console.log(`  ${BOLD}${hyperlink(authorize_url, authorize_url.slice(0, 80) + '...')}${RESET}\n`);
+  console.log(`  ${DIM}Or copy the full URL:${RESET}`);
+  console.log(`  ${DIM}${authorize_url}${RESET}\n`);
 
   // Step 2: poll /oauth/x/poll until completed
   const POLL_INTERVAL_MS = 2000;
   const POLL_TIMEOUT_MS = 300_000; // 5 minutes
   const started = Date.now();
+  let frame = 0;
 
   while (Date.now() - started < POLL_TIMEOUT_MS) {
+    const elapsed = Math.floor((Date.now() - started) / 1000);
+    const spinner = spinnerFrames[frame % spinnerFrames.length];
+    frame++;
+    process.stdout.write(`\r  ${CYAN}${spinner}${RESET} Waiting for authorization... ${DIM}(${elapsed}s)${RESET}   `);
+
     await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
 
     try {
       const pollRes = await fetch(`${API_BASE}/oauth/x/poll?state=${encodeURIComponent(state)}`);
+      if (!pollRes.ok) continue;
       const data = await pollRes.json();
 
       if (data.status === 'completed') {
-        console.log('\n  Authorization successful!\n');
-        console.log(`  Username:  @${data.username || 'unknown'}`);
-        console.log(`  Workspace: ${data.workspace_id}`);
-        console.log(`  API Key:   ${data.api_key}\n`);
-        console.log('  Use this key with:');
-        console.log(`    export NEWSINTEL_API_KEY="${data.api_key}"\n`);
+        process.stdout.write('\r' + ' '.repeat(60) + '\r');
+        const user = data.username ? `@${data.username}` : 'your account';
+        console.log(`  ${CHECK} ${GREEN}Connected as ${BOLD}${user}${RESET}\n`);
+        console.log(`  ${DIM}Workspace${RESET}  ${data.workspace_id}`);
+        console.log(`  ${DIM}API Key${RESET}    ${YELLOW}${data.api_key}${RESET}\n`);
+        console.log(`  ${BOLD}Quick start:${RESET}`);
+        console.log(`  ${DIM}$${RESET} export NEWSINTEL_API_KEY="${data.api_key}"`);
+        console.log(`  ${DIM}$${RESET} curl -sS "${API_BASE}/v1/briefing?format=digest&limit=5" \\`);
+        console.log(`      -H "Authorization: Bearer $NEWSINTEL_API_KEY"\n`);
         return;
       }
 
       if (data.status === 'error') {
-        console.error(`\n  Authorization failed: ${data.error}\n`);
+        process.stdout.write('\r' + ' '.repeat(60) + '\r');
+        console.error(`  ${CROSS} Authorization failed: ${data.error || 'unknown error'}\n`);
+        console.error(`  ${DIM}Try again with: node server.mjs auth${RESET}\n`);
         process.exit(1);
       }
     } catch {
-      // Network error, keep polling
+      // Network hiccup — keep polling silently
     }
   }
 
-  console.error('\n  Timeout — authorization not completed within 5 minutes.\n');
+  process.stdout.write('\r' + ' '.repeat(60) + '\r');
+  console.error(`  ${CROSS} Timed out after 5 minutes.\n`);
+  console.error(`  ${DIM}The authorization was not completed in time. Try again:${RESET}`);
+  console.error(`  ${DIM}$ node server.mjs auth${RESET}\n`);
   process.exit(1);
 }
 
@@ -239,6 +307,8 @@ if (isMain) {
 
   if (command === 'auth') {
     await cliAuth();
+  } else if (command === 'help' || command === '--help' || command === '-h') {
+    cliHelp();
   } else {
     const transport = new StdioServerTransport();
     await server.connect(transport);
