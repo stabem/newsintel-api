@@ -186,6 +186,109 @@ test('start accepts valid https and http://localhost redirect URIs', async () =>
   });
 });
 
+test('poll returns pending for unknown state', async () => {
+  await withApp(async (app) => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/oauth/x/poll?state=abcdef1234abcdef1234abcdef1234ab',
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().success, true);
+    assert.equal(res.json().status, 'pending');
+  });
+});
+
+test('poll returns 400 for empty or short state', async () => {
+  await withApp(async (app) => {
+    const empty = await app.inject({ method: 'GET', url: '/oauth/x/poll' });
+    assert.equal(empty.statusCode, 400);
+
+    const short = await app.inject({ method: 'GET', url: '/oauth/x/poll?state=abc' });
+    assert.equal(short.statusCode, 400);
+    assert.equal(short.json().error, 'invalid_state');
+  });
+});
+
+test('poll returns completed with api_key after successful callback', async () => {
+  await withApp(async (app) => {
+    setOAuthTokenExchangerForTests(async () => ({
+      access_token: 'x-access-poll',
+      refresh_token: 'x-refresh-poll',
+      token_type: 'bearer',
+      scope: 'tweet.read users.read',
+      expires_in: 3600,
+    }));
+
+    setOAuthUserInfoFetcherForTests(async () => ({
+      id: '77777777',
+      username: 'poll_user',
+      name: 'Poll User',
+    }));
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: '/oauth/x/start',
+      payload: { redirect_uri: 'https://example.com/callback' },
+    });
+    const state = startRes.json().state as string;
+
+    // Before callback — should be pending
+    const pendingRes = await app.inject({
+      method: 'GET',
+      url: `/oauth/x/poll?state=${encodeURIComponent(state)}`,
+    });
+    assert.equal(pendingRes.json().status, 'pending');
+
+    // Complete the callback
+    await app.inject({
+      method: 'GET',
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=poll-code`,
+    });
+
+    // After callback — should be completed with key
+    const completedRes = await app.inject({
+      method: 'GET',
+      url: `/oauth/x/poll?state=${encodeURIComponent(state)}`,
+    });
+    assert.equal(completedRes.json().success, true);
+    assert.equal(completedRes.json().status, 'completed');
+    assert.ok(completedRes.json().api_key, 'should return api_key');
+    assert.match(completedRes.json().api_key, /^ni_live_/);
+    assert.equal(completedRes.json().username, 'poll_user');
+    assert.equal(completedRes.json().workspace_id, 'default');
+  });
+});
+
+test('poll returns error after failed callback', async () => {
+  await withApp(async (app) => {
+    setOAuthTokenExchangerForTests(async () => {
+      throw new Error('exchange_failed');
+    });
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: '/oauth/x/start',
+      payload: { redirect_uri: 'https://example.com/callback' },
+    });
+    const state = startRes.json().state as string;
+
+    // Trigger failed callback
+    await app.inject({
+      method: 'GET',
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=fail-code`,
+    });
+
+    // Poll should return error
+    const errorRes = await app.inject({
+      method: 'GET',
+      url: `/oauth/x/poll?state=${encodeURIComponent(state)}`,
+    });
+    assert.equal(errorRes.json().success, false);
+    assert.equal(errorRes.json().status, 'error');
+    assert.equal(errorRes.json().error, 'authorization_failed');
+  });
+});
+
 test('callback returns safe provider error page on token exchange failure', async () => {
   await withApp(async (app) => {
     setOAuthTokenExchangerForTests(async () => {

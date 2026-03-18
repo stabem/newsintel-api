@@ -11,21 +11,21 @@ Make `newsintel-api` easy to adopt, easy to contribute, and reliable for communi
 - Full endpoint E2E baseline
 
 ## Milestone 2 — Contributor Experience
-- [ ] Add `good first issue` tasks
-- [ ] Add architecture diagram (`docs/architecture.md`)
+- [ ] Add `good first issue` tasks (see candidates below)
+- [x] Add architecture diagram (`docs/architecture.md`)
 - [ ] Add local dev troubleshooting matrix
-- [ ] Add release notes/changelog policy
+- [x] Add release notes/changelog policy (`docs/RELEASE_POLICY.md`)
 
 ## Milestone 3 — API Contract Quality
 - [ ] Add Fastify schemas on all routes
 - [ ] Generate OpenAPI from schemas to avoid drift
-- [ ] Add contract tests for key routes
+- [x] Add contract tests for key routes (`openapi.snapshot.test.ts`)
 
 ## Milestone 4 — Operational Hardening
 - [x] Add `/readyz` readiness endpoint
-- [ ] Add graceful shutdown (`SIGTERM`/`SIGINT`)
-- [ ] Restrict `/ops/status` to admin scope or internal mode
-- [ ] Run runtime container as non-root user
+- [x] Add graceful shutdown (`SIGTERM`/`SIGINT`) — `src/shutdown.test.ts`
+- [x] Restrict `/ops/status` to admin scope — requires bearer + `x-ops-admin-key`
+- [x] Run runtime container as non-root user — `USER node` in Dockerfile
 
 ## Candidate `good first issue` list
 1. Add route schema for `GET /sources`
