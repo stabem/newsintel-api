@@ -962,7 +962,7 @@ export async function openapiRoutes(app: FastifyInstance) {
             },
           },
         },
-        '/v1/oauth/x/start': {
+        '/oauth/x/start': {
           post: {
             tags: ['OAuth'],
             operationId: 'startOAuthX',
@@ -1012,7 +1012,7 @@ export async function openapiRoutes(app: FastifyInstance) {
             },
           },
         },
-        '/v1/oauth/x/callback': {
+        '/oauth/x/callback': {
           get: {
             tags: ['OAuth'],
             operationId: 'callbackOAuthX',
@@ -1036,6 +1036,43 @@ export async function openapiRoutes(app: FastifyInstance) {
                 description: 'Provider exchange/userinfo failure',
                 content: { 'text/html': { schema: { type: 'string' } } },
               },
+            },
+          },
+        },
+        '/oauth/x/poll': {
+          get: {
+            tags: ['OAuth'],
+            operationId: 'pollOAuthX',
+            summary:
+              'Poll for OAuth result (CLI auth flow). Returns pending/completed/error status with API key on completion.',
+            parameters: [
+              { name: 'state', in: 'query', required: true, schema: { type: 'string', minLength: 10, maxLength: 500 } },
+            ],
+            responses: {
+              '200': {
+                description: 'Poll result',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['success', 'status'],
+                      properties: {
+                        success: { type: 'boolean' },
+                        status: { type: 'string', enum: ['pending', 'completed', 'error'] },
+                        api_key: { type: 'string', description: 'Provisioned API key (only when status=completed)' },
+                        username: { type: 'string', description: 'X username (only when status=completed)' },
+                        workspace_id: { type: 'string', description: 'Workspace ID (only when status=completed)' },
+                        error: { type: 'string', description: 'Error message (only when status=error)' },
+                      },
+                    },
+                  },
+                },
+              },
+              '400': {
+                description: 'Invalid or missing state parameter',
+                content: { 'application/json': { schema: ErrorResponse } },
+              },
+              '429': { description: 'Rate limited' },
             },
           },
         },
