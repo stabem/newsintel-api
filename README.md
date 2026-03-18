@@ -238,6 +238,14 @@ See [`docs/OPEN_SOURCE_ROADMAP.md`](./docs/OPEN_SOURCE_ROADMAP.md) for the full 
 - API pagination and richer query semantics
 - Plugin system for custom news providers
 
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#stabem/newsintel-api&Date">
+    <img src="https://api.star-history.com/svg?repos=stabem/newsintel-api&type=Date" width="600" alt="Star History" />
+  </a>
+</p>
+
 ## License
 
 [ISC](./LICENSE) - use it however you want.
@@ -247,5 +255,5 @@ See [`docs/OPEN_SOURCE_ROADMAP.md`](./docs/OPEN_SOURCE_ROADMAP.md) for the full 
 <p align="center">
   <sub>Built with Fastify, TypeScript, PostgreSQL, Redis, and pg-boss.</sub>
   <br />
-  <sub>Star the repo if NewsIntel helps your workflow.</sub>
+  <a href="https://github.com/stabem/newsintel-api"><sub>Star the repo if NewsIntel helps your workflow.</sub></a>
 </p>

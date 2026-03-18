@@ -1,0 +1,40 @@
+name: Welcome
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/first-interaction@v1
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          issue-message: >
+            Thanks for opening your first issue! We'll take a look as soon as possible.
+
+
+            If this is a bug report, please make sure to include steps to reproduce.
+            If this is a feature request, tell us the use case — it helps us prioritize.
+
+
+            Check our [Contributing Guide](./CONTRIBUTING.md) if you'd like to work on it yourself.
+          pr-message: >
+            Thanks for your first pull request! We appreciate your contribution.
+
+
+            A maintainer will review it shortly. In the meantime, make sure:
+
+            - [ ] Tests pass: `npm run lint && npm run typecheck && npm test`
+
+            - [ ] Changes are scoped and documented
+
+
+            Welcome to the NewsIntel community!
