@@ -15,11 +15,51 @@ type PendingState = {
   createdAt: number;
 };
 
+type OAuthResult = {
+  status: 'completed' | 'error';
+  api_key?: string;
+  username?: string;
+  workspace_id?: string;
+  error?: string;
+  completedAt: number;
+};
+
 /* In-memory fallback when Redis is unavailable */
 const pendingStates = new Map<string, PendingState>();
+const oauthResults = new Map<string, OAuthResult>();
 
 const OAUTH_STATE_PREFIX = 'oauth:state:';
+const OAUTH_RESULT_PREFIX = 'oauth:result:';
 const OAUTH_STATE_TTL_SEC = 600;
+const OAUTH_RESULT_TTL_SEC = 300;
+
+async function storeResult(state: string, result: OAuthResult): Promise<void> {
+  oauthResults.set(state, result);
+  try {
+    const redis = getRedis();
+    await redis.set(
+      `${OAUTH_RESULT_PREFIX}${state}`,
+      JSON.stringify(result),
+      'EX',
+      OAUTH_RESULT_TTL_SEC,
+    );
+  } catch {
+    /* Redis unavailable — in-memory is sufficient */
+  }
+}
+
+async function getResult(state: string): Promise<OAuthResult | null> {
+  const mem = oauthResults.get(state);
+  if (mem) return mem;
+  try {
+    const redis = getRedis();
+    const raw = await redis.get(`${OAUTH_RESULT_PREFIX}${state}`);
+    if (raw) return JSON.parse(raw) as OAuthResult;
+  } catch {
+    /* Redis unavailable */
+  }
+  return null;
+}
 
 async function storeState(state: string, entry: PendingState): Promise<void> {
   try {
@@ -369,6 +409,30 @@ export async function oauthRoutes(app: FastifyInstance) {
     return { success: true, provider: 'x', authorize_url: authUrl.toString(), state };
   });
 
+  // CLI polling endpoint — returns JSON with API key after callback completes
+  app.get('/oauth/x/poll', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const query = (request.query || {}) as Record<string, string | undefined>;
+    const state = (query.state || '').trim();
+    if (!state) return reply.code(400).send({ success: false, error: 'missing_state' });
+
+    const result = await getResult(state);
+    if (!result) {
+      return { success: true, status: 'pending' };
+    }
+
+    if (result.status === 'error') {
+      return { success: false, status: 'error', error: result.error };
+    }
+
+    return {
+      success: true,
+      status: 'completed',
+      api_key: result.api_key,
+      username: result.username,
+      workspace_id: result.workspace_id,
+    };
+  });
+
   app.get('/oauth/x/callback', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, schema: oauthCallbackQuerySchema }, async (request, reply) => {
     const query = (request.query || {}) as Record<string, string | undefined>;
     const state = (query.state || '').trim();
@@ -450,6 +514,15 @@ export async function oauthRoutes(app: FastifyInstance) {
         });
       }
 
+      // Store result for CLI polling
+      await storeResult(state, {
+        status: 'completed',
+        api_key: created.key,
+        username: me.username,
+        workspace_id: pending.workspaceId,
+        completedAt: Date.now(),
+      });
+
       return reply.type('text/html; charset=utf-8').send(
         successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),
       );
@@ -461,6 +534,14 @@ export async function oauthRoutes(app: FastifyInstance) {
         },
         'x_oauth_callback_failed',
       );
+
+      // Store error result for CLI polling
+      await storeResult(state, {
+        status: 'error',
+        error: 'authorization_failed',
+        completedAt: Date.now(),
+      });
+
       return reply.code(502).type('text/html; charset=utf-8').send(errorPage('Could not complete X authorization. Please retry.'));
     }
   });

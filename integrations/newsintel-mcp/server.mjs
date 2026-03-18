@@ -172,8 +172,75 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
 export { server, apiRequest };
 
+// ── CLI auth command ────────────────────────────────────────────────
+async function cliAuth() {
+  const redirectUri = `${API_BASE}/oauth/x/callback`;
+
+  console.log('\n  NewsIntel — Connect with X\n');
+  console.log('  Starting OAuth flow...\n');
+
+  // Step 1: call /oauth/x/start
+  const startRes = await fetch(`${API_BASE}/oauth/x/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ redirect_uri: redirectUri }),
+  });
+
+  if (!startRes.ok) {
+    const err = await startRes.text();
+    console.error(`  Error: ${err}`);
+    process.exit(1);
+  }
+
+  const { authorize_url, state } = await startRes.json();
+
+  console.log('  Open this link in your browser to authorize:\n');
+  console.log(`  ${authorize_url}\n`);
+  console.log('  Waiting for authorization...');
+
+  // Step 2: poll /oauth/x/poll until completed
+  const POLL_INTERVAL_MS = 2000;
+  const POLL_TIMEOUT_MS = 300_000; // 5 minutes
+  const started = Date.now();
+
+  while (Date.now() - started < POLL_TIMEOUT_MS) {
+    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+
+    try {
+      const pollRes = await fetch(`${API_BASE}/oauth/x/poll?state=${encodeURIComponent(state)}`);
+      const data = await pollRes.json();
+
+      if (data.status === 'completed') {
+        console.log('\n  Authorization successful!\n');
+        console.log(`  Username:  @${data.username || 'unknown'}`);
+        console.log(`  Workspace: ${data.workspace_id}`);
+        console.log(`  API Key:   ${data.api_key}\n`);
+        console.log('  Use this key with:');
+        console.log(`    export NEWSINTEL_API_KEY="${data.api_key}"\n`);
+        return;
+      }
+
+      if (data.status === 'error') {
+        console.error(`\n  Authorization failed: ${data.error}\n`);
+        process.exit(1);
+      }
+    } catch {
+      // Network error, keep polling
+    }
+  }
+
+  console.error('\n  Timeout — authorization not completed within 5 minutes.\n');
+  process.exit(1);
+}
+
 const isMain = process.argv[1] === fileURLToPath(import.meta.url);
 if (isMain) {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  const command = process.argv[2];
+
+  if (command === 'auth') {
+    await cliAuth();
+  } else {
+    const transport = new StdioServerTransport();
+    await server.connect(transport);
+  }
 }
