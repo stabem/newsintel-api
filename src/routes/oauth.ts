@@ -413,12 +413,17 @@ export async function oauthRoutes(app: FastifyInstance) {
   app.get('/oauth/x/poll', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request, reply) => {
     const query = (request.query || {}) as Record<string, string | undefined>;
     const state = (query.state || '').trim();
-    if (!state) return reply.code(400).send({ success: false, error: 'missing_state' });
+    if (!state || state.length < 10 || state.length > 500) {
+      return reply.code(400).send({ success: false, error: 'invalid_state' });
+    }
 
     const result = await getResult(state);
     if (!result) {
       return { success: true, status: 'pending' };
     }
+
+    // Clean up after delivery to avoid memory leaks
+    oauthResults.delete(state);
 
     if (result.status === 'error') {
       return { success: false, status: 'error', error: result.error };
