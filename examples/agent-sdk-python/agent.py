@@ -179,7 +179,8 @@ def run_agent(task: str):
 if __name__ == "__main__":
     prompt = (
         " ".join(sys.argv[1:])
-        or "Fetch the latest AI and crypto news in Portuguese and English, "
-        "then give me a 5-bullet executive summary."
+        or "Check my profile to see my topics and preferred languages, "
+        "then fetch a personalized briefing using those preferences. "
+        "Give me a concise executive summary."
     )
     run_agent(prompt)
