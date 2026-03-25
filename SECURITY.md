@@ -22,7 +22,10 @@ We will acknowledge receipt as soon as possible and aim to provide a remediation
 - API keys are required in non-test environments.
 - `TOKEN_ENCRYPTION_SECRET` is required in non-test environments (fail-closed startup).
 - X.com OAuth access/refresh tokens are encrypted at rest using AES-256-GCM-derived key material.
-- OAuth callback enforces `state` validation (anti-CSRF) and short-lived pending state TTL.
+- OAuth callback enforces `state` validation (anti-CSRF), short-lived pending state TTL, and redirect URI allowlist (`OAUTH_REDIRECT_ALLOWLIST`).
+- OAuth flows use poll-token isolation: the `state` parameter alone cannot retrieve provisioned API keys.
+- Portal authentication uses HttpOnly, SameSite=Lax session cookies (no client-side token storage).
+- Portal frontend uses safe DOM construction (no `innerHTML`); Content-Security-Policy blocks `unsafe-inline` scripts.
 - `GET /ops/status` requires both bearer auth and `x-ops-admin-key` matching `OPS_ADMIN_KEY`.
 - If `OPS_ADMIN_KEY` is not configured, `/ops/status` is fail-closed (explicitly denied).
 - Authentication never bypasses due to `NEWSINTEL_DISABLE_REMOTE_FETCH`.
