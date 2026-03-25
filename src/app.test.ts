@@ -72,6 +72,7 @@ test('portal.js contains URL validation via isSafeUrl', async () => {
   const js = await request({ method: 'GET', url: '/portal.js' });
   assert.match(js.body, /isSafeUrl/, 'portal.js must include URL validation helper');
   assert.doesNotMatch(js.body, /onclick\s*=/, 'portal.js must not generate inline onclick attributes');
+  assert.doesNotMatch(js.body, /\.innerHTML\s*=/, 'portal.js must not use innerHTML assignment');
 });
 
 test('portal.js isSafeUrl rejects javascript: and data: URIs', async () => {
