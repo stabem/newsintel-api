@@ -85,28 +85,37 @@ curl -sS "https://newsintelapi.com/v1/briefing?format=digest&limit=6" \
 
 For AI agents, use the [MCP server](./integrations/newsintel-mcp/) for native tool integration.
 
-### Option B: Self-host with Docker
+### Option B: Self-host with Docker (safe baseline)
 
 ```bash
 git clone https://github.com/stabem/newsintel-api.git && cd newsintel-api
 cp .env.example .env
+# set strong values for DATABASE_URL, POSTGRES_PASSWORD, GF_SECURITY_ADMIN_* before first run
+# example production-ish internal DB URL: postgresql://newsintel:<strong-password>@postgres:5432/newsintel
+
 docker compose up --build -d
 
 # Verify
 curl -sS http://localhost:8090/healthz
-curl -sS "http://localhost:8090/v1/briefing?format=digest&limit=6" \
-  -H "Authorization: Bearer dev-newsintel-key"
 ```
 
-> **Services**: API `localhost:8090` | Postgres `localhost:5436` | Redis `localhost:6386`
+> The primary `docker-compose.yml` is **safe-by-default**: no default weak DB/Grafana credentials and no published Postgres/Redis ports.
 
 ### Option C: Local development
 
 ```bash
 npm ci && cp .env.example .env
-docker compose up -d postgres redis
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
 npm run migrate:up && npm run dev
 ```
+
+For an all-in-one local stack with convenience defaults and published dev ports:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+```
+
+> **Local dev services**: API `localhost:8090` | Postgres `localhost:5436` | Redis `localhost:6386`
 
 ## API Overview
 
