@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { getRedis } from '../lib/cache';
 import { config } from '../config';

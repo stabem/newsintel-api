@@ -1,7 +1,7 @@
 import { config } from '../config';
 import { getXOAuthTokensWithRefresh as getXOAuthTokens } from '../lib/xOAuthTokens';
 import { itemIdFromUrl } from '../lib/newsUtils';
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 import { getLatestFollowingSnapshot } from './profileProvider';
 import { logger } from '../lib/logger';
 

@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
-import { NormalizedProfile, TopicSignal } from '../types/profile';
-import { XApiGraphAdapter, XGraphAdapter, XFollowUser } from './xGraphAdapter';
+import type { NormalizedProfile, TopicSignal } from '../types/profile';
+import { XApiGraphAdapter, type XGraphAdapter, type XFollowUser } from './xGraphAdapter';
 import { logger } from '../lib/logger';
 
 function defaultProfile(userKey: string): NormalizedProfile {
@@ -560,7 +560,7 @@ export async function getLatestFollowingSnapshot(userKey: string): Promise<{ fol
     );
 
     const snapshot = res.rows?.[0]?.snapshot as { follows?: XFollowUser[] } | undefined;
-    const follows = Array.isArray(snapshot?.follows) ? snapshot!.follows! : [];
+    const follows = Array.isArray(snapshot?.follows) ? (snapshot?.follows ?? []) : [];
     return { follows };
   } catch (err) {
     logger.warn({ err, component: 'profileProvider' }, 'getLatestFollowingSnapshot database read failed');

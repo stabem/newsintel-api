@@ -467,7 +467,7 @@ test('GET /news/search respects limit bounds and returns deterministic fallback 
   assert.equal(typeof low.json().personalization.following_keywords_used, 'number');
   assert.equal(typeof low.json().personalization.topics_used, 'number');
   const firstLow = low.json().items[0] as Record<string, unknown>;
-  assert.equal(Object.prototype.hasOwnProperty.call(firstLow, 'image_url'), true);
+  assert.equal(Object.hasOwn(firstLow, 'image_url'), true);
   assert.ok(firstLow.image_url === null || typeof firstLow.image_url === 'string');
   assert.equal(typeof firstLow.title, 'string');
   // Ensure no debug/internal fields leak through
@@ -485,7 +485,7 @@ test('GET /news/search personalization includes topic_relevant_items count', asy
   assert.equal(withTopics.statusCode, 200);
   const bodyWith = withTopics.json();
   const pWith = bodyWith.personalization as Record<string, unknown>;
-  assert.ok(Object.prototype.hasOwnProperty.call(pWith, 'topic_relevant_items'), 'topic_relevant_items must be present when topics queried');
+  assert.ok(Object.hasOwn(pWith, 'topic_relevant_items'), 'topic_relevant_items must be present when topics queried');
   assert.equal(typeof pWith.topic_relevant_items, 'number', 'topic_relevant_items must be a number');
   assert.ok((pWith.topic_relevant_items as number) >= 0, 'topic_relevant_items must be >= 0');
   assert.ok(
@@ -523,7 +523,7 @@ test('GET /briefing returns digest payload and supports for_agent mode', async (
 
   const firstBriefingItem = digestBody.sections?.world?.[0] as Record<string, unknown> | undefined;
   if (firstBriefingItem) {
-    assert.equal(Object.prototype.hasOwnProperty.call(firstBriefingItem, 'image_url'), true);
+    assert.equal(Object.hasOwn(firstBriefingItem, 'image_url'), true);
     assert.ok(firstBriefingItem.image_url === null || typeof firstBriefingItem.image_url === 'string');
     assert.equal(firstBriefingItem.thumbnail_url, firstBriefingItem.image_url);
     assert.equal(typeof firstBriefingItem.focus_score, 'number');

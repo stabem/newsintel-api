@@ -13,7 +13,7 @@ import {
   stableSortByRelevance,
   withDashboardCardSignals,
 } from '../lib/newsUtils';
-import { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types/news';
+import type { BriefingEnvelope, BriefingFilters, BiasLabel, NewsItem } from '../types/news';
 import { fetchNewsBatch } from './newsProviders';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 import { logger } from '../lib/logger';

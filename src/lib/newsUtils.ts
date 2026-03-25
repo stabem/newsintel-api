@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 import { normalizeBrokenUtf8Text } from './textNormalization';
 
 // ── Recency scoring ─────────────────────────────────────────────────
@@ -187,7 +187,7 @@ export function applyBasicFilters(
       if (hoursSince(i.published_at) > opts.sinceHours) return false;
     }
     if (opts.topics && opts.topics.length > 0) {
-      const hit = i.topics.some((t) => opts.topics!.includes(t));
+      const hit = i.topics.some((t) => opts.topics?.includes(t));
       if (!hit) return false;
     }
     return true;

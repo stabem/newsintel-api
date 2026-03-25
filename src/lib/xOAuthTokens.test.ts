@@ -1,4 +1,4 @@
-import test, { after, mock } from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { upsertXOAuthTokens, refreshXOAuthToken, getXOAuthTokensWithRefresh, getXOAuthTokens } from './xOAuthTokens';
 
@@ -96,8 +96,8 @@ test('refreshXOAuthToken happy path: updates stored tokens and returns new value
   try {
     const result = await refreshXOAuthToken(userKey);
     assert.ok(result !== null, 'Expected result to be non-null');
-    assert.equal(result!.accessToken, 'new-access-token');
-    assert.equal(result!.refreshToken, 'new-refresh-token');
+    assert.equal(result?.accessToken, 'new-access-token');
+    assert.equal(result?.refreshToken, 'new-refresh-token');
 
     // Verify the stored token is updated
     const stored = await getXOAuthTokens(userKey);
@@ -127,8 +127,8 @@ test('refreshXOAuthToken with no new refresh_token in response preserves null', 
   try {
     const result = await refreshXOAuthToken(userKey);
     assert.ok(result !== null);
-    assert.equal(result!.accessToken, 'new-access-only');
-    assert.equal(result!.refreshToken, null);
+    assert.equal(result?.accessToken, 'new-access-only');
+    assert.equal(result?.refreshToken, null);
   } finally {
     fetchMock.mock.restore();
   }
@@ -152,7 +152,7 @@ test('getXOAuthTokensWithRefresh returns tokens as-is when no expiresAt', async 
 
   const result = await getXOAuthTokensWithRefresh(userKey);
   assert.ok(result !== null);
-  assert.equal(result!.accessToken, 'persistent-access');
+  assert.equal(result?.accessToken, 'persistent-access');
 });
 
 test('getXOAuthTokensWithRefresh returns tokens as-is when expiresAt is far in the future', async () => {
@@ -174,7 +174,7 @@ test('getXOAuthTokensWithRefresh returns tokens as-is when expiresAt is far in t
   try {
     const result = await getXOAuthTokensWithRefresh(userKey);
     assert.ok(result !== null);
-    assert.equal(result!.accessToken, 'fresh-access');
+    assert.equal(result?.accessToken, 'fresh-access');
     assert.equal(fetchCalls.length, 0, 'fetch should not be called when token is fresh');
   } finally {
     fetchMock.mock.restore();
@@ -205,8 +205,8 @@ test('getXOAuthTokensWithRefresh triggers refresh when token expires within 5 mi
   try {
     const result = await getXOAuthTokensWithRefresh(userKey);
     assert.ok(result !== null);
-    assert.equal(result!.accessToken, 'refreshed-access');
-    assert.equal(result!.refreshToken, 'refreshed-refresh');
+    assert.equal(result?.accessToken, 'refreshed-access');
+    assert.equal(result?.refreshToken, 'refreshed-refresh');
     assert.equal(fetchMock.mock.callCount(), 1, 'fetch should be called once for token refresh');
   } finally {
     fetchMock.mock.restore();
@@ -230,7 +230,7 @@ test('getXOAuthTokensWithRefresh returns original tokens when refresh fails', as
     const result = await getXOAuthTokensWithRefresh(userKey);
     // Refresh failed, falls through to return original tokens
     assert.ok(result !== null);
-    assert.equal(result!.accessToken, 'expiring-access');
+    assert.equal(result?.accessToken, 'expiring-access');
   } finally {
     fetchMock.mock.restore();
   }
@@ -254,7 +254,7 @@ test('getXOAuthTokensWithRefresh does not refresh when token has no refreshToken
   try {
     const result = await getXOAuthTokensWithRefresh(userKey);
     assert.ok(result !== null);
-    assert.equal(result!.accessToken, 'expiring-access-no-refresh');
+    assert.equal(result?.accessToken, 'expiring-access-no-refresh');
     assert.equal(fetchCalls.length, 0, 'fetch should not be called without a refresh token');
   } finally {
     fetchMock.mock.restore();
