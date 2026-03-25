@@ -409,65 +409,69 @@ test('callback returns safe provider error page on token exchange failure', asyn
 });
 
 test('success page does not contain localStorage', async () => {
-  await withApp(async (app) => {
-    setOAuthTokenExchangerForTests(async () => ({
-      access_token: 'x-access-token',
-    }));
-    setOAuthUserInfoFetcherForTests(async () => ({
-      id: '333',
-      username: 'no_ls_user',
-    }));
+  await withTestConfig(TEST_ALLOWLIST, () =>
+    withApp(async (app) => {
+      setOAuthTokenExchangerForTests(async () => ({
+        access_token: 'x-access-token',
+      }));
+      setOAuthUserInfoFetcherForTests(async () => ({
+        id: '333',
+        username: 'no_ls_user',
+      }));
 
-    const startRes = await app.inject({
-      method: 'POST',
-      url: '/oauth/x/start',
-      payload: { redirect_uri: 'https://example.com/callback' },
-    });
-    const state = startRes.json().state as string;
+      const startRes = await app.inject({
+        method: 'POST',
+        url: '/oauth/x/start',
+        payload: { redirect_uri: TEST_REDIRECT_URI },
+      });
+      const state = extractStateFromAuthorizeUrl(startRes.json().authorize_url);
 
-    const res = await app.inject({
-      method: 'GET',
-      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=code1`,
-    });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=code1`,
+      });
 
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.body.includes('localStorage'), false, 'success page must not reference localStorage');
-  });
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.includes('localStorage'), false, 'success page must not reference localStorage');
+    }),
+  );
 });
 
 test('successful callback sets HttpOnly session cookie', async () => {
-  await withApp(async (app) => {
-    setOAuthTokenExchangerForTests(async () => ({
-      access_token: 'x-access-cookie',
-      refresh_token: 'x-refresh-cookie',
-      token_type: 'bearer',
-      scope: 'tweet.read users.read',
-      expires_in: 3600,
-    }));
-    setOAuthUserInfoFetcherForTests(async () => ({
-      id: '444',
-      username: 'cookie_user',
-    }));
+  await withTestConfig(TEST_ALLOWLIST, () =>
+    withApp(async (app) => {
+      setOAuthTokenExchangerForTests(async () => ({
+        access_token: 'x-access-cookie',
+        refresh_token: 'x-refresh-cookie',
+        token_type: 'bearer',
+        scope: 'tweet.read users.read',
+        expires_in: 3600,
+      }));
+      setOAuthUserInfoFetcherForTests(async () => ({
+        id: '444',
+        username: 'cookie_user',
+      }));
 
-    const startRes = await app.inject({
-      method: 'POST',
-      url: '/oauth/x/start',
-      payload: { redirect_uri: 'https://example.com/callback' },
-    });
-    const state = startRes.json().state as string;
+      const startRes = await app.inject({
+        method: 'POST',
+        url: '/oauth/x/start',
+        payload: { redirect_uri: TEST_REDIRECT_URI },
+      });
+      const state = extractStateFromAuthorizeUrl(startRes.json().authorize_url);
 
-    const res = await app.inject({
-      method: 'GET',
-      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=code2`,
-    });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=code2`,
+      });
 
-    assert.equal(res.statusCode, 200);
-    const setCookie = String(res.headers['set-cookie'] || '');
-    assert.match(setCookie, /newsintel_session=/, 'should set session cookie');
-    assert.match(setCookie, /HttpOnly/i, 'cookie must be HttpOnly');
-    assert.match(setCookie, /SameSite=Lax/i, 'cookie must be SameSite=Lax');
-    assert.match(setCookie, /Max-Age=604800/i, 'cookie must have 7-day Max-Age');
-  });
+      assert.equal(res.statusCode, 200);
+      const setCookie = String(res.headers['set-cookie'] || '');
+      assert.match(setCookie, /newsintel_session=/, 'should set session cookie');
+      assert.match(setCookie, /HttpOnly/i, 'cookie must be HttpOnly');
+      assert.match(setCookie, /SameSite=Lax/i, 'cookie must be SameSite=Lax');
+      assert.match(setCookie, /Max-Age=604800/i, 'cookie must have 7-day Max-Age');
+    }),
+  );
 });
 
 test('/portal/session returns authenticated when session cookie holds valid key', async () => {
