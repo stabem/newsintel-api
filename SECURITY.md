@@ -33,6 +33,25 @@ We will acknowledge receipt as soon as possible and aim to provide a remediation
 - Prefer hardened container runtime flags in production (`--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges:true`).
 - Sentry error tracking (when enabled) scrubs `authorization`, `x-ops-admin-key`, `cookie`, and `x-api-key` headers before transmission.
 
+## Branch protection baseline (2026-03-25)
+
+`main` is protected with the following repository policy:
+
+- required status checks: `test`, `secret-scan`
+- require branches to be up to date before merging (`strict`)
+- require at least 1 approving review
+- dismiss stale reviews on new pushes
+- require code owner review
+- require conversation resolution before merge
+- enforce protections for admins (`enforce_admins = true`)
+- linear history enabled
+- force-pushes disabled
+- branch deletion disabled
+
+`qa-guardian` is currently **not** a required check because the `CLAUDE_CODE_OAUTH_TOKEN` secret needs renewal. Re-add it to required checks once the token is healthy again.
+
+These settings are part of the public-release hardening baseline and should be kept aligned with the active CI/review workflow set.
+
 ## Git history audit (2026-03-12)
 
 - The `.env` file was **never committed** to git history. Only `.env.example` (with placeholder values) exists in the initial commit.

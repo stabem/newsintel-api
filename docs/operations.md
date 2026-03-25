@@ -2,16 +2,21 @@
 
 ## Docker Usage
 
-### Run Full Stack
+### Safe baseline (default compose)
 
 ```bash
 docker compose up --build
 ```
 
-Services:
+The primary `docker-compose.yml` is intentionally **safe-by-default**:
+- no weak built-in Postgres password
+- no built-in Grafana `admin/admin`
+- no published Postgres/Redis ports
+
+You must provide real values for required secrets/env vars (for example via `.env`).
+
+Services exposed by default:
 - **API:** `http://localhost:8090`
-- **Postgres:** `localhost:5436` (container `5432`)
-- **Redis:** `localhost:6386` (container `6379`)
 
 Optional monitoring profile:
 
@@ -21,6 +26,26 @@ docker compose --profile monitoring up -d
 
 - **Prometheus:** `http://localhost:9090`
 - **Alertmanager:** `http://localhost:9093`
+
+### Local development convenience overlay
+
+For local development, use the explicit dev overlay:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+```
+
+Or the full local stack:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+```
+
+The dev overlay restores convenience defaults only for local use:
+- published Postgres port `5436`
+- published Redis port `6386`
+- dev Postgres password fallback (`newsintel`)
+- Grafana `admin/admin` fallback for local monitoring only
 
 ### Apply Migrations in Compose
 
