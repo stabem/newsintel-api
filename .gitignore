@@ -27,3 +27,11 @@ coverage/
 
 # MCP registry tokens
 .mcpregistry_*
+
+# Private keys / certificates
+*.pem
+*.key
+*.p12
+*.crt
+*.cer
+*.der
