@@ -20,9 +20,34 @@ jobs:
     timeout-minutes: 10
     environment: production
     steps:
+      - name: Check deploy configuration
+        id: config
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          HEALTH_URL: ${{ secrets.HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH HEALTH_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::notice::$name is not configured; skipping example deploy workflow."
+              missing=1
+            fi
+          done
+
+          if [ "$missing" -eq 1 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        if: steps.config.outputs.skip != 'true'
 
       - name: Deploy
+        if: steps.config.outputs.skip != 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -32,7 +57,8 @@ jobs:
           echo "Example: ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $DEPLOY_PATH && git pull && docker compose up -d --build'"
 
       - name: Health check
+        if: steps.config.outputs.skip != 'true'
         run: |
           sleep 8
-          curl -sf "${{ secrets.HEALTH_URL || 'http://localhost:8090/healthz' }}" || { echo "Health check failed!"; exit 1; }
+          curl -sf "${{ secrets.HEALTH_URL }}" || { echo "Health check failed!"; exit 1; }
           echo "Deploy OK"

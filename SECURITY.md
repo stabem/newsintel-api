@@ -34,7 +34,7 @@ We will acknowledge receipt as soon as possible and aim to provide a remediation
 
 `main` is protected with the following repository policy:
 
-- required status checks: `test`, `secret-scan`, `qa-guardian`
+- required status checks: `test`, `secret-scan`
 - require branches to be up to date before merging (`strict`)
 - require at least 1 approving review
 - dismiss stale reviews on new pushes
@@ -44,6 +44,8 @@ We will acknowledge receipt as soon as possible and aim to provide a remediation
 - linear history enabled
 - force-pushes disabled
 - branch deletion disabled
+
+`qa-guardian` is currently **not** a required check because the `CLAUDE_CODE_OAUTH_TOKEN` secret needs renewal. Re-add it to required checks once the token is healthy again.
 
 These settings are part of the public-release hardening baseline and should be kept aligned with the active CI/review workflow set.
 
