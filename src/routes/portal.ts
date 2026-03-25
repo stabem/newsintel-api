@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clearPortalSessionCookie, getPortalSessionToken } from '../lib/portalSession';
+import { clearPortalSessionCookie, getPortalSessionToken, isValidSessionToken } from '../lib/portalSession';
 
 const publicDir = join(process.cwd(), 'public');
 const css = readFileSync(join(publicDir, 'portal.css'), 'utf-8');
@@ -186,11 +186,13 @@ export async function portalRoutes(app: FastifyInstance) {
 
   app.get('/portal/session', async (request, _reply) => {
     const token = getPortalSessionToken(request);
-    return { authenticated: Boolean(token) };
+    if (!token) return { authenticated: false };
+    const valid = await isValidSessionToken(token);
+    return { authenticated: valid };
   });
 
-  app.post('/portal/session/clear', async (_, reply) => {
-    clearPortalSessionCookie(reply);
+  app.post('/portal/session/clear', async (request, reply) => {
+    clearPortalSessionCookie(reply, request);
     return { success: true };
   });
 

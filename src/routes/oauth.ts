@@ -534,7 +534,7 @@ export async function oauthRoutes(app: FastifyInstance) {
       });
 
       // Set HttpOnly session cookie for portal browser flow
-      setPortalSessionCookie(reply, created.key);
+      setPortalSessionCookie(reply, created.key, request);
 
       return reply.type('text/html; charset=utf-8').send(
         successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),

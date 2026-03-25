@@ -372,21 +372,37 @@ test('successful callback sets HttpOnly session cookie', async () => {
     assert.match(setCookie, /newsintel_session=/, 'should set session cookie');
     assert.match(setCookie, /HttpOnly/i, 'cookie must be HttpOnly');
     assert.match(setCookie, /SameSite=Lax/i, 'cookie must be SameSite=Lax');
+    assert.match(setCookie, /Max-Age=604800/i, 'cookie must have 7-day Max-Age');
   });
 });
 
-test('/portal/session returns authenticated when session cookie is present', async () => {
+test('/portal/session returns authenticated when session cookie holds valid key', async () => {
   await withApp(async (app) => {
     const res = await app.inject({
       method: 'GET',
       url: '/portal/session',
       headers: {
-        cookie: 'newsintel_session=some-test-token',
+        cookie: 'newsintel_session=test-newsintel-key',
       },
     });
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.json().authenticated, true);
+  });
+});
+
+test('/portal/session returns unauthenticated for invalid token', async () => {
+  await withApp(async (app) => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/portal/session',
+      headers: {
+        cookie: 'newsintel_session=garbage-invalid-token',
+      },
+    });
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().authenticated, false, 'invalid token must not be treated as authenticated');
   });
 });
 
