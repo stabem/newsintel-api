@@ -1,0 +1,26 @@
+{
+  "name": "@stabem/newsintel-openclaw",
+  "version": "0.1.0",
+  "private": false,
+  "description": "OpenClaw/Claude bundle for NewsIntel MCP",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stabem/newsintel-api.git",
+    "directory": "integrations/newsintel-openclaw"
+  },
+  "homepage": "https://github.com/stabem/newsintel-api/tree/main/integrations/newsintel-openclaw",
+  "keywords": [
+    "openclaw",
+    "claude",
+    "plugin",
+    "bundle",
+    "mcp",
+    "newsintel",
+    "news"
+  ],
+  "openclaw": {
+    "bundleFormat": "claude",
+    "hostTargets": ["openclaw", "claude"]
+  }
+}
