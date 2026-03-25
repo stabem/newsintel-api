@@ -1,0 +1,96 @@
+name: Auto-merge (post-QA)
+
+# This workflow enables auto-merge AFTER QA Guardian succeeds.
+# It is triggered via workflow_run, which means:
+#   1. The workflow YAML always comes from the default branch (main),
+#      so PR authors cannot modify it to exfiltrate secrets.
+#   2. PR code is never checked out or executed here.
+#   3. MERGE_TOKEN is isolated from all PR-code-executing jobs.
+#
+# See: https://github.com/stabem/newsintel-api/issues/280
+
+on:
+  workflow_run:
+    workflows: ["QA Guardian (Claude)"]
+    types: [completed]
+
+permissions:
+  contents: read         # minimum required for workflow_run context
+  pull-requests: read    # read PR metadata in the resolve step
+
+jobs:
+  enable-auto-merge:
+    # Only run when QA Guardian succeeded on a pull_request event
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Resolve PR and validate eligibility
+        id: pr
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const prs = context.payload.workflow_run.pull_requests;
+            if (!prs || prs.length === 0) {
+              core.info('No pull requests associated with this workflow run — skipping.');
+              core.setOutput('skip', 'true');
+              return;
+            }
+
+            const prNumber = prs[0].number;
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            // Block fork PRs — merge credentials must not act on external code
+            if (pr.data.head.repo.full_name !== `${context.repo.owner}/${context.repo.repo}`) {
+              core.info('Fork PR detected — skipping auto-merge.');
+              core.setOutput('skip', 'true');
+              return;
+            }
+
+            if (pr.data.draft) {
+              core.info('Draft PR — skipping auto-merge.');
+              core.setOutput('skip', 'true');
+              return;
+            }
+
+            const labels = pr.data.labels.map(l => l.name);
+            if (labels.includes('no-automerge')) {
+              core.info('PR has no-automerge label — skipping.');
+              core.setOutput('skip', 'true');
+              return;
+            }
+
+            core.setOutput('skip', 'false');
+            core.setOutput('number', String(prNumber));
+
+      - name: Enable auto-merge
+        if: steps.pr.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.MERGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR_NUMBER="${{ steps.pr.outputs.number }}"
+          REPO="${{ github.repository }}"
+
+          echo "Enabling auto-merge for PR #${PR_NUMBER}"
+          if gh pr merge "$PR_NUMBER" --repo "$REPO" --auto --squash --delete-branch; then
+            echo "Auto-merge enabled successfully"
+            exit 0
+          fi
+
+          echo "Auto-merge command failed. Checking if already enabled..."
+          AUTO_STATE=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$AUTO_STATE" = "true" ]; then
+            echo "Auto-merge was already enabled"
+            exit 0
+          fi
+
+          echo "Failed to enable auto-merge and it is not already enabled"
+          exit 1
