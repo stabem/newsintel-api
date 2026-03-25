@@ -8,12 +8,12 @@ All configuration is via environment variables. Copy `.env.example` to `.env` fo
 |---|---|---|---|
 | `PORT` | No | `8090` | HTTP server port |
 | `HOST` | No | `0.0.0.0` | HTTP bind host |
-| `API_KEYS` | Yes | `dev-newsintel-key` | Comma-separated global API keys (required in non-test env) |
+| `API_KEYS` | Yes | _(empty)_ | Comma-separated global API keys (required in non-test env; set explicitly in `.env`) |
 | `WORKSPACE_API_KEYS` | No | _(empty)_ | Per-workspace keys in format `workspace:key1\|key2,workspace2:key3` |
 | `DEFAULT_WORKSPACE_ID` | No | `default` | Workspace used when `x-workspace-id` header is absent |
 | `DATABASE_URL` | Yes (for persistence/queue) | _(empty)_ | PostgreSQL connection string |
 | `REDIS_URL` | Yes (for caching) | _(empty)_ | Redis connection string |
-| `CORS_ORIGIN` | No | _(empty)_ | CORS origin allowlist (empty = allow all) |
+| `CORS_ORIGIN` | No | _(empty)_ | CORS origin allowlist (empty = block cross-origin requests by default) |
 
 ## Briefing
 
@@ -58,14 +58,14 @@ All configuration is via environment variables. Copy `.env.example` to `.env` fo
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `OPS_ADMIN_KEY` | Yes (for `/ops/status`) | `dev-ops-admin-key` | Admin secret for `x-ops-admin-key` header |
-| `TOKEN_ENCRYPTION_SECRET` | Yes (non-test) | `dev-token-encryption-secret-change-me` | AES-256-GCM key derivation secret for token encryption at rest |
+| `OPS_ADMIN_KEY` | Yes (for `/ops/status`) | _(empty)_ | Admin secret for `x-ops-admin-key` header; set explicitly in `.env` |
+| `TOKEN_ENCRYPTION_SECRET` | Yes (non-test) | _(empty)_ | AES-256-GCM key derivation secret for token encryption at rest; set explicitly in `.env` |
 
 ## X.com OAuth2 PKCE
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `X_OAUTH_CLIENT_ID` | Yes (for OAuth) | `dev-x-client-id` | X.com OAuth2 client ID |
+| `X_OAUTH_CLIENT_ID` | Yes (for OAuth) | _(empty)_ | X.com OAuth2 client ID; set explicitly in `.env` |
 | `X_OAUTH_CLIENT_SECRET` | Optional | _(empty)_ | X.com OAuth2 client secret (confidential client) |
 | `X_OAUTH_REDIRECT_URI` | Recommended | _(empty)_ | Default callback URI |
 | `X_OAUTH_AUTHORIZE_URL` | No | `https://x.com/i/oauth2/authorize` | Authorization endpoint |

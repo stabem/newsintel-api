@@ -90,8 +90,12 @@ For AI agents, use the [MCP server](./integrations/newsintel-mcp/) for native to
 ```bash
 git clone https://github.com/stabem/newsintel-api.git && cd newsintel-api
 cp .env.example .env
-# set strong values for DATABASE_URL, POSTGRES_PASSWORD, GF_SECURITY_ADMIN_* before first run
-# example production-ish internal DB URL: postgresql://newsintel:<strong-password>@postgres:5432/newsintel
+# REQUIRED before first run: replace all CHANGE_ME_* placeholders in .env
+# example internal DB URL: postgresql://newsintel:<strong-password>@postgres:5432/newsintel
+# generate strong secrets, e.g.:
+#   API_KEYS=$(openssl rand -hex 24)
+#   OPS_ADMIN_KEY=$(openssl rand -hex 32)
+#   TOKEN_ENCRYPTION_SECRET=$(openssl rand -hex 32)
 
 docker compose up --build -d
 
@@ -99,12 +103,13 @@ docker compose up --build -d
 curl -sS http://localhost:8090/healthz
 ```
 
-> The primary `docker-compose.yml` is **safe-by-default**: no default weak DB/Grafana credentials and no published Postgres/Redis ports.
+> The primary `docker-compose.yml` is **safe-by-default**: no built-in weak DB/Grafana credentials and no published Postgres/Redis ports. You still must replace the `CHANGE_ME_*` placeholders in `.env` before using it outside throwaway local testing.
 
 ### Option C: Local development
 
 ```bash
 npm ci && cp .env.example .env
+# For local dev, replace the CHANGE_ME_* placeholders with local-only values first.
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
 npm run migrate:up && npm run dev
 ```
