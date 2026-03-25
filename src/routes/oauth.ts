@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
+import { logger } from '../lib/logger';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
 import { userKeyFromAuth, userKeyFromXIdentity } from '../lib/userKey';
 import { upsertXOAuthTokens } from '../lib/xOAuthTokens';
@@ -385,6 +386,10 @@ const oauthCallbackQuerySchema = {
 } as const;
 
 export async function oauthRoutes(app: FastifyInstance) {
+  if (config.xOAuthClientId && config.oauthRedirectAllowlist.length === 0 && !config.xOAuthRedirectUri) {
+    logger.warn({ component: 'oauth' }, 'OAUTH_REDIRECT_ALLOWLIST and X_OAUTH_REDIRECT_URI are both empty — all non-localhost OAuth starts will be rejected');
+  }
+
   app.post('/oauth/x/start', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } }, schema: oauthStartBodySchema }, async (request, reply) => {
     if (!config.xOAuthClientId) return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
 
