@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { metricsToPrometheusText } from '../lib/metrics';
 import { opsAdminAuth } from './ops';

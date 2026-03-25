@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { config } from '../config';
 import { getRedis } from './cache';
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 import { finalPassPtBrTextCleanup } from './textNormalization';
 import { logger } from './logger';
 

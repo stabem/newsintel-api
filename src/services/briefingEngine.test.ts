@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withTestConfig } from '../config';
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 import { applyBriefingGates } from './briefingEngine';
 
 function makeItem(partial: Partial<NewsItem> & Pick<NewsItem, 'id' | 'bias_label'>): NewsItem {

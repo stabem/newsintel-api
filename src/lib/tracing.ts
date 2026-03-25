@@ -18,7 +18,7 @@ function resolveServiceVersion(): string {
     try {
       if (!fs.existsSync(candidate)) continue;
       const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as { version?: string };
-      if (parsed.version && parsed.version.trim()) return parsed.version.trim();
+      if (parsed.version?.trim()) return parsed.version.trim();
     } catch {
       // try next candidate
     }

@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
 import { fetchNewsBatch } from '../services/newsProviders';
@@ -152,7 +152,7 @@ export async function newsRoutes(app: FastifyInstance) {
     };
 
     const fetchLimit = Math.max(limit, Math.min(200, limit * page));
-    const { items: externalItems, sourcesQueried } = await fetchNewsBatch({
+    const { items: externalItems } = await fetchNewsBatch({
       country: filters.country,
       topics: queryTopics,
       lang: filters.lang,
@@ -196,7 +196,7 @@ export async function newsRoutes(app: FastifyInstance) {
     const boosted = applyTrendingBoost(hybridBlended);
 
     const sortedStories = stableSortByRelevance(dedupNewsItems(boosted));
-    const bundles = buildStoryBundles(sortedStories);
+    const _bundles = buildStoryBundles(sortedStories);
     const leaders = selectStoryLeaders(sortedStories);
 
     const offset = (page - 1) * limit;

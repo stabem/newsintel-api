@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
 import { getRedis } from '../lib/cache';

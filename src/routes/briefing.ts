@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { generateBriefing } from '../services/briefingEngine';
 import { getDbPool } from '../lib/db';

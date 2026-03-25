@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MockXGraphAdapter, XFollowingPage, XFollowUser, hasXScope } from './xGraphAdapter';
+import { MockXGraphAdapter, type XFollowingPage, type XFollowUser, hasXScope } from './xGraphAdapter';
 
 function makeUser(id: string, username?: string): XFollowUser {
   return { id, username, name: username || `User ${id}` };

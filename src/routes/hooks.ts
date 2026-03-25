@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { config } from '../config';
 import { createProfileSyncJob, markProfileSyncJobQueued } from '../lib/profileSyncJobs';

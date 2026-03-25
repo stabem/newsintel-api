@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { bearerAuth } from '../lib/auth';
 import { createDynamicApiKey, listDynamicApiKeys, revokeDynamicApiKey } from '../lib/dynamicApiKeys';
 import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
