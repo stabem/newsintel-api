@@ -1,0 +1,38 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+# This workflow is an EXAMPLE for self-hosted deployments.
+# Adapt runs-on, paths, and secrets to your own infrastructure.
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          echo "Customize this step for your infrastructure."
+          echo "Example: ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $DEPLOY_PATH && git pull && docker compose up -d --build'"
+
+      - name: Health check
+        run: |
+          sleep 8
+          curl -sf "${{ secrets.HEALTH_URL || 'http://localhost:8090/healthz' }}" || { echo "Health check failed!"; exit 1; }
+          echo "Deploy OK"

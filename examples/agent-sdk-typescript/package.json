@@ -1,0 +1,15 @@
+{
+  "name": "newsintel-agent-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example: NewsIntel API + Claude Agent SDK",
+  "scripts": {
+    "start": "npx tsx agent.ts",
+    "tool-use": "npx tsx tool-use.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.52.0",
+    "tsx": "^4.21.0"
+  }
+}

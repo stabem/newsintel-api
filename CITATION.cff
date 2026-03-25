@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "NewsIntel API"
+abstract: "Personalized news intelligence API for AI agents and developer workflows."
+authors:
+  - alias: stabem
+url: "https://github.com/stabem/newsintel-api"
+repository-code: "https://github.com/stabem/newsintel-api"
+license: ISC
+version: "0.1.0"
+date-released: "2026-03-10"
+keywords:
+  - news-api
+  - ai-agents
+  - mcp
+  - model-context-protocol
+  - personalization
+  - briefing

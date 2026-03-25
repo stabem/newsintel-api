@@ -1,0 +1,70 @@
+{
+  "name": "newsintel-api",
+  "version": "0.1.0",
+  "description": "Multi-workspace personalized news intelligence API",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "API_KEYS=test-newsintel-key WORKSPACE_API_KEYS=workspace-only:workspace-only-key OPS_ADMIN_KEY=test-ops-admin-key TOKEN_ENCRYPTION_SECRET=test-token-secret X_OAUTH_CLIENT_ID=test-x-client NEWSINTEL_DISABLE_REMOTE_FETCH=true tsx --test src/*.test.ts src/**/*.test.ts",
+    "test:openapi-snapshot": "API_KEYS=test-newsintel-key WORKSPACE_API_KEYS=workspace-only:workspace-only-key OPS_ADMIN_KEY=test-ops-admin-key TOKEN_ENCRYPTION_SECRET=test-token-secret X_OAUTH_CLIENT_ID=test-x-client NEWSINTEL_DISABLE_REMOTE_FETCH=true tsx --test src/openapi.snapshot.test.ts",
+    "test:openapi-snapshot:update": "UPDATE_OPENAPI_SNAPSHOT=1 npm run test:openapi-snapshot",
+    "dev": "tsx src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js",
+    "lint": "biome lint src/",
+    "lint:fix": "biome check --write src/",
+    "format": "biome format --write src/",
+    "migrate:up": "tsx scripts/migrate.ts",
+    "migrate:rollback": "tsx scripts/migrate-rollback.ts",
+    "migrate:status": "tsx scripts/migrate-status.ts"
+  },
+  "keywords": [
+    "fastify",
+    "news",
+    "api",
+    "typescript"
+  ],
+  "author": "stabem",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stabem/newsintel-api.git"
+  },
+  "homepage": "https://newsintelapi.com",
+  "bugs": {
+    "url": "https://github.com/stabem/newsintel-api/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": false,
+  "type": "commonjs",
+  "dependencies": {
+    "@fastify/cors": "^11.2.0",
+    "@fastify/helmet": "^13.0.2",
+    "@fastify/rate-limit": "^10.3.0",
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.71.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.213.0",
+    "@opentelemetry/sdk-node": "^0.213.0",
+    "@sentry/node": "^10.43.0",
+    "dotenv": "^17.3.1",
+    "fastify": "^5.8.2",
+    "ioredis": "^5.10.0",
+    "node-cron": "^4.2.1",
+    "pg": "^8.20.0",
+    "pg-boss": "^12.14.0",
+    "pino": "^10.3.1",
+    "rss-parser": "^3.13.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.6",
+    "@types/node": "^25.3.5",
+    "@types/pg": "^8.18.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,106 @@
+services:
+  newsintel-api:
+    build: .
+    container_name: newsintel-api
+    env_file:
+      - .env
+    environment:
+      # Local-dev defaults only (override via .env for any shared/staging/prod context)
+      PORT: ${PORT:-8090}
+      HOST: ${HOST:-0.0.0.0}
+      API_KEYS: ${API_KEYS:?API_KEYS must be set}
+      OPS_ADMIN_KEY: ${OPS_ADMIN_KEY:?OPS_ADMIN_KEY must be set}
+      TOKEN_ENCRYPTION_SECRET: ${TOKEN_ENCRYPTION_SECRET:?TOKEN_ENCRYPTION_SECRET must be set}
+      X_OAUTH_CLIENT_ID: ${X_OAUTH_CLIENT_ID:?X_OAUTH_CLIENT_ID must be set}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://newsintel:newsintel@postgres:5432/newsintel}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NEWSINTEL_DISABLE_REMOTE_FETCH: ${NEWSINTEL_DISABLE_REMOTE_FETCH:-true}
+    ports:
+      - "8090:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    user: "node"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: newsintel-postgres
+    environment:
+      POSTGRES_DB: newsintel
+      POSTGRES_USER: newsintel
+      POSTGRES_PASSWORD: newsintel
+    ports:
+      - "5436:5432"
+    volumes:
+      - newsintel_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U newsintel -d newsintel"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: newsintel-redis
+    ports:
+      - "6386:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: newsintel-prometheus
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - newsintel-api
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: newsintel-alertmanager
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+    volumes:
+      - ./prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+
+  grafana:
+    image: grafana/grafana:11.1.4
+    container_name: newsintel-grafana
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  newsintel_pg:
