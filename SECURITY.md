@@ -48,8 +48,6 @@ We will acknowledge receipt as soon as possible and aim to provide a remediation
 - force-pushes disabled
 - branch deletion disabled
 
-`qa-guardian` is currently **not** a required check because the `CLAUDE_CODE_OAUTH_TOKEN` secret needs renewal. Re-add it to required checks once the token is healthy again.
-
 These settings are part of the public-release hardening baseline and should be kept aligned with the active CI/review workflow set.
 
 ## Git history audit (2026-03-12)
