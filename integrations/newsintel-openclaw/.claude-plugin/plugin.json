@@ -1,0 +1,20 @@
+{
+  "name": "newsintel",
+  "version": "0.1.0",
+  "description": "Personalized news intelligence MCP bundle for OpenClaw and Claude-compatible hosts",
+  "author": {
+    "name": "Gabriel / stabem",
+    "url": "https://github.com/stabem"
+  },
+  "homepage": "https://github.com/stabem/newsintel-api/tree/main/integrations/newsintel-openclaw",
+  "repository": "https://github.com/stabem/newsintel-api",
+  "license": "ISC",
+  "keywords": [
+    "newsintel",
+    "mcp",
+    "openclaw",
+    "claude",
+    "news",
+    "agent"
+  ]
+}

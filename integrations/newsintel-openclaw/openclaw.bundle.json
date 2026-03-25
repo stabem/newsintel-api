@@ -1,0 +1,7 @@
+{
+  "id": "newsintel",
+  "name": "NewsIntel",
+  "description": "Claude-format MCP bundle for OpenClaw and compatible hosts.",
+  "format": "claude",
+  "hostTargets": ["openclaw", "claude"]
+}

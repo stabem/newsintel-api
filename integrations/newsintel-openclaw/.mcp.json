@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "newsintel": {
+      "command": "npx",
+      "args": ["-y", "@stabem/newsintel-mcp"],
+      "env": {
+        "NEWSINTEL_API_BASE": "https://newsintelapi.com"
+      }
+    }
+  }
+}

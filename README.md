@@ -35,6 +35,7 @@
   <a href="https://newsintelapi.com/portal"><strong>Try the Portal</strong></a> &nbsp;&bull;&nbsp;
   <a href="./docs/api-reference.md"><strong>API Reference</strong></a> &nbsp;&bull;&nbsp;
   <a href="./integrations/newsintel-mcp/"><strong>MCP Server</strong></a> &nbsp;&bull;&nbsp;
+  <a href="./integrations/newsintel-openclaw/"><strong>OpenClaw Bundle</strong></a> &nbsp;&bull;&nbsp;
   <a href="./docs/architecture.md"><strong>Architecture</strong></a> &nbsp;&bull;&nbsp;
   <a href="./CONTRIBUTING.md"><strong>Contributing</strong></a>
 </p>
@@ -151,6 +152,18 @@ Or add to your `.mcp.json`:
 Tools: `sync_profile` | `get_profile` | `get_news_briefing`
 
 See [`integrations/newsintel-mcp/README.md`](./integrations/newsintel-mcp/README.md) for full docs.
+
+### OpenClaw bundle
+
+Install from ClawHub once published:
+
+```bash
+openclaw plugins install clawhub:@stabem/newsintel-openclaw
+openclaw gateway restart
+```
+
+The bundle ships a Claude-compatible `.mcp.json` wrapper around the hosted npm package `@stabem/newsintel-mcp`.
+Source lives in [`integrations/newsintel-openclaw/`](./integrations/newsintel-openclaw/).
 
 ### Anthropic SDK (tool use + agents)
 
