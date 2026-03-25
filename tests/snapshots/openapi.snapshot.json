@@ -416,7 +416,7 @@
         "parameters": [
           {
             "in": "query",
-            "name": "state",
+            "name": "poll_token",
             "required": true,
             "schema": {
               "maxLength": 500,
@@ -494,7 +494,7 @@
                 }
               }
             },
-            "description": "Invalid or missing state parameter"
+            "description": "Invalid or missing poll_token parameter"
           },
           "429": {
             "description": "Rate limited"
@@ -537,13 +537,14 @@
                       "format": "uri",
                       "type": "string"
                     },
+                    "poll_token": {
+                      "description": "Opaque token for polling /oauth/x/poll (not the OAuth state)",
+                      "type": "string"
+                    },
                     "provider": {
                       "enum": [
                         "x"
                       ],
-                      "type": "string"
-                    },
-                    "state": {
                       "type": "string"
                     },
                     "success": {
@@ -557,7 +558,7 @@
                     "success",
                     "provider",
                     "authorize_url",
-                    "state"
+                    "poll_token"
                   ],
                   "type": "object"
                 }

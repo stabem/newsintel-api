@@ -974,12 +974,12 @@ export async function openapiRoutes(app: FastifyInstance) {
                   'application/json': {
                     schema: {
                       type: 'object',
-                      required: ['success', 'provider', 'authorize_url', 'state'],
+                      required: ['success', 'provider', 'authorize_url', 'poll_token'],
                       properties: {
                         success: { type: 'boolean', enum: [true] },
                         provider: { type: 'string', enum: ['x'] },
                         authorize_url: { type: 'string', format: 'uri' },
-                        state: { type: 'string' },
+                        poll_token: { type: 'string', description: 'Opaque token for polling /oauth/x/poll (not the OAuth state)' },
                       },
                     },
                   },
@@ -1031,7 +1031,7 @@ export async function openapiRoutes(app: FastifyInstance) {
             summary:
               'Poll for OAuth result (CLI auth flow). Returns pending/completed/error status with API key on completion.',
             parameters: [
-              { name: 'state', in: 'query', required: true, schema: { type: 'string', minLength: 10, maxLength: 500 } },
+              { name: 'poll_token', in: 'query', required: true, schema: { type: 'string', minLength: 10, maxLength: 500 } },
             ],
             responses: {
               '200': {
@@ -1054,7 +1054,7 @@ export async function openapiRoutes(app: FastifyInstance) {
                 },
               },
               '400': {
-                description: 'Invalid or missing state parameter',
+                description: 'Invalid or missing poll_token parameter',
                 content: { 'application/json': { schema: ErrorResponse } },
               },
               '429': { description: 'Rate limited' },
