@@ -13,12 +13,16 @@ permissions:
 
 jobs:
   qa-guardian:
+    # Only run on internal PRs — fork PRs lack secrets and write access
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
       - name: Checkout PR branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -40,7 +44,7 @@ jobs:
 
       - name: Detect self-updates to QA workflow
         id: self_change
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3
         with:
           filters: |
             qa_guardian_workflow:
@@ -48,7 +52,7 @@ jobs:
 
       - name: Claude Code QA review
         if: steps.self_change.outputs.qa_guardian_workflow != 'true'
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@18c2b94d83ba2647c1a5e025edb06441c4a7b46e # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           use_sticky_comment: true
