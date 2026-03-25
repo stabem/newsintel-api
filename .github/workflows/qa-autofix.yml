@@ -14,11 +14,13 @@ on:
         required: false
         type: string
 
+# Note: MERGE_TOKEN is intentionally NOT used in this workflow.
+# Merge credentials must stay isolated from jobs that execute PR code.
+# See: https://github.com/stabem/newsintel-api/issues/280
 permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: write       # needed to push autofix commits to PR branch
+  pull-requests: write  # needed to post PR comments
+  issues: write         # needed for issue_comment trigger context
 
 jobs:
   resolve-pr:

@@ -5,9 +5,12 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
+# Permissions minimized: no merge credentials in this workflow.
+# Auto-merge is handled by a separate workflow (auto-merge.yml) triggered
+# via workflow_run, so MERGE_TOKEN is never exposed to PR-executed code.
+# See: https://github.com/stabem/newsintel-api/issues/280
 permissions:
-  id-token: write
-  contents: write
+  contents: read
   pull-requests: write
   issues: write
 
@@ -79,27 +82,6 @@ jobs:
           echo "Skipping Claude Code QA review for this run because .github/workflows/qa-guardian.yml changed in this PR."
           echo "This avoids self-mutating workflow validation failure in anthropics/claude-code-action."
 
-      - name: Enable PR auto-merge (after QA success)
-        if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && !contains(join(github.event.pull_request.labels.*.name, ','), 'no-automerge') }}
-        env:
-          GH_TOKEN: ${{ secrets.MERGE_TOKEN }}
-        run: |
-          set -euo pipefail
-          PR_NUMBER="${{ github.event.pull_request.number }}"
-          REPO="${{ github.repository }}"
-
-          echo "Enabling auto-merge for PR #${PR_NUMBER}"
-          if gh pr merge "$PR_NUMBER" --repo "$REPO" --auto --squash --delete-branch; then
-            echo "Auto-merge enabled successfully"
-            exit 0
-          fi
-
-          echo "Auto-merge command failed. Checking if auto-merge is already enabled..."
-          AUTO_STATE=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')
-          if [ "$AUTO_STATE" = "true" ]; then
-            echo "Auto-merge was already enabled"
-            exit 0
-          fi
-
-          echo "Failed to enable auto-merge and it is not already enabled"
-          exit 1
+      # Auto-merge was removed from this workflow to isolate merge
+      # credentials from PR-executed code. It now runs in auto-merge.yml
+      # via workflow_run after this workflow succeeds. (#280)
