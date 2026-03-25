@@ -27,3 +27,12 @@ coverage/
 
 # MCP registry tokens
 .mcpregistry_*
+
+# TLS / signing key material
+*.pem
+*.key
+*.cert
+*.crt
+*.p12
+*.pfx
+*.jks
