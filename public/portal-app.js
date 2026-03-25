@@ -12,9 +12,17 @@
 
   let refreshTimer = null;
   let allItems = [];
+  let sessionActive = false;
 
-  function getApiKey() {
-    try { return localStorage.getItem('newsintel_api_key') || ''; } catch { return ''; }
+  async function checkSession() {
+    try {
+      const res = await fetch('/portal/session');
+      const body = await res.json();
+      sessionActive = Boolean(body && body.authenticated);
+    } catch {
+      sessionActive = false;
+    }
+    return sessionActive;
   }
 
   function setActiveView(view) {
@@ -44,40 +52,27 @@
     }
   }
 
-  let tokenVisible = false;
-
-  function maskToken(token) {
-    if (!token) return '';
-    if (token.length <= 12) return '••••••';
-    return token.slice(0, 8) + '••••••••••••' + token.slice(-4);
-  }
-
-  function updateCachedKeyUi() {
+  function updateSessionUi() {
     const card = document.getElementById('cachedKeyCard');
     const el = document.getElementById('cachedKey');
     const hint = document.getElementById('noKeyHint');
     const connectCard = document.getElementById('connectTokenCard');
     const connectValue = document.getElementById('connectTokenValue');
-    const toggleBtn = document.getElementById('toggleTokenVisibility');
     if (!card || !el || !hint) return;
-    const key = getApiKey();
-    if (key) {
+    if (sessionActive) {
       card.style.display = 'block';
-      el.textContent = key;
+      el.textContent = 'Session active (key stored securely)';
       hint.style.display = 'none';
       if (connectCard && connectValue) {
         connectCard.style.display = 'block';
-        connectValue.textContent = tokenVisible ? key : maskToken(key);
+        connectValue.textContent = 'Authenticated';
       }
-      if (toggleBtn) toggleBtn.textContent = tokenVisible ? 'Hide token' : 'Show token';
     } else {
       card.style.display = 'none';
       el.textContent = '';
       hint.style.display = 'block';
       if (connectCard) connectCard.style.display = 'none';
       if (connectValue) connectValue.textContent = '';
-      if (toggleBtn) toggleBtn.textContent = 'Show token';
-      tokenVisible = false;
     }
   }
 
@@ -369,8 +364,8 @@
     renderPosts(filtered, false);
   }
 
-  async function loadFromNews(headers, page) {
-    const res = await fetch('/v1/news/search?limit=24&page=' + page + '&lang=pt,en', { headers });
+  async function loadFromNews(page) {
+    const res = await fetch('/v1/news/search?limit=24&page=' + page + '&lang=pt,en');
     if (!res.ok) {
       let payload = null;
       try { payload = await res.json(); } catch {}
@@ -384,16 +379,13 @@
   }
 
   async function loadMoreNews() {
-    if (loadingMore || authBlocked) return;
-    const key = getApiKey();
-    if (!key) return;
-    const headers = { Authorization: 'Bearer ' + key };
+    if (loadingMore || authBlocked || !sessionActive) return;
     loadingMore = true;
     if (feedLoader) { feedLoader.classList.add('active'); feedLoader.textContent = 'Loading more stories...'; }
 
     try {
       const page = feedPage + 1;
-      const next = await loadFromNews(headers, page);
+      const next = await loadFromNews(page);
       const incoming = (next.items || []).filter(item => {
         const id = String(item && item.id ? item.id : '');
         if (!id || seenIds.has(id)) return false;
@@ -403,7 +395,7 @@
 
       if (incoming.length === 0) {
         feedPage = 0;
-        const latest = await loadFromNews(headers, 1);
+        const latest = await loadFromNews(1);
         const fresh = (latest.items || []).filter(item => {
           const id = String(item && item.id ? item.id : '');
           if (!id || seenIds.has(id)) return false;
@@ -429,6 +421,7 @@
     } catch (error) {
       if (error && error.status === 401) {
         authBlocked = true;
+        sessionActive = false;
         consecutiveNoopLoads = 3;
         renderConnectCard('Session expired', 'Reconnect your X account to continue.');
         if (feedMeta) feedMeta.textContent = '';
@@ -449,21 +442,19 @@
   }
 
   async function refreshDashboard() {
-    const key = getApiKey();
-    if (!key) {
+    if (!sessionActive) {
       authBlocked = true;
       renderConnectCard('Connect your X account', 'Connect once to unlock your personalized feed.');
       if (feedMeta) feedMeta.textContent = '';
       return;
     }
     authBlocked = false;
-    const headers = { Authorization: 'Bearer ' + key };
     if (feedMeta) feedMeta.textContent = '';
     if (progressBar) progressBar.classList.add('active');
     renderSkeletonPosts();
 
     try {
-      const first = await loadFromNews(headers, 1);
+      const first = await loadFromNews(1);
       const sorted = (Array.isArray(first.items) ? first.items : [])
         .filter(Boolean)
         .sort((a, b) => Number(b.focus_score || 0) - Number(a.focus_score || 0));
@@ -481,12 +472,12 @@
       renderPosts(feedItems, false);
       renderTrending(feedItems);
 
-      // Auto-sync fallback: if user has API key but no X-sourced items, trigger background sync once
+      // Auto-sync fallback: if user has session but no X-sourced items, trigger background sync once
       const hasXItems = sorted.some(item => String(item.source || '').startsWith('x:') || String(item.source_name || '').startsWith('@'));
-      if (!hasXItems && key) {
+      if (!hasXItems && sessionActive) {
         fetch('/v1/profile/sync', {
           method: 'POST',
-          headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ mode: 'x-api' }),
         }).catch(() => {});
       }
@@ -494,6 +485,7 @@
       if (feedMeta) feedMeta.textContent = '';
     } catch (error) {
       if (error && error.status === 401) {
+        sessionActive = false;
         renderConnectCard('Session expired', 'Reconnect your X account to continue.');
         if (feedMeta) feedMeta.textContent = '';
       } else if (error && error.status === 429) {
@@ -581,21 +573,11 @@
     checkHealth().catch(() => {});
   });
 
-  document.getElementById('copyCachedKey')?.addEventListener('click', async () => {
-    const key = getApiKey();
-    if (!key) return;
-    try { await navigator.clipboard.writeText(key); } catch {}
-  });
-
-  document.getElementById('toggleTokenVisibility')?.addEventListener('click', () => {
-    tokenVisible = !tokenVisible;
-    updateCachedKeyUi();
-  });
-
-  document.getElementById('clearCachedKey')?.addEventListener('click', () => {
-    try { localStorage.removeItem('newsintel_api_key'); } catch {}
-    updateCachedKeyUi();
-    renderStatusCard('Local key removed', 'Connect with X again to get a new key.');
+  document.getElementById('clearCachedKey')?.addEventListener('click', async () => {
+    try { await fetch('/portal/session/clear', { method: 'POST' }); } catch {}
+    sessionActive = false;
+    updateSessionUi();
+    renderStatusCard('Session cleared', 'Connect with X again to start a new session.');
   });
 
   autoRefresh?.addEventListener('change', () => syncAutoRefresh());
@@ -621,7 +603,9 @@
 
   // Init
   checkHealth().catch(() => {});
-  updateCachedKeyUi();
-  refreshDashboard().catch(() => {});
+  checkSession().then(() => {
+    updateSessionUi();
+    refreshDashboard().catch(() => {});
+  });
   syncAutoRefresh();
 })();
