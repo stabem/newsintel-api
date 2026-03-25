@@ -85,7 +85,7 @@ docker run --rm -p 8090:8090 \
 
 ## VPS + Tunnel Deployment
 
-For VPS deployment with Cloudflare Tunnel and custom domain, see [`RUNBOOK_VPS_TUNNEL.md`](./RUNBOOK_VPS_TUNNEL.md) (if available).
+VPS + tunnel deployment guidance is not yet published in this repository. Until a dedicated runbook lands, prefer the Docker/operations guidance in this document and your own infrastructure runbook.
 
 ## Troubleshooting
 

@@ -25,7 +25,7 @@ jobs:
             If this is a feature request, tell us the use case — it helps us prioritize.
 
 
-            Check our [Contributing Guide](./CONTRIBUTING.md) if you'd like to work on it yourself.
+            Check our [Contributing Guide](https://github.com/stabem/newsintel-api/blob/main/CONTRIBUTING.md) if you'd like to work on it yourself.
           pr-message: >
             Thanks for your first pull request! We appreciate your contribution.
 
