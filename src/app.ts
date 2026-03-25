@@ -1,24 +1,24 @@
-import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyError } from 'fastify';
 import { config } from './config';
+import { observeHttpRequest } from './lib/metrics';
 import { captureException } from './lib/sentry';
-import { healthzRoutes } from './routes/healthz';
-import { profileRoutes } from './routes/profile';
 import { briefingRoutes } from './routes/briefing';
-import { sourceRoutes } from './routes/sources';
+import { docsRoutes } from './routes/docs';
+import { healthzRoutes } from './routes/healthz';
+import { hooksRoutes } from './routes/hooks';
+import { keyRoutes } from './routes/keys';
+import { legalRoutes } from './routes/legal';
+import { metricsRoutes } from './routes/metrics';
 import { newsRoutes } from './routes/news';
+import { oauthRoutes } from './routes/oauth';
 import { openapiRoutes } from './routes/openapi';
 import { opsRoutes } from './routes/ops';
-import { oauthRoutes } from './routes/oauth';
-import { hooksRoutes } from './routes/hooks';
-import { metricsRoutes } from './routes/metrics';
-import { observeHttpRequest } from './lib/metrics';
-import { keyRoutes } from './routes/keys';
 import { portalRoutes } from './routes/portal';
-import { legalRoutes } from './routes/legal';
-import { docsRoutes } from './routes/docs';
+import { profileRoutes } from './routes/profile';
+import { sourceRoutes } from './routes/sources';
 
 const REQUEST_START_TIME_MS = Symbol('requestStartTimeMs');
 

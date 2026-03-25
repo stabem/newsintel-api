@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { inferTopics, scoreFromMetrics } from './xSignals';
 
 // --- inferTopics ---

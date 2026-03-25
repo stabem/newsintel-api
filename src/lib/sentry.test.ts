@@ -1,5 +1,5 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 
 describe('sentry module', () => {
   it('exports sentryEnabled as false in test env', async () => {

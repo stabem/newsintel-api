@@ -65,9 +65,7 @@ function labelsKey(labels: LabelSet): string {
 function formatLabels(labels: LabelSet): string {
   const keys = Object.keys(labels);
   if (keys.length === 0) return '';
-  const pairs = keys
-    .sort()
-    .map((k) => `${k}="${String(labels[k]).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`);
+  const pairs = keys.sort().map((k) => `${k}="${String(labels[k]).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`);
   return `{${pairs.join(',')}}`;
 }
 
@@ -185,7 +183,12 @@ export function incSyncFailures(workspace: string, mode: string, stage: 'sync_pr
   incCounter(counters.sync_failures_total, { workspace, mode, stage });
 }
 
-export function observeSyncDuration(workspace: string, mode: string, status: 'success' | 'degraded' | 'error', seconds: number) {
+export function observeSyncDuration(
+  workspace: string,
+  mode: string,
+  status: 'success' | 'degraded' | 'error',
+  seconds: number,
+) {
   observeHistogram(histograms.sync_duration_seconds, { workspace, mode, status }, seconds);
 }
 
@@ -231,9 +234,7 @@ export function metricsToPrometheusText() {
       let cumulative = 0;
       for (let i = 0; i < sample.buckets.length; i += 1) {
         cumulative += sample.bucketCounts[i];
-        lines.push(
-          `${name}_bucket${formatLabels({ ...sample.labels, le: String(sample.buckets[i]) })} ${cumulative}`,
-        );
+        lines.push(`${name}_bucket${formatLabels({ ...sample.labels, le: String(sample.buckets[i]) })} ${cumulative}`);
       }
       lines.push(`${name}_bucket${formatLabels({ ...sample.labels, le: '+Inf' })} ${sample.count}`);
       lines.push(`${name}_sum${formatLabels(sample.labels)} ${sample.sum}`);

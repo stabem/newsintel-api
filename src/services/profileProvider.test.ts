@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { syncProfile } from './profileProvider';
 import { MockXGraphAdapter } from './xGraphAdapter';
 
@@ -44,10 +44,11 @@ test('syncProfile x-api builds normalized profile from mocked following graph', 
   assert.equal(topicLabels.includes('ai') || topicLabels.includes('markets') || topicLabels.includes('crypto'), true);
 
   const sum = Number(
-    ((profile.bias_spectrum.left || 0) +
+    (
+      (profile.bias_spectrum.left || 0) +
       (profile.bias_spectrum.center || 0) +
-      (profile.bias_spectrum.right || 0))
-      .toFixed(3),
+      (profile.bias_spectrum.right || 0)
+    ).toFixed(3),
   );
   assert.equal(sum, 1);
 });

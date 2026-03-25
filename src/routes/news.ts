@@ -1,14 +1,18 @@
 import type { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
-import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
-import { fetchNewsBatch } from '../services/newsProviders';
-import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
-import { fetchXFollowingSignalsAsNews } from '../services/xSignals';
-import { applyBasicFilters, computeFocusScore, dedupNewsItems, splitCsv, stableSortByRelevance } from '../lib/newsUtils';
-import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
+import { recordFeedQuality } from '../lib/feedQuality';
 import { enrichNewsItemsImageUrls } from '../lib/imageEnrichment';
 import { fetchStoredNewsPage, persistNewsItems } from '../lib/newsStore';
-import { recordFeedQuality } from '../lib/feedQuality';
+import {
+  applyBasicFilters,
+  computeFocusScore,
+  dedupNewsItems,
+  splitCsv,
+  stableSortByRelevance,
+} from '../lib/newsUtils';
+import { normalizeNewsItemFinalPass, normalizeNewsItemText } from '../lib/textNormalization';
+import { userKeyFromRequest, workspaceIdFromHeaders } from '../lib/userKey';
+import { fetchNewsBatch } from '../services/newsProviders';
 import {
   applyFollowingSignalsBoost,
   applyHybridSourceBlend,
@@ -17,6 +21,8 @@ import {
   buildStoryBundles,
   selectStoryLeaders,
 } from '../services/newsRanking';
+import { getFollowingInterestSignals, getProfile } from '../services/profileProvider';
+import { fetchXFollowingSignalsAsNews } from '../services/xSignals';
 
 const newsSearchQuerySchema = {
   querystring: {
@@ -34,13 +40,18 @@ const newsSearchQuerySchema = {
   },
 } as const;
 
-function topicMatchScore(item: { title?: string; summary?: string | null; topics?: string[] }, topics: string[]): number {
+function topicMatchScore(
+  item: { title?: string; summary?: string | null; topics?: string[] },
+  topics: string[],
+): number {
   if (!topics.length) return 0;
   const text = `${item.title || ''} ${item.summary || ''} ${(item.topics || []).join(' ')}`.toLowerCase();
   let score = 0;
 
   for (const raw of topics) {
-    const topic = String(raw || '').trim().toLowerCase();
+    const topic = String(raw || '')
+      .trim()
+      .toLowerCase();
     if (!topic) continue;
 
     if (text.includes(topic)) {
@@ -98,7 +109,13 @@ function expandTopicsFromPool(
 ): string[] {
   if (!topics.length || !pool.length) return topics;
 
-  const normalizedSeed = topics.map((t) => String(t || '').trim().toLowerCase()).filter(Boolean);
+  const normalizedSeed = topics
+    .map((t) =>
+      String(t || '')
+        .trim()
+        .toLowerCase(),
+    )
+    .filter(Boolean);
   const tokenFreq = new Map<string, number>();
 
   for (const item of pool) {
@@ -132,13 +149,23 @@ export async function newsRoutes(app: FastifyInstance) {
     const followingSignals = await getFollowingInterestSignals(userKey);
 
     const requestedTopics = splitCsv(query.topics);
-    const profileTopics = (profile.topics || []).map((t) => String(t.label || '').trim()).filter(Boolean).slice(0, 5);
+    const profileTopics = (profile.topics || [])
+      .map((t) => String(t.label || '').trim())
+      .filter(Boolean)
+      .slice(0, 5);
     const effectiveTopics = requestedTopics.length > 0 ? requestedTopics : profileTopics;
 
     const requestedLang = splitCsv(query.lang).map((l) => l.toLowerCase());
-    const profileLang = (profile.languages || []).map((l) => String(l || '').trim().toLowerCase()).filter(Boolean);
-    const effectiveLang = (requestedLang.length > 0 ? requestedLang : (profileLang.length > 0 ? profileLang : ['pt', 'en']))
-      .filter((l) => ['pt', 'en'].includes(l));
+    const profileLang = (profile.languages || [])
+      .map((l) =>
+        String(l || '')
+          .trim()
+          .toLowerCase(),
+      )
+      .filter(Boolean);
+    const effectiveLang = (
+      requestedLang.length > 0 ? requestedLang : profileLang.length > 0 ? profileLang : ['pt', 'en']
+    ).filter((l) => ['pt', 'en'].includes(l));
 
     const followingKeywords = followingSignals.keywords.slice(0, 5);
     const queryTopics = [...new Set([...effectiveTopics, ...followingKeywords])].slice(0, 10);
@@ -235,14 +262,15 @@ export async function newsRoutes(app: FastifyInstance) {
       }
     }
 
-    const recallStoredPool = effectiveTopics.length > 0
-      ? await fetchStoredNewsPage({
-        limit: Math.max(200, limit * 10),
-        offset: Math.max(0, Math.floor(offset / 2)),
-      })
-      : [];
+    const recallStoredPool =
+      effectiveTopics.length > 0
+        ? await fetchStoredNewsPage({
+            limit: Math.max(200, limit * 10),
+            offset: Math.max(0, Math.floor(offset / 2)),
+          })
+        : [];
 
-    const recallPoolMap = new Map<string, typeof leaders[number]>();
+    const recallPoolMap = new Map<string, (typeof leaders)[number]>();
     for (const item of [...leaders, ...recallStoredPool]) {
       if (!item?.id || recallPoolMap.has(item.id)) continue;
       recallPoolMap.set(item.id, item);
@@ -256,13 +284,16 @@ export async function newsRoutes(app: FastifyInstance) {
       const directRelevant = selectedItems.filter((i) => topicMatchScore(i, effectiveTopics) > 0).length;
       if (directRelevant === 0) {
         const expandedTopics = expandTopicsFromPool(effectiveTopics, recallPool);
-        selectedItems = injectTopicRelevantItems(selectedItems, recallPool, expandedTopics, Math.max(1, Math.floor(limit * 0.25)));
+        selectedItems = injectTopicRelevantItems(
+          selectedItems,
+          recallPool,
+          expandedTopics,
+          Math.max(1, Math.floor(limit * 0.25)),
+        );
       }
     }
 
-    const normalizedItems = selectedItems
-      .map(normalizeNewsItemText)
-      .map(normalizeNewsItemFinalPass);
+    const normalizedItems = selectedItems.map(normalizeNewsItemText).map(normalizeNewsItemFinalPass);
 
     const enrichedItems = await enrichNewsItemsImageUrls(normalizedItems);
     const items = enrichedItems.map((item) => ({
@@ -281,9 +312,8 @@ export async function newsRoutes(app: FastifyInstance) {
       focus_score: computeFocusScore(item),
     }));
 
-    const topicRelevantCount = effectiveTopics.length > 0
-      ? items.filter((i) => topicMatchScore(i, effectiveTopics) > 0).length
-      : 0;
+    const topicRelevantCount =
+      effectiveTopics.length > 0 ? items.filter((i) => topicMatchScore(i, effectiveTopics) > 0).length : 0;
 
     const total = Math.max(1, items.length);
     const noImageRate = items.filter((i) => !i.image_url).length / total;

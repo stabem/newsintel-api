@@ -58,7 +58,14 @@ export class XApiGraphAdapter implements XGraphAdapter {
     }
 
     type XFollowingApiResponse = {
-      data?: Array<{ id?: string; username?: string; name?: string; description?: string; location?: string; lang?: string }>;
+      data?: Array<{
+        id?: string;
+        username?: string;
+        name?: string;
+        description?: string;
+        location?: string;
+        lang?: string;
+      }>;
       meta?: { next_token?: string };
     };
     const json = (await res.json()) as XFollowingApiResponse;

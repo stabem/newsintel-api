@@ -1,4 +1,5 @@
 import { logger } from './logger';
+
 type FetchJsonOpts = {
   timeoutMs?: number;
   retries?: number;

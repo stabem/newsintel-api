@@ -1,5 +1,5 @@
-import { getDbPool } from './db';
 import type { NewsItem } from '../types/news';
+import { getDbPool } from './db';
 import { logger } from './logger';
 
 export async function persistNewsItems(items: NewsItem[]): Promise<{ stored: number }> {

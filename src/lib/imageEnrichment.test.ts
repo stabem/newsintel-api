@@ -1,8 +1,8 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enrichNewsItemsImageUrls } from './imageEnrichment';
-import type { NewsItem } from '../types/news';
+import test from 'node:test';
 import { withTestConfig } from '../config';
+import type { NewsItem } from '../types/news';
+import { enrichNewsItemsImageUrls } from './imageEnrichment';
 
 function makeItem(overrides: Partial<NewsItem> = {}): NewsItem {
   return {

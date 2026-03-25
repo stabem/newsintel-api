@@ -39,6 +39,8 @@ export async function bearerAuth(request: FastifyRequest, reply: FastifyReply) {
       });
     }
 
-    return reply.code(401).send({ success: false, error: { code: 'unauthorized', message: 'Invalid or missing API key' } });
+    return reply
+      .code(401)
+      .send({ success: false, error: { code: 'unauthorized', message: 'Invalid or missing API key' } });
   }
 }

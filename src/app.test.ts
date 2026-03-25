@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import vm from 'node:vm';
 import { buildApp } from './app';
 import { config, withTestConfig } from './config';
@@ -217,7 +217,11 @@ test('workspace-scoped API key works only for its configured workspace', async (
 });
 
 test('dynamic key provisioning is fail-safe explicit when auth storage is degraded', async () => {
-  const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'ci-key' } }, VALID_TOKEN, 'ws-dyn-1');
+  const created = await request(
+    { method: 'POST', url: '/v1/keys', payload: { name: 'ci-key' } },
+    VALID_TOKEN,
+    'ws-dyn-1',
+  );
   assert.equal(created.statusCode, 201);
   assert.equal(created.json().success, true);
   assert.equal(typeof created.json().key, 'string');
@@ -241,7 +245,11 @@ test('dynamic key provisioning is fail-safe explicit when auth storage is degrad
 });
 
 test('dynamic key returns explicit fail-safe response in degraded mode', async () => {
-  const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'revoke-me' } }, VALID_TOKEN, 'ws-dyn-2');
+  const created = await request(
+    { method: 'POST', url: '/v1/keys', payload: { name: 'revoke-me' } },
+    VALID_TOKEN,
+    'ws-dyn-2',
+  );
   assert.equal(created.statusCode, 201);
 
   const dynamicKey = created.json().key as string;
@@ -259,7 +267,11 @@ test('dynamic key returns explicit fail-safe response in degraded mode', async (
   assert.equal(afterRevoke.statusCode, 503);
   assert.equal(afterRevoke.json().error.code, 'auth_degraded_fail_safe');
 
-  const invalidDyn = await request({ method: 'GET', url: '/v1/profile' }, 'ni_live_deadbeefdeadbeef_invalidsecret', 'ws-dyn-2');
+  const invalidDyn = await request(
+    { method: 'GET', url: '/v1/profile' },
+    'ni_live_deadbeefdeadbeef_invalidsecret',
+    'ws-dyn-2',
+  );
   assert.equal(invalidDyn.statusCode, 401);
   assert.equal(invalidDyn.json().error.code, 'unauthorized');
 });
@@ -267,7 +279,11 @@ test('dynamic key returns explicit fail-safe response in degraded mode', async (
 test('auth degraded mode is exposed in Prometheus metrics', async () => {
   resetMetricsForTests();
 
-  const created = await request({ method: 'POST', url: '/v1/keys', payload: { name: 'metric-key' } }, VALID_TOKEN, 'ws-auth-metric');
+  const created = await request(
+    { method: 'POST', url: '/v1/keys', payload: { name: 'metric-key' } },
+    VALID_TOKEN,
+    'ws-auth-metric',
+  );
   assert.equal(created.statusCode, 201);
 
   const dynamicKey = created.json().key as string;
@@ -398,10 +414,7 @@ test('GET /profile/sync returns recent jobs list (with limit)', async () => {
 });
 
 test('GET /profile/sync/:syncJobId returns job details and 404 for unknown ids', async () => {
-  const create = await request(
-    { method: 'POST', url: '/v1/profile/sync', payload: { mode: 'manual' } },
-    VALID_TOKEN,
-  );
+  const create = await request({ method: 'POST', url: '/v1/profile/sync', payload: { mode: 'manual' } }, VALID_TOKEN);
 
   const syncJobId = create.json().sync_job_id as string;
   const found = await request({ method: 'GET', url: `/v1/profile/sync/${syncJobId}` }, VALID_TOKEN);
@@ -422,11 +435,7 @@ test('profile sync job enforces workspace isolation (forbidden across workspaces
   assert.equal(created.statusCode, 200);
   const syncJobId = created.json().sync_job_id as string;
 
-  const forbidden = await request(
-    { method: 'GET', url: `/v1/profile/sync/${syncJobId}` },
-    VALID_TOKEN,
-    'workspace-b',
-  );
+  const forbidden = await request({ method: 'GET', url: `/v1/profile/sync/${syncJobId}` }, VALID_TOKEN, 'workspace-b');
 
   assert.equal(forbidden.statusCode, 403);
   assert.equal(forbidden.json().error, 'forbidden_job_scope');
@@ -549,28 +558,25 @@ test('GET /briefing/agent returns contract-ready digest', async () => {
 });
 
 test('GET /briefing returns explicit strict diversity note when gate fails', async () => {
-  await withTestConfig(
-    { briefingBiasStrict: true, briefingBiasTargets: ['left', 'center', 'right'] },
-    async () => {
-      const apiRes = await request({ method: 'GET', url: '/v1/briefing?limit=6' }, VALID_TOKEN);
-      assert.equal(apiRes.statusCode, 200);
-      const apiBody = apiRes.json();
-      assert.equal(apiBody.status, 'degraded');
-      assert.equal(apiBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
-      assert.equal(typeof apiBody.meta?.note, 'string');
-      assert.equal(apiBody.meta?.gates?.bias_diversity?.strict_mode, true);
-      assert.equal(apiBody.meta?.gates?.bias_diversity?.passed, false);
+  await withTestConfig({ briefingBiasStrict: true, briefingBiasTargets: ['left', 'center', 'right'] }, async () => {
+    const apiRes = await request({ method: 'GET', url: '/v1/briefing?limit=6' }, VALID_TOKEN);
+    assert.equal(apiRes.statusCode, 200);
+    const apiBody = apiRes.json();
+    assert.equal(apiBody.status, 'degraded');
+    assert.equal(apiBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
+    assert.equal(typeof apiBody.meta?.note, 'string');
+    assert.equal(apiBody.meta?.gates?.bias_diversity?.strict_mode, true);
+    assert.equal(apiBody.meta?.gates?.bias_diversity?.passed, false);
 
-      const agentRes = await request({ method: 'GET', url: '/v1/briefing/agent?limit=6' }, VALID_TOKEN);
-      assert.equal(agentRes.statusCode, 200);
-      const agentBody = agentRes.json();
-      assert.equal(agentBody.status, 'degraded');
-      assert.equal(agentBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
-      assert.equal(typeof agentBody.meta?.note, 'string');
-      assert.equal(agentBody.meta?.gates?.bias_diversity?.strict_mode, true);
-      assert.equal(agentBody.meta?.gates?.bias_diversity?.passed, false);
-    },
-  );
+    const agentRes = await request({ method: 'GET', url: '/v1/briefing/agent?limit=6' }, VALID_TOKEN);
+    assert.equal(agentRes.statusCode, 200);
+    const agentBody = agentRes.json();
+    assert.equal(agentBody.status, 'degraded');
+    assert.equal(agentBody.meta?.stale_reason, 'bias_diversity_unmet_strict');
+    assert.equal(typeof agentBody.meta?.note, 'string');
+    assert.equal(agentBody.meta?.gates?.bias_diversity?.strict_mode, true);
+    assert.equal(agentBody.meta?.gates?.bias_diversity?.passed, false);
+  });
 });
 
 test('POST /briefing/feedback validates schema and enforces response contract', async () => {
@@ -794,7 +800,11 @@ test('CORS blocks cross-origin requests when CORS_ORIGIN is unset (default)', as
     });
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers['access-control-allow-origin'], undefined, 'must not reflect arbitrary origins');
-    assert.equal(res.headers['access-control-allow-credentials'], undefined, 'must not send credentials header when origin is blocked');
+    assert.equal(
+      res.headers['access-control-allow-credentials'],
+      undefined,
+      'must not send credentials header when origin is blocked',
+    );
     await app.close();
   });
 });

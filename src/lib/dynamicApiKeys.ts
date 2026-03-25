@@ -1,9 +1,9 @@
 import crypto, { randomUUID, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { getDbPool } from './db';
+import { logger } from './logger';
 import { setAuthDegradedMode } from './metrics';
 import { captureException } from './sentry';
-import { logger } from './logger';
 
 const scryptAsync = promisify(scrypt);
 
@@ -48,13 +48,16 @@ function markDegraded(operation: string, err: unknown) {
   _lastDegradedAt = new Date().toISOString();
   setAuthDegradedMode(true);
 
-  logger.error({
-    component: 'dynamicApiKeys',
-    operation,
-    inMemoryKeysCount: inMemoryKeys.size,
-    degradedAt: _lastDegradedAt,
-    err,
-  }, 'DEGRADED AUTH (fail-safe): operation cannot use database; dynamic keys rejected until DB recovers');
+  logger.error(
+    {
+      component: 'dynamicApiKeys',
+      operation,
+      inMemoryKeysCount: inMemoryKeys.size,
+      degradedAt: _lastDegradedAt,
+      err,
+    },
+    'DEGRADED AUTH (fail-safe): operation cannot use database; dynamic keys rejected until DB recovers',
+  );
 
   if (enteringDegraded && !_degradedSentryNotified) {
     captureException(err instanceof Error ? err : new Error(String(err)), {
@@ -260,7 +263,11 @@ export async function revokeDynamicApiKey(input: { id: string; workspaceId: stri
   return null;
 }
 
-export async function provisionDynamicApiKeyForIdentity(input: { workspaceId: string; userKey: string; name?: string }) {
+export async function provisionDynamicApiKeyForIdentity(input: {
+  workspaceId: string;
+  userKey: string;
+  name?: string;
+}) {
   // Keep previously issued active keys valid to preserve long-lived browser sessions.
   // Explicit revocation remains available via /keys/:id/revoke.
   const created = await createDynamicApiKey(input);

@@ -1,6 +1,6 @@
-import type { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
 
 const publicDir = join(process.cwd(), 'public');
 const css = readFileSync(join(publicDir, 'portal.css'), 'utf-8');

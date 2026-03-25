@@ -1,5 +1,5 @@
-import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import test, { afterEach } from 'node:test';
 import { buildApp } from '../app';
 import { setOAuthTokenExchangerForTests, setOAuthUserInfoFetcherForTests } from './oauth';
 

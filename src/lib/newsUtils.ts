@@ -44,9 +44,7 @@ export function normalizeUrl(url: string): string {
   try {
     const u = new URL(url);
     // strip known tracking params
-    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach((k) =>
-      u.searchParams.delete(k),
-    );
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach((k) => u.searchParams.delete(k));
     u.hash = '';
     return u.toString();
   } catch {
@@ -65,7 +63,11 @@ export function hoursSince(iso: string): number {
   return (Date.now() - t) / (1000 * 60 * 60);
 }
 
-export function recencyScore(iso: string, halfLifeHours = DEFAULT_RECENCY_HALF_LIFE_HOURS, referenceIso?: string): number {
+export function recencyScore(
+  iso: string,
+  halfLifeHours = DEFAULT_RECENCY_HALF_LIFE_HOURS,
+  referenceIso?: string,
+): number {
   const publishedAt = Date.parse(iso);
   if (Number.isNaN(publishedAt)) return 0;
 
@@ -89,7 +91,10 @@ export function computeFocusScore(
   const normalizedReliability = normalizeUnitInterval(item.reliability_score);
   const normalizedRecency = recencyScore(item.published_at, DEFAULT_RECENCY_HALF_LIFE_HOURS, item.fetched_at);
 
-  const score = FOCUS_WEIGHT_RELEVANCE * normalizedRelevance + FOCUS_WEIGHT_RECENCY * normalizedRecency + FOCUS_WEIGHT_RELIABILITY * normalizedReliability;
+  const score =
+    FOCUS_WEIGHT_RELEVANCE * normalizedRelevance +
+    FOCUS_WEIGHT_RECENCY * normalizedRecency +
+    FOCUS_WEIGHT_RELIABILITY * normalizedReliability;
   return Number(normalizeUnitInterval(score).toFixed(4));
 }
 

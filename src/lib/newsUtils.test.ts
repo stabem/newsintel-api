@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import type { NewsItem } from '../types/news';
 import { dedupNewsItems, stableSortByRelevance } from './newsUtils';
 

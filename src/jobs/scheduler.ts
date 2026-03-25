@@ -1,9 +1,9 @@
 import cron from 'node-cron';
 import { config } from '../config';
-import { generateBriefing } from '../services/briefingEngine';
-import { syncProfile } from '../services/profileProvider';
 import { logger as pinoLogger } from '../lib/logger';
 import { captureException } from '../lib/sentry';
+import { generateBriefing } from '../services/briefingEngine';
+import { syncProfile } from '../services/profileProvider';
 
 type Logger = Pick<Console, 'log' | 'warn' | 'error'>;
 type SchedulerStopHandle = { stop: () => void };
@@ -128,19 +128,13 @@ export function createSchedulerRuntime(
     for (const definition of definitions) {
       const usingInterval = definition.intervalMs > 0;
       if (usingInterval) {
-        stopHandles.push(
-          resolvedDeps.scheduleInterval(definition.intervalMs, () => runJob(definition)),
-        );
+        stopHandles.push(resolvedDeps.scheduleInterval(definition.intervalMs, () => runJob(definition)));
         resolvedDeps.logger.log(
           `[scheduler] job=${definition.name} schedule=interval interval_ms=${definition.intervalMs}`,
         );
       } else {
-        stopHandles.push(
-          resolvedDeps.scheduleCron(definition.cronExpr, () => runJob(definition)),
-        );
-        resolvedDeps.logger.log(
-          `[scheduler] job=${definition.name} schedule=cron expression="${definition.cronExpr}"`,
-        );
+        stopHandles.push(resolvedDeps.scheduleCron(definition.cronExpr, () => runJob(definition)));
+        resolvedDeps.logger.log(`[scheduler] job=${definition.name} schedule=cron expression="${definition.cronExpr}"`);
       }
     }
   };
