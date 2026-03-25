@@ -25,24 +25,24 @@ test('clamp handles negative ranges', () => {
 });
 
 test('signalWeight has expected signal types', () => {
-  assert.equal(typeof signalWeight['like'], 'number');
-  assert.equal(typeof signalWeight['save'], 'number');
-  assert.equal(typeof signalWeight['skip'], 'number');
-  assert.equal(typeof signalWeight['irrelevant'], 'number');
+  assert.equal(typeof signalWeight.like, 'number');
+  assert.equal(typeof signalWeight.save, 'number');
+  assert.equal(typeof signalWeight.skip, 'number');
+  assert.equal(typeof signalWeight.irrelevant, 'number');
 });
 
 test('signalWeight: positive signals have positive weights', () => {
-  assert.ok(signalWeight['like'] > 0);
-  assert.ok(signalWeight['save'] > 0);
+  assert.ok(signalWeight.like > 0);
+  assert.ok(signalWeight.save > 0);
 });
 
 test('signalWeight: negative signals have negative weights', () => {
-  assert.ok(signalWeight['skip'] < 0);
-  assert.ok(signalWeight['irrelevant'] < 0);
+  assert.ok(signalWeight.skip < 0);
+  assert.ok(signalWeight.irrelevant < 0);
 });
 
 test('signalWeight: save has higher weight than like', () => {
-  assert.ok(signalWeight['save'] > signalWeight['like']);
+  assert.ok(signalWeight.save > signalWeight.like);
 });
 
 test('recencyWeight returns ~1.0 for timestamps right now', () => {

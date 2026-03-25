@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { config } from '../config';
 import { isAuthDegraded, isDynamicApiKeyToken, isValidDynamicApiKey } from './dynamicApiKeys';
 import { workspaceIdFromHeaders } from './userKey';

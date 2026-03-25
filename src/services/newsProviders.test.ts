@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeFocusScore, withDashboardCardSignals } from '../lib/newsUtils';
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 import { extractImageUrlFromPayload, extractImageUrlFromRssItem } from './newsProviders';
 
 function makeItem(overrides: Partial<NewsItem> = {}): NewsItem {

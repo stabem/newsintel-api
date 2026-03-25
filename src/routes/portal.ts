@@ -1,11 +1,11 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const publicDir = join(process.cwd(), 'public');
 const css = readFileSync(join(publicDir, 'portal.css'), 'utf-8');
 const js = readFileSync(join(publicDir, 'portal-app.js'), 'utf-8');
-const assetVersion = Date.now().toString(36);
+const _assetVersion = Date.now().toString(36);
 
 const html = `<!doctype html>
 <html lang="en">

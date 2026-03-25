@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
@@ -154,7 +154,7 @@ function getTokenExchanger(): TokenExchanger {
       });
     };
 
-    let res;
+    let res: Response;
 
     if (config.xOAuthClientSecret) {
       // Confidential client flow preferred by many OAuth providers (including X):

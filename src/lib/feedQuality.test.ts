@@ -23,10 +23,10 @@ test('recordFeedQuality stores and getFeedQuality retrieves a snapshot', () => {
   const result = getFeedQuality('ws-test-1');
 
   assert.notEqual(result, null);
-  assert.equal(result!.workspace_id, 'ws-test-1');
-  assert.equal(result!.user_key, 'user-abc');
-  assert.equal(result!.no_image_rate, 0.15);
-  assert.deepEqual(result!.lang_distribution, { en: 0.7, pt: 0.3 });
+  assert.equal(result?.workspace_id, 'ws-test-1');
+  assert.equal(result?.user_key, 'user-abc');
+  assert.equal(result?.no_image_rate, 0.15);
+  assert.deepEqual(result?.lang_distribution, { en: 0.7, pt: 0.3 });
 });
 
 test('recordFeedQuality overwrites previous snapshot for same workspace', () => {
@@ -55,9 +55,9 @@ test('recordFeedQuality overwrites previous snapshot for same workspace', () => 
   });
 
   const result = getFeedQuality('ws-overwrite');
-  assert.equal(result!.user_key, 'user-2');
-  assert.equal(result!.count, 30);
-  assert.equal(result!.no_image_rate, 0.0);
+  assert.equal(result?.user_key, 'user-2');
+  assert.equal(result?.count, 30);
+  assert.equal(result?.no_image_rate, 0.0);
 });
 
 test('different workspaces maintain independent snapshots', () => {
@@ -85,6 +85,6 @@ test('different workspaces maintain independent snapshots', () => {
     lang_distribution: { pt: 1.0 },
   });
 
-  assert.equal(getFeedQuality('ws-a')!.count, 5);
-  assert.equal(getFeedQuality('ws-b')!.count, 50);
+  assert.equal(getFeedQuality('ws-a')?.count, 5);
+  assert.equal(getFeedQuality('ws-b')?.count, 50);
 });

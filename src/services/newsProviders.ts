@@ -2,10 +2,10 @@ import Parser from 'rss-parser';
 import { config } from '../config';
 import { fetchJsonWithRetry } from '../lib/http';
 import { markProviderResult } from '../lib/providerMetrics';
-import { loadSourceRegistry, SourceEntry } from '../lib/sourceRegistry';
+import { loadSourceRegistry, type SourceEntry } from '../lib/sourceRegistry';
 import { itemIdFromUrl, recencyScore, splitCsv } from '../lib/newsUtils';
 import { normalizeNewsItemText } from '../lib/textNormalization';
-import { NewsItem } from '../types/news';
+import type { NewsItem } from '../types/news';
 
 const rssParser = new Parser();
 
@@ -283,7 +283,7 @@ async function fetchRssFromSource(source: SourceEntry, perSourceLimit: number): 
 async function fetchGdelt(country?: string, topics?: string[], limit = 20 /* overridden by caller */): Promise<NewsItem[]> {
   const qParts: string[] = [];
   if (topics && topics.length > 0) {
-    qParts.push(`(${topics.map((t) => `\"${t}\"`).join(' OR ')})`);
+    qParts.push(`(${topics.map((t) => `"${t}"`).join(' OR ')})`);
   } else {
     qParts.push('(technology OR economy OR geopolitics OR ai OR crypto)');
   }
