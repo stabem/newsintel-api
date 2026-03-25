@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
+import { setPortalSessionCookie } from '../lib/portalSession';
 import { userKeyFromAuth, userKeyFromXIdentity } from '../lib/userKey';
 import { upsertXOAuthTokens } from '../lib/xOAuthTokens';
 import { linkXIdentityToProfile, syncProfile } from '../services/profileProvider';
@@ -312,12 +313,11 @@ function successPage(input: { key: string; username?: string; workspaceId: strin
       <button id="copyBtn" class="btn">Copy token</button>
       <a class="btn ghost" href="/portal">Go to dashboard now</a>
     </div>
-    <div class="hint">This key is also stored in this browser so you do not need to reconnect every time.</div>
+    <div class="hint">Your session has been saved. Copy this key now if you need it for CLI access.</div>
   `;
 
   const script = `<script>(function(){
       const txt = document.getElementById('key').textContent || '';
-      try { localStorage.setItem('newsintel_api_key', txt); } catch {}
       document.getElementById('copyBtn').addEventListener('click', async () => {
         try { await navigator.clipboard.writeText(txt); document.getElementById('copyBtn').textContent = 'Token copied'; } catch {}
       });
@@ -532,6 +532,9 @@ export async function oauthRoutes(app: FastifyInstance) {
         workspace_id: pending.workspaceId,
         completedAt: Date.now(),
       });
+
+      // Set HttpOnly session cookie for portal browser flow
+      setPortalSessionCookie(reply, created.key);
 
       return reply.type('text/html; charset=utf-8').send(
         successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),

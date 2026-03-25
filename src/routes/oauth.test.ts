@@ -313,3 +313,125 @@ test('callback returns safe provider error page on token exchange failure', asyn
     assert.equal(res.body.includes('abc123'), false);
   });
 });
+
+test('success page does not contain localStorage', async () => {
+  await withApp(async (app) => {
+    setOAuthTokenExchangerForTests(async () => ({
+      access_token: 'x-access-token',
+    }));
+    setOAuthUserInfoFetcherForTests(async () => ({
+      id: '333',
+      username: 'no_ls_user',
+    }));
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: '/oauth/x/start',
+      payload: { redirect_uri: 'https://example.com/callback' },
+    });
+    const state = startRes.json().state as string;
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=code1`,
+    });
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.includes('localStorage'), false, 'success page must not reference localStorage');
+  });
+});
+
+test('successful callback sets HttpOnly session cookie', async () => {
+  await withApp(async (app) => {
+    setOAuthTokenExchangerForTests(async () => ({
+      access_token: 'x-access-cookie',
+      refresh_token: 'x-refresh-cookie',
+      token_type: 'bearer',
+      scope: 'tweet.read users.read',
+      expires_in: 3600,
+    }));
+    setOAuthUserInfoFetcherForTests(async () => ({
+      id: '444',
+      username: 'cookie_user',
+    }));
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: '/oauth/x/start',
+      payload: { redirect_uri: 'https://example.com/callback' },
+    });
+    const state = startRes.json().state as string;
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/oauth/x/callback?state=${encodeURIComponent(state)}&code=code2`,
+    });
+
+    assert.equal(res.statusCode, 200);
+    const setCookie = String(res.headers['set-cookie'] || '');
+    assert.match(setCookie, /newsintel_session=/, 'should set session cookie');
+    assert.match(setCookie, /HttpOnly/i, 'cookie must be HttpOnly');
+    assert.match(setCookie, /SameSite=Lax/i, 'cookie must be SameSite=Lax');
+  });
+});
+
+test('/portal/session returns authenticated when session cookie is present', async () => {
+  await withApp(async (app) => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/portal/session',
+      headers: {
+        cookie: 'newsintel_session=some-test-token',
+      },
+    });
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().authenticated, true);
+  });
+});
+
+test('/portal/session returns unauthenticated without cookie', async () => {
+  await withApp(async (app) => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/portal/session',
+    });
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().authenticated, false);
+  });
+});
+
+test('/portal/session/clear removes session cookie', async () => {
+  await withApp(async (app) => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/portal/session/clear',
+      headers: {
+        cookie: 'newsintel_session=some-test-token',
+      },
+    });
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().success, true);
+    const setCookie = String(res.headers['set-cookie'] || '');
+    assert.match(setCookie, /newsintel_session=/, 'should clear session cookie');
+    assert.match(setCookie, /Max-Age=0/i, 'cookie must be expired');
+  });
+});
+
+test('API auth accepts session cookie as fallback', async () => {
+  await withApp(async (app) => {
+    // Use a valid static API key via cookie instead of Authorization header
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/profile',
+      headers: {
+        cookie: 'newsintel_session=test-newsintel-key',
+      },
+    });
+
+    // Should not be 401 — the cookie should be accepted as auth
+    assert.notEqual(res.statusCode, 401, 'session cookie should be accepted for auth');
+  });
+});

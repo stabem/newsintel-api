@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { config } from '../config';
 import { isAuthDegraded, isDynamicApiKeyToken, isValidDynamicApiKey } from './dynamicApiKeys';
+import { getPortalSessionToken } from './portalSession';
 import { workspaceIdFromHeaders } from './userKey';
 
 function timingSafeIncludes(candidates: string[], token: string): boolean {
@@ -17,7 +18,12 @@ function timingSafeIncludes(candidates: string[], token: string): boolean {
 
 export async function bearerAuth(request: FastifyRequest, reply: FastifyReply) {
   const auth = request.headers.authorization || '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  let token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+
+  // Fallback: portal browser flow uses HttpOnly session cookie
+  if (!token) {
+    token = getPortalSessionToken(request);
+  }
   const workspaceId = workspaceIdFromHeaders(request.headers as Record<string, any>);
 
   const workspaceKeys = config.workspaceApiKeys[workspaceId] || [];

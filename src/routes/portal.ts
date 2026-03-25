@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { clearPortalSessionCookie, getPortalSessionToken } from '../lib/portalSession';
 
 const publicDir = join(process.cwd(), 'public');
 const css = readFileSync(join(publicDir, 'portal.css'), 'utf-8');
@@ -74,21 +75,18 @@ const html = `<!doctype html>
       <section id="view-connect" class="view">
         <div class="panel">
           <h1>Connect your X account</h1>
-          <p class="muted">One quick OAuth step: authorize on X, then keep your API key cached in this browser for faster access.</p>
+          <p class="muted">One quick OAuth step: authorize on X to start your session.</p>
           <div style="margin-top:16px;">
             <button id="connectX" class="btn primary" aria-label="Connect with X">Connect with X now</button>
           </div>
           <div id="connectTokenCard" class="token-card" style="display:none;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
-              <strong>Valid token cached in this browser</strong>
-              <button id="toggleTokenVisibility" class="btn" type="button" style="font-size:13px; padding:6px 12px;">Show token</button>
-            </div>
+            <strong>Active session</strong>
             <div id="connectTokenValue" class="token-mono"></div>
           </div>
           <div class="mini" style="margin-top:20px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden;">
             <div class="mini-card">1) Click <strong>Connect with X now</strong></div>
             <div class="mini-card">2) Approve access on X</div>
-            <div class="mini-card">3) Copy your local API key</div>
+            <div class="mini-card">3) Session starts automatically</div>
             <div class="mini-card">4) Refresh and explore your feed</div>
           </div>
         </div>
@@ -96,16 +94,15 @@ const html = `<!doctype html>
 
       <section id="view-apikey" class="view">
         <div class="panel">
-          <h1>API Key</h1>
-          <p class="muted">Cached locally in this browser only.</p>
+          <h1>Session</h1>
+          <p class="muted">Managed securely by the server.</p>
           <div id="cachedKeyCard" class="token-card" style="margin-top:12px; display:none;">
             <div id="cachedKey" class="token-mono"></div>
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="copyCachedKey" class="btn primary" style="font-size:13px; padding:8px 16px;" aria-label="Copy">Copy</button>
-              <button id="clearCachedKey" class="btn" style="font-size:13px; padding:8px 16px;" aria-label="Clear">Clear</button>
+              <button id="clearCachedKey" class="btn" style="font-size:13px; padding:8px 16px;" aria-label="Clear session">Clear session</button>
             </div>
           </div>
-          <p id="noKeyHint" class="muted" style="margin-top:12px;">No local API key yet. Connect with X first.</p>
+          <p id="noKeyHint" class="muted" style="margin-top:12px;">No active session. Connect with X first.</p>
         </div>
       </section>
 
@@ -185,6 +182,16 @@ export async function portalRoutes(app: FastifyInstance) {
   app.get('/portal.js', async (_, reply) => {
     reply.header('cache-control', 'no-store');
     return reply.type('application/javascript; charset=utf-8').send(js);
+  });
+
+  app.get('/portal/session', async (request, _reply) => {
+    const token = getPortalSessionToken(request);
+    return { authenticated: Boolean(token) };
+  });
+
+  app.post('/portal/session/clear', async (_, reply) => {
+    clearPortalSessionCookie(reply);
+    return { success: true };
   });
 
   app.get('/favicon.ico', async (_, reply) => {
