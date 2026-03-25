@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { NodeSDK } from '@opentelemetry/sdk-node';
 
 const endpoint = (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || '').trim();
 const isTracingEnabled = endpoint.length > 0 && process.env.NODE_ENV !== 'test';

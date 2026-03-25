@@ -133,10 +133,10 @@ const _config = {
   schedulerRetryBackoffMultiplier: Math.max(1, Number(process.env.SCHEDULER_RETRY_BACKOFF_MULTIPLIER || 2)),
   shutdownGraceMs: Math.max(1_000, Number(process.env.SHUTDOWN_GRACE_MS || 30_000)),
   bodyLimit: Math.max(1024, Number(process.env.BODY_LIMIT || 1_048_576)),
-  corsOrigin: (process.env.CORS_ORIGIN || '').trim() || false as string | false,
+  corsOrigin: (process.env.CORS_ORIGIN || '').trim() || (false as string | false),
   dbSsl: Boolean((process.env.DATABASE_URL || '').includes('sslmode=') || process.env.DB_SSL),
   dbSslRejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
-  dbSslCa: (process.env.DB_SSL_CA || '').trim() || undefined as string | undefined,
+  dbSslCa: (process.env.DB_SSL_CA || '').trim() || (undefined as string | undefined),
 };
 
 export type Config = typeof _config;
@@ -149,9 +149,7 @@ export type Config = typeof _config;
  */
 export const config: Readonly<Config> = new Proxy(_config, {
   set(_target, prop, _value) {
-    throw new TypeError(
-      `Cannot assign to config.${String(prop)} — use withTestConfig() for test overrides`,
-    );
+    throw new TypeError(`Cannot assign to config.${String(prop)} — use withTestConfig() for test overrides`);
   },
 });
 
@@ -160,10 +158,7 @@ export const config: Readonly<Config> = new Proxy(_config, {
  * Bypasses the Proxy guard and mutates the underlying config store directly.
  * Original values are restored even if the callback throws.
  */
-export async function withTestConfig<T>(
-  overrides: Partial<Config>,
-  fn: () => T | Promise<T>,
-): Promise<T> {
+export async function withTestConfig<T>(overrides: Partial<Config>, fn: () => T | Promise<T>): Promise<T> {
   const saved: Partial<Record<keyof Config, unknown>> = {};
   const keys = Object.keys(overrides) as Array<keyof Config>;
 

@@ -19,12 +19,7 @@ export function initSentry(): void {
         const headers = event.request.headers;
         for (const key of Object.keys(headers)) {
           const lower = key.toLowerCase();
-          if (
-            lower === 'authorization' ||
-            lower === 'x-ops-admin-key' ||
-            lower === 'cookie' ||
-            lower === 'x-api-key'
-          ) {
+          if (lower === 'authorization' || lower === 'x-ops-admin-key' || lower === 'cookie' || lower === 'x-api-key') {
             headers[key] = '[Filtered]';
           }
         }
@@ -38,10 +33,7 @@ export function initSentry(): void {
  * Capture an exception in Sentry with optional context tags.
  * No-op when Sentry is not configured.
  */
-export function captureException(
-  err: unknown,
-  context?: Record<string, string>,
-): void {
+export function captureException(err: unknown, context?: Record<string, string>): void {
   if (!sentryEnabled) return;
   Sentry.captureException(err, {
     tags: context,

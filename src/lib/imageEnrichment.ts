@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { config } from '../config';
-import { getRedis } from './cache';
 import type { NewsItem } from '../types/news';
-import { finalPassPtBrTextCleanup } from './textNormalization';
+import { getRedis } from './cache';
 import { logger } from './logger';
+import { finalPassPtBrTextCleanup } from './textNormalization';
 
 // ── Enrichment limits ───────────────────────────────────────────────
 /** Max bytes of HTML to read when scraping og:image tags. */

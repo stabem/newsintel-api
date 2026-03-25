@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { withTestConfig } from '../config';
 import type { NewsItem } from '../types/news';
 import { applyBriefingGates } from './briefingEngine';
@@ -64,32 +64,36 @@ test('applyBriefingGates removes items below reliability threshold', async () =>
     const result = applyBriefingGates(items, 5);
 
     assert.equal(result.qualityRemovedCount, 1);
-    assert.equal(result.items.some((i) => i.id === 'bad-center'), false);
+    assert.equal(
+      result.items.some((i) => i.id === 'bad-center'),
+      false,
+    );
   });
 });
 
 test('applyBriefingGates rejects in strict mode when diversity targets are missing', async () => {
-  await withTestConfig(
-    { ...biasDefaults, briefingBiasStrict: true },
-    () => {
-      const items: NewsItem[] = [
-        makeItem({ id: 'center-only-1', bias_label: 'center', relevance_score: 0.95 }),
-        makeItem({ id: 'center-only-2', bias_label: 'center', relevance_score: 0.85 }),
-      ];
+  await withTestConfig({ ...biasDefaults, briefingBiasStrict: true }, () => {
+    const items: NewsItem[] = [
+      makeItem({ id: 'center-only-1', bias_label: 'center', relevance_score: 0.95 }),
+      makeItem({ id: 'center-only-2', bias_label: 'center', relevance_score: 0.85 }),
+    ];
 
-      const result = applyBriefingGates(items, 5);
+    const result = applyBriefingGates(items, 5);
 
-      assert.equal(result.strictRejected, true);
-      assert.equal(result.diversityPassed, false);
-      assert.deepEqual(result.items, []);
-      assert.deepEqual(result.missingBiasLabels.sort(), ['left', 'right']);
-    },
-  );
+    assert.equal(result.strictRejected, true);
+    assert.equal(result.diversityPassed, false);
+    assert.deepEqual(result.items, []);
+    assert.deepEqual(result.missingBiasLabels.sort(), ['left', 'right']);
+  });
 });
 
 test('applyBriefingGates honors configurable diversity targets in strict mode', async () => {
   await withTestConfig(
-    { ...biasDefaults, briefingBiasStrict: true, briefingBiasTargets: ['left', 'right'] as Array<'left' | 'center' | 'right'> },
+    {
+      ...biasDefaults,
+      briefingBiasStrict: true,
+      briefingBiasTargets: ['left', 'right'] as Array<'left' | 'center' | 'right'>,
+    },
     () => {
       const items: NewsItem[] = [
         makeItem({ id: 'left-1', bias_label: 'left', relevance_score: 0.95 }),

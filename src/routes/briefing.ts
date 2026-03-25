@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { bearerAuth } from '../lib/auth';
-import { generateBriefing } from '../services/briefingEngine';
 import { getDbPool } from '../lib/db';
-import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
 import { logger } from '../lib/logger';
+import { userKeyFromAuth, workspaceIdFromHeaders } from '../lib/userKey';
+import { generateBriefing } from '../services/briefingEngine';
 
 const briefingFeedbackSchema = {
   body: {
@@ -90,10 +90,7 @@ export async function briefingRoutes(app: FastifyInstance) {
     );
   });
 
-  app.post(
-    '/briefing/feedback',
-    { preHandler: bearerAuth, schema: briefingFeedbackSchema },
-    async (request, reply) => {
+  app.post('/briefing/feedback', { preHandler: bearerAuth, schema: briefingFeedbackSchema }, async (request, reply) => {
     const body = request.body as { item_id: string; signal: 'like' | 'skip' | 'save' | 'irrelevant' };
     const itemId = body.item_id;
     const signal = body.signal;
@@ -103,10 +100,12 @@ export async function briefingRoutes(app: FastifyInstance) {
 
     try {
       const db = getDbPool();
-      await db.query(
-        `INSERT INTO briefing_feedback (id, user_key, item_id, signal) VALUES ($1,$2,$3,$4)`,
-        [randomUUID(), userKey, itemId, signal],
-      );
+      await db.query(`INSERT INTO briefing_feedback (id, user_key, item_id, signal) VALUES ($1,$2,$3,$4)`, [
+        randomUUID(),
+        userKey,
+        itemId,
+        signal,
+      ]);
       return { success: true, accepted: true };
     } catch (err) {
       logger.warn({ err, component: 'briefing' }, 'feedback database insert failed');

@@ -30,11 +30,7 @@ function getInMemory(syncJobId: string) {
   return inMemoryJobs.get(syncJobId) || null;
 }
 
-export async function createProfileSyncJob(input: {
-  userKey: string;
-  mode: string;
-  xUsername?: string;
-}) {
+export async function createProfileSyncJob(input: { userKey: string; mode: string; xUsername?: string }) {
   const id = randomUUID();
   const now = nowIso();
 
@@ -64,7 +60,10 @@ export async function createProfileSyncJob(input: {
       [id, input.userKey, input.mode, input.xUsername || null],
     );
   } catch (err) {
-    logger.warn({ err, component: 'profileSyncJobs' }, 'createProfileSyncJob database unavailable, using in-memory fallback');
+    logger.warn(
+      { err, component: 'profileSyncJobs' },
+      'createProfileSyncJob database unavailable, using in-memory fallback',
+    );
   }
   return id;
 }
@@ -231,7 +230,10 @@ export async function getProfileSyncJob(syncJobId: string) {
       };
     }
   } catch (err) {
-    logger.warn({ err, component: 'profileSyncJobs' }, 'getProfileSyncJob database unavailable, using in-memory fallback');
+    logger.warn(
+      { err, component: 'profileSyncJobs' },
+      'getProfileSyncJob database unavailable, using in-memory fallback',
+    );
   }
 
   return getInMemory(syncJobId);
@@ -260,7 +262,10 @@ export async function listProfileSyncJobs(userKey: string, limit = 20) {
       }));
     }
   } catch (err) {
-    logger.warn({ err, component: 'profileSyncJobs' }, 'listProfileSyncJobs database unavailable, using in-memory fallback');
+    logger.warn(
+      { err, component: 'profileSyncJobs' },
+      'listProfileSyncJobs database unavailable, using in-memory fallback',
+    );
   }
 
   return Array.from(inMemoryJobs.values())

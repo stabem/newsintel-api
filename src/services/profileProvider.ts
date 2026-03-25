@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import Parser from 'rss-parser';
 import { config } from '../config';
 import { getDbPool } from '../lib/db';
-import type { NormalizedProfile, TopicSignal } from '../types/profile';
-import { XApiGraphAdapter, type XGraphAdapter, type XFollowUser } from './xGraphAdapter';
 import { logger } from '../lib/logger';
+import type { NormalizedProfile, TopicSignal } from '../types/profile';
+import { XApiGraphAdapter, type XFollowUser, type XGraphAdapter } from './xGraphAdapter';
 
 function defaultProfile(userKey: string): NormalizedProfile {
   const profile: NormalizedProfile = {
@@ -40,7 +40,11 @@ function buildExplicitTopics(topics?: string[]): TopicSignal[] {
   const normalized = Array.from(
     new Set(
       (topics || [])
-        .map((t) => String(t || '').trim().toLowerCase())
+        .map((t) =>
+          String(t || '')
+            .trim()
+            .toLowerCase(),
+        )
         .filter(Boolean),
     ),
   ).slice(0, 12);
@@ -63,17 +67,73 @@ function mergeTopicSignals(primary: TopicSignal[], explicit?: string[]): TopicSi
 function inferTopicsFromText(raw: string): TopicSignal[] {
   const lowered = raw.toLowerCase();
   const pairs: Array<[string, string[]]> = [
-    ['ai', ['ai', 'llm', 'machine learning', 'openai', 'anthropic', 'gpt', 'deep learning', 'neural', 'chatbot', 'generative']],
+    [
+      'ai',
+      [
+        'ai',
+        'llm',
+        'machine learning',
+        'openai',
+        'anthropic',
+        'gpt',
+        'deep learning',
+        'neural',
+        'chatbot',
+        'generative',
+      ],
+    ],
     ['crypto', ['crypto', 'bitcoin', 'ethereum', 'bybit', 'blockchain', 'defi', 'web3', 'nft', 'solana', 'binance']],
     ['macro', ['macro', 'fed', 'juros', 'inflation', 'fomc', 'gdp', 'pib', 'selic', 'treasury', 'monetary']],
-    ['dev', ['dev', 'software', 'api', 'backend', 'javascript', 'typescript', 'python', 'rust', 'github', 'open source', 'frontend', 'devops']],
-    ['markets', ['stocks', 'nasdaq', 'sp500', 'equities', 'futures', 'trading', 'hedge', 'portfolio', 'dow jones', 'ibovespa']],
-    ['sports', ['football', 'soccer', 'nba', 'sports', 'futebol', 'f1', 'formula 1', 'champions league', 'premier league', 'copa']],
-    ['politics', ['politics', 'eleições', 'election', 'congress', 'senate', 'governo', 'trump', 'lula', 'democracy', 'diplomacy']],
-    ['health', ['health', 'saúde', 'medicine', 'vaccine', 'hospital', 'mental health', 'wellness', 'nutrition', 'fitness']],
+    [
+      'dev',
+      [
+        'dev',
+        'software',
+        'api',
+        'backend',
+        'javascript',
+        'typescript',
+        'python',
+        'rust',
+        'github',
+        'open source',
+        'frontend',
+        'devops',
+      ],
+    ],
+    [
+      'markets',
+      ['stocks', 'nasdaq', 'sp500', 'equities', 'futures', 'trading', 'hedge', 'portfolio', 'dow jones', 'ibovespa'],
+    ],
+    [
+      'sports',
+      [
+        'football',
+        'soccer',
+        'nba',
+        'sports',
+        'futebol',
+        'f1',
+        'formula 1',
+        'champions league',
+        'premier league',
+        'copa',
+      ],
+    ],
+    [
+      'politics',
+      ['politics', 'eleições', 'election', 'congress', 'senate', 'governo', 'trump', 'lula', 'democracy', 'diplomacy'],
+    ],
+    [
+      'health',
+      ['health', 'saúde', 'medicine', 'vaccine', 'hospital', 'mental health', 'wellness', 'nutrition', 'fitness'],
+    ],
     ['science', ['science', 'ciência', 'nasa', 'physics', 'biology', 'research', 'climate', 'environment', 'space']],
     ['business', ['startup', 'entrepreneur', 'venture', 'vc', 'fundraising', 'ceo', 'founder', 'scale', 'saas', 'b2b']],
-    ['culture', ['music', 'cinema', 'film', 'arte', 'design', 'fashion', 'photography', 'literatura', 'book', 'podcast']],
+    [
+      'culture',
+      ['music', 'cinema', 'film', 'arte', 'design', 'fashion', 'photography', 'literatura', 'book', 'podcast'],
+    ],
     ['education', ['education', 'educação', 'university', 'learning', 'teacher', 'student', 'course', 'academia']],
   ];
 
@@ -257,10 +317,9 @@ async function insertSignals(userKey: string, provider: string, profile: Normali
 async function getBaselineFollowIds(userKey: string): Promise<string[]> {
   try {
     const db = getDbPool();
-    const res = await db.query(
-      `SELECT follow_ids FROM x_social_graph_sync_baseline WHERE user_key=$1 LIMIT 1`,
-      [userKey],
-    );
+    const res = await db.query(`SELECT follow_ids FROM x_social_graph_sync_baseline WHERE user_key=$1 LIMIT 1`, [
+      userKey,
+    ]);
     if (res.rows[0]?.follow_ids) return res.rows[0].follow_ids as string[];
   } catch (err) {
     logger.warn({ err, component: 'profileProvider' }, 'getBaselineFollowIds database read failed');
@@ -372,7 +431,9 @@ async function ingestXFollowingGraph(
 }
 
 function normalizeFromFollows(userKey: string, follows: XFollowUser[], explicitTopics?: string[]): NormalizedProfile {
-  const text = follows.map((f) => `${f.name || ''} ${f.description || ''} ${f.location || ''} ${f.lang || ''}`).join(' ');
+  const text = follows
+    .map((f) => `${f.name || ''} ${f.description || ''} ${f.location || ''} ${f.lang || ''}`)
+    .join(' ');
   const profile: NormalizedProfile = {
     ...defaultProfile(userKey),
     profile_provider: 'x-api',
@@ -533,7 +594,7 @@ export async function syncProfile(
     profile = withNormalizedView({
       ...profile,
       profile_provider: 'manual',
-      topics: explicitTopics.length > 0 ? explicitTopics : (text ? inferTopicsFromText(text) : profile.topics),
+      topics: explicitTopics.length > 0 ? explicitTopics : text ? inferTopicsFromText(text) : profile.topics,
       country_code: text ? inferCountryFromText(text) : profile.country_code,
       languages: text ? inferLanguagesFromText(text) : profile.languages,
       bias_spectrum: text ? inferBiasFromText(text) : profile.bias_spectrum,

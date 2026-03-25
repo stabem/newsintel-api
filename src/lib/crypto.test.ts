@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { decryptString, encryptString } from './crypto';
 
 test('encrypt/decrypt roundtrip works', () => {

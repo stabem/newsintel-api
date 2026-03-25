@@ -1,10 +1,10 @@
-import { initTracing, shutdownTracing } from './lib/tracing';
-import { initSentry, captureException, flushSentry } from './lib/sentry';
 import { config } from './config';
-import { stopSchedulers, startSchedulers } from './jobs/scheduler';
+import { startSchedulers, stopSchedulers } from './jobs/scheduler';
 import { startQueueWorkers, stopQueueWorkers } from './jobs/workers';
-import { logger } from './lib/logger';
 import { closeDbPool } from './lib/db';
+import { logger } from './lib/logger';
+import { captureException, flushSentry, initSentry } from './lib/sentry';
+import { initTracing, shutdownTracing } from './lib/tracing';
 
 // Tracing must be initialized before Fastify is imported so auto-instrumentation can patch modules.
 initTracing();
@@ -19,7 +19,10 @@ async function shutdown(signal: NodeJS.Signals) {
   isShuttingDown = true;
 
   const forceExitTimer = setTimeout(() => {
-    logger.error({ signal, component: 'shutdown', timeoutMs: config.shutdownGraceMs }, 'shutdown timeout exceeded, forcing exit');
+    logger.error(
+      { signal, component: 'shutdown', timeoutMs: config.shutdownGraceMs },
+      'shutdown timeout exceeded, forcing exit',
+    );
     process.exit(1);
   }, config.shutdownGraceMs);
 

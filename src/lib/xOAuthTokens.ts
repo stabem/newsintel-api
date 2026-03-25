@@ -86,7 +86,10 @@ export async function upsertXOAuthTokens(input: {
       ],
     );
   } catch (err) {
-    logger.warn({ err, component: 'xOAuthTokens' }, 'upsertXOAuthTokens database unavailable, using in-memory fallback');
+    logger.warn(
+      { err, component: 'xOAuthTokens' },
+      'upsertXOAuthTokens database unavailable, using in-memory fallback',
+    );
   }
 
   return {
@@ -101,7 +104,9 @@ export async function upsertXOAuthTokens(input: {
   };
 }
 
-export async function refreshXOAuthToken(userKey: string): Promise<{ accessToken: string; refreshToken: string | null } | null> {
+export async function refreshXOAuthToken(
+  userKey: string,
+): Promise<{ accessToken: string; refreshToken: string | null } | null> {
   const current = await getXOAuthTokens(userKey);
   if (!current?.refreshToken) return null;
 

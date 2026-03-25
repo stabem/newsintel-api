@@ -9,7 +9,10 @@ function buildSslConfig(): false | { rejectUnauthorized: boolean; ca?: string } 
   if (!config.dbSsl) return false;
 
   if (!config.dbSslRejectUnauthorized) {
-    logger.warn({ component: 'db' }, 'DB_SSL_REJECT_UNAUTHORIZED=false — TLS certificate validation disabled (MITM risk)');
+    logger.warn(
+      { component: 'db' },
+      'DB_SSL_REJECT_UNAUTHORIZED=false — TLS certificate validation disabled (MITM risk)',
+    );
   }
 
   return {

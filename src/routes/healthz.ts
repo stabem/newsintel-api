@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
-import { getDbPool } from '../lib/db';
-import { getRedis } from '../lib/cache';
 import { getBoss } from '../jobs/queue';
+import { getRedis } from '../lib/cache';
+import { getDbPool } from '../lib/db';
 import { isAuthDegraded } from '../lib/dynamicApiKeys';
 import { logger } from '../lib/logger';
 
@@ -136,7 +136,13 @@ export async function healthzRoutes(app: FastifyInstance) {
           redis,
           queue,
           ...(authStatus.degraded
-            ? { auth: { status: 'down' as CheckStatus, latency_ms: 0, detail: `in_memory_fallback_since_${authStatus.since}` } }
+            ? {
+                auth: {
+                  status: 'down' as CheckStatus,
+                  latency_ms: 0,
+                  detail: `in_memory_fallback_since_${authStatus.since}`,
+                },
+              }
             : {}),
         },
       },

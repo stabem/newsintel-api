@@ -5,7 +5,10 @@ import { headlineFingerprint } from '../lib/newsUtils';
 export function clusterKey(title: string): string {
   const fp = headlineFingerprint(title || '');
   if (!fp) return '';
-  const words = fp.split(' ').filter((w) => w.length >= 4).slice(0, 5);
+  const words = fp
+    .split(' ')
+    .filter((w) => w.length >= 4)
+    .slice(0, 5);
   return words.join(' ');
 }
 
@@ -31,17 +34,18 @@ export function applyFollowingSignalsBoost<T extends { title: string; summary?: 
   });
 }
 
-export function applyTopicOnlyBoost<T extends { title: string; summary?: string; topics?: string[]; relevance_score: number }>(
-  items: T[],
-  topics: string[],
-): T[] {
+export function applyTopicOnlyBoost<
+  T extends { title: string; summary?: string; topics?: string[]; relevance_score: number },
+>(items: T[], topics: string[]): T[] {
   if (!topics.length) return items;
 
   return items.map((item) => {
     const text = `${item.title || ''} ${item.summary || ''} ${(item.topics || []).join(' ')}`.toLowerCase();
     let hits = 0;
     for (const topic of topics) {
-      const normalized = String(topic || '').trim().toLowerCase();
+      const normalized = String(topic || '')
+        .trim()
+        .toLowerCase();
       if (!normalized) continue;
       if (text.includes(normalized)) hits += 1;
     }
@@ -64,7 +68,9 @@ export type StoryBundle = {
   event_summary: string;
 };
 
-export function buildStoryBundles<T extends { id: string; title: string; source_id: string; source_name?: string; url?: string; published_at?: string }>(items: T[]): Map<string, StoryBundle> {
+export function buildStoryBundles<
+  T extends { id: string; title: string; source_id: string; source_name?: string; url?: string; published_at?: string },
+>(items: T[]): Map<string, StoryBundle> {
   const groups = new Map<string, T[]>();
   for (const item of items) {
     const key = clusterKey(item.title) || item.id;
@@ -124,7 +130,9 @@ export function selectStoryLeaders<T extends { id: string; title: string }>(item
 
 // ── Hybrid source blend ─────────────────────────────────────────────
 
-export function applyHybridSourceBlend<T extends { source_id: string; reliability_score: number; relevance_score: number }>(items: T[]): T[] {
+export function applyHybridSourceBlend<
+  T extends { source_id: string; reliability_score: number; relevance_score: number },
+>(items: T[]): T[] {
   return items.map((item) => {
     const isX = String(item.source_id || '').startsWith('x:');
     const reliabilityComponent = Math.max(0, Math.min(0.25, (Number(item.reliability_score || 0.7) - 0.6) * 0.4));
@@ -145,7 +153,9 @@ export function applyHybridSourceBlend<T extends { source_id: string; reliabilit
 
 // ── Trending boost ──────────────────────────────────────────────────
 
-export function applyTrendingBoost<T extends { id: string; title: string; source_id: string; relevance_score: number; published_at?: string }>(items: T[]): T[] {
+export function applyTrendingBoost<
+  T extends { id: string; title: string; source_id: string; relevance_score: number; published_at?: string },
+>(items: T[]): T[] {
   const now = Date.now();
   const clusters = new Map<string, { count: number; sources: Set<string>; recentCount: number }>();
   for (const item of items) {

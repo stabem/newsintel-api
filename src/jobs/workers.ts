@@ -1,13 +1,13 @@
-import { getBoss, stopBoss } from './queue';
+import { logger } from '../lib/logger';
+import { incSyncFailures } from '../lib/metrics';
 import {
   markProfileSyncJobCompleted,
   markProfileSyncJobFailed,
   markProfileSyncJobRunning,
 } from '../lib/profileSyncJobs';
-import { syncProfile } from '../services/profileProvider';
-import { incSyncFailures } from '../lib/metrics';
-import { logger } from '../lib/logger';
 import { captureException } from '../lib/sentry';
+import { syncProfile } from '../services/profileProvider';
+import { getBoss, stopBoss } from './queue';
 
 let started = false;
 

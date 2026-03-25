@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { computeFocusScore, withDashboardCardSignals } from '../lib/newsUtils';
 import type { NewsItem } from '../types/news';
 import { extractImageUrlFromPayload, extractImageUrlFromRssItem } from './newsProviders';
@@ -30,12 +30,14 @@ function makeItem(overrides: Partial<NewsItem> = {}): NewsItem {
 test('extractImageUrlFromRssItem resolves media:content, media:thumbnail and enclosure-like payloads', () => {
   const withMediaContent = {
     title: 'A',
-    'media:content': [{
-      $: {
-        url: 'https://cdn.example.com/news/image-a.jpg',
-        type: 'image/jpeg',
+    'media:content': [
+      {
+        $: {
+          url: 'https://cdn.example.com/news/image-a.jpg',
+          type: 'image/jpeg',
+        },
       },
-    }],
+    ],
   };
 
   const withMediaThumbnail = {

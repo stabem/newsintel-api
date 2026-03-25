@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { finalPassPtBrTextCleanup, normalizeBrokenUtf8Text } from './textNormalization';
 
 test('normalizeBrokenUtf8Text fixes common mojibake patterns', () => {
@@ -9,7 +9,10 @@ test('normalizeBrokenUtf8Text fixes common mojibake patterns', () => {
 });
 
 test('normalizeBrokenUtf8Text fixes known replacement char residues', () => {
-  assert.equal(normalizeBrokenUtf8Text('Jo�o da Silva publica análise na ter�a-feira'), 'João da Silva publica análise na terça-feira');
+  assert.equal(
+    normalizeBrokenUtf8Text('Jo�o da Silva publica análise na ter�a-feira'),
+    'João da Silva publica análise na terça-feira',
+  );
 });
 
 test('normalizeBrokenUtf8Text preserves already correct text', () => {
