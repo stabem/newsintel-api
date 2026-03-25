@@ -92,6 +92,20 @@
     return String(input || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
   }
 
+  function isSafeUrl(url) {
+    if (!url || url === '#') return false;
+    try {
+      const parsed = new URL(String(url), window.location.origin);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }
+
+  function sanitizeHref(url) {
+    return isSafeUrl(url) ? String(url) : '#';
+  }
+
   function timeAgo(value) {
     if (!value) return '';
     const d = new Date(value);
@@ -160,13 +174,14 @@
       const score = Number(item.focus_score || 0);
       const scoreLabel = (score * 100).toFixed(0) + '%';
       const image = item.image_url || item.thumbnail_url || null;
-      const href = item.url ? escapeHtml(String(item.url)) : '#';
+      const href = escapeHtml(sanitizeHref(item.url));
       const time = timeAgo(item.published_at || item.fetched_at);
       const country = escapeHtml(item.country_code || item.country || '');
       const initial = sourceInitial(item.source_name || item.source);
 
-      const imageHtml = image
-        ? '<img class="post-image" src="' + escapeHtml(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
+      const safeImage = image && isSafeUrl(image) ? escapeHtml(image) : null;
+      const imageHtml = safeImage
+        ? '<img class="post-image" src="' + safeImage + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
         : '';
 
       return (
@@ -199,26 +214,51 @@
   function renderTrending(items) {
     if (!trendingList) return;
     const topItems = items.slice(0, 6);
+    trendingList.textContent = '';
     if (!topItems.length) {
-      trendingList.innerHTML = '<div style="padding:12px 16px; color:var(--muted); font-size:13px;">No trending stories yet</div>';
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:12px 16px; color:var(--muted); font-size:13px;';
+      empty.textContent = 'No trending stories yet';
+      trendingList.appendChild(empty);
       return;
     }
     const maxScore = Math.max(...topItems.map(item => Number(item.focus_score || 0)), 0.01);
-    trendingList.innerHTML = topItems.map((item, i) => {
-      const source = escapeHtml(item.source_name || item.source || 'News');
-      const title = escapeHtml((item.title || '').slice(0, 55));
+    topItems.forEach((item, i) => {
       const rawScore = Number(item.focus_score || 0);
-      const score = (rawScore * 100).toFixed(0);
       const barWidth = Math.max(8, (rawScore / maxScore) * 100).toFixed(0);
-      return (
-        '<div class="trending-item" onclick="window.open(\'' + escapeHtml(item.url || '#') + '\',\'_blank\')">' +
-          '<span class="trending-label">' + (i + 1) + ' · ' + source + '</span>' +
-          '<span class="trending-title">' + title + '</span>' +
-          '<div class="trending-score-bar"><div class="trending-score-fill" style="width:' + barWidth + '%"></div></div>' +
-          '<span class="trending-count">' + score + '% relevance</span>' +
-        '</div>'
-      );
-    }).join('');
+      const url = sanitizeHref(item.url);
+
+      const div = document.createElement('div');
+      div.className = 'trending-item';
+      if (url !== '#') {
+        div.addEventListener('click', () => { window.open(url, '_blank', 'noopener'); });
+      }
+
+      const label = document.createElement('span');
+      label.className = 'trending-label';
+      label.textContent = (i + 1) + ' \u00b7 ' + (item.source_name || item.source || 'News');
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'trending-title';
+      titleSpan.textContent = (item.title || '').slice(0, 55);
+
+      const barContainer = document.createElement('div');
+      barContainer.className = 'trending-score-bar';
+      const barFill = document.createElement('div');
+      barFill.className = 'trending-score-fill';
+      barFill.style.width = barWidth + '%';
+      barContainer.appendChild(barFill);
+
+      const count = document.createElement('span');
+      count.className = 'trending-count';
+      count.textContent = (rawScore * 100).toFixed(0) + '% relevance';
+
+      div.appendChild(label);
+      div.appendChild(titleSpan);
+      div.appendChild(barContainer);
+      div.appendChild(count);
+      trendingList.appendChild(div);
+    });
   }
 
   function filterPosts(query) {
@@ -386,6 +426,9 @@
     if (!res.ok || !(body && body.authorize_url)) {
       throw new Error((body && body.error) || 'oauth_start_failed');
     }
+    if (!isSafeUrl(body.authorize_url)) {
+      throw new Error('oauth_unsafe_redirect');
+    }
     window.location.href = body.authorize_url;
   }
 
@@ -474,6 +517,12 @@
       if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 900) loadMoreNews().catch(() => {});
     }, { passive: true });
   }
+
+  // Brand nav
+  document.getElementById('brandNav')?.addEventListener('click', () => {
+    const dashBtn = document.querySelector('[data-view=dashboard]');
+    if (dashBtn) dashBtn.click();
+  });
 
   // Init
   checkHealth().catch(() => {});

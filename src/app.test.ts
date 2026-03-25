@@ -53,6 +53,93 @@ test('GET /portal and /portal.js serve one-click self-serve portal assets', asyn
   assert.equal(favicon.statusCode, 204);
 });
 
+test('portal HTML contains no inline event-handler attributes', async () => {
+  const portal = await request({ method: 'GET', url: '/portal' });
+  assert.equal(portal.statusCode, 200);
+  // Match onclick, onload, onerror, onmouseover etc. in HTML attributes
+  assert.doesNotMatch(portal.body, /\son\w+\s*=/i, 'portal HTML must not contain inline event handlers');
+});
+
+test('portal CSP does not allow unsafe-inline for scripts', async () => {
+  const portal = await request({ method: 'GET', url: '/portal' });
+  const csp = String(portal.headers['content-security-policy'] || '');
+  // Extract the script-src directive value
+  const scriptSrc = csp.match(/script-src\s+([^;]+)/)?.[1] || '';
+  assert.ok(!scriptSrc.includes("'unsafe-inline'"), 'script-src must not contain unsafe-inline');
+});
+
+test('portal.js contains URL validation via isSafeUrl', async () => {
+  const js = await request({ method: 'GET', url: '/portal.js' });
+  assert.match(js.body, /isSafeUrl/, 'portal.js must include URL validation helper');
+  assert.doesNotMatch(js.body, /onclick\s*=/, 'portal.js must not generate inline onclick attributes');
+});
+
+test('portal.js isSafeUrl rejects javascript: and data: URIs', async () => {
+  const js = await request({ method: 'GET', url: '/portal.js' });
+  // Execute the IIFE in a sandboxed context and extract helpers
+  const noop = () => {};
+  const sandbox = {
+    window: { location: { origin: 'https://example.com' }, addEventListener: noop, innerHeight: 0, scrollY: 0 },
+    document: {
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      createElement: () => ({ style: {}, className: '', textContent: '', appendChild: noop, addEventListener: noop }),
+      body: { offsetHeight: 0 },
+    },
+    localStorage: { getItem: () => null, removeItem: () => {} },
+    URL: URL,
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+    setInterval: () => 0,
+    clearInterval: noop,
+    setTimeout: () => 0,
+    clearTimeout: noop,
+    Date: Date,
+    Number: Number,
+    Math: Math,
+    String: String,
+    Boolean: Boolean,
+    Array: Array,
+    Promise: Promise,
+    IntersectionObserver: undefined,
+    navigator: { clipboard: { writeText: () => Promise.resolve() } },
+    console: { log: noop, error: noop },
+  };
+  // Expose helpers on sandbox.window for extraction
+  const wrappedJs = js.body.replace(
+    /^\(\(\) => \{/,
+    '(() => { window.__isSafeUrl = null; window.__sanitizeHref = null;'
+  ).replace(
+    /function isSafeUrl/,
+    'window.__isSafeUrl = isSafeUrl; function isSafeUrl'
+  ).replace(
+    /function sanitizeHref/,
+    'window.__sanitizeHref = sanitizeHref; function sanitizeHref'
+  );
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(wrappedJs, ctx);
+  const isSafeUrl = (sandbox.window as Record<string, unknown>).__isSafeUrl as ((url: unknown) => boolean) | null;
+  const sanitizeHref = (sandbox.window as Record<string, unknown>).__sanitizeHref as ((url: unknown) => string) | null;
+  assert.ok(isSafeUrl, 'isSafeUrl must be defined');
+  assert.ok(sanitizeHref, 'sanitizeHref must be defined');
+
+  // Dangerous URIs must be rejected
+  assert.equal(isSafeUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeUrl('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(isSafeUrl('vbscript:MsgBox("xss")'), false);
+  assert.equal(isSafeUrl(''), false);
+  assert.equal(isSafeUrl(null), false);
+
+  // Safe URIs must be accepted
+  assert.equal(isSafeUrl('https://example.com/article'), true);
+  assert.equal(isSafeUrl('http://localhost:3000/test'), true);
+  assert.equal(isSafeUrl('/relative/path'), true);
+
+  // sanitizeHref must fallback to '#' for bad URIs
+  assert.equal(sanitizeHref('javascript:alert(1)'), '#');
+  assert.equal(sanitizeHref('https://example.com'), 'https://example.com');
+});
+
 test('GET /healthz returns service status', async () => {
   const res = await request({ method: 'GET', url: '/healthz' });
   assert.equal(res.statusCode, 200);
