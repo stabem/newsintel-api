@@ -9,5 +9,4 @@ title = "newsintel-api gitleaks config"
     '''\.env\.example$''',
     '''\.test\.ts$''',
     '''\.test\.mjs$''',
-    '''tasks/''',
   ]
