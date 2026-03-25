@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { getRedis } from '../lib/cache';
+import { logger } from '../lib/logger';
 import { provisionDynamicApiKeyForIdentity } from '../lib/dynamicApiKeys';
 import { userKeyFromAuth, userKeyFromXIdentity } from '../lib/userKey';
 import { upsertXOAuthTokens } from '../lib/xOAuthTokens';
@@ -12,6 +13,7 @@ type PendingState = {
   codeVerifier: string;
   redirectUri: string;
   workspaceId: string;
+  pollTokenHash: string;
   createdAt: number;
 };
 
@@ -37,7 +39,12 @@ async function storeResult(state: string, result: OAuthResult): Promise<void> {
   oauthResults.set(state, result);
   try {
     const redis = getRedis();
-    await redis.set(`${OAUTH_RESULT_PREFIX}${state}`, JSON.stringify(result), 'EX', OAUTH_RESULT_TTL_SEC);
+    await redis.set(
+      `${OAUTH_RESULT_PREFIX}${state}`,
+      JSON.stringify(result),
+      'EX',
+      OAUTH_RESULT_TTL_SEC,
+    );
   } catch {
     /* Redis unavailable — in-memory is sufficient */
   }
@@ -59,7 +66,12 @@ async function getResult(state: string): Promise<OAuthResult | null> {
 async function storeState(state: string, entry: PendingState): Promise<void> {
   try {
     const redis = getRedis();
-    await redis.set(`${OAUTH_STATE_PREFIX}${state}`, JSON.stringify(entry), 'EX', OAUTH_STATE_TTL_SEC);
+    await redis.set(
+      `${OAUTH_STATE_PREFIX}${state}`,
+      JSON.stringify(entry),
+      'EX',
+      OAUTH_STATE_TTL_SEC,
+    );
     return;
   } catch {
     /* Redis unavailable — fall back to in-memory */
@@ -113,12 +125,7 @@ let tokenExchanger: TokenExchanger | null = null;
 let userInfoFetcher: UserInfoFetcher | null = null;
 
 function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function base64Url(input: Buffer) {
@@ -217,11 +224,12 @@ function purgeExpiredStates(ttlMs: number) {
 }
 
 /**
- * Validate that a redirect URI is safe against open-redirect attacks.
- * Allows https:// origins (and http://localhost for local development).
- * Rejects javascript:, data:, protocol-relative, and non-URL strings.
+ * Validate that a redirect URI is in the server-side allowlist.
+ * Prevents open-redirect attacks by requiring exact match against
+ * OAUTH_REDIRECT_ALLOWLIST / X_OAUTH_REDIRECT_URI config values.
+ * http://localhost is always allowed for local development.
  */
-function isValidRedirectUri(uri: string): boolean {
+function isAllowedRedirectUri(uri: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(uri);
@@ -229,10 +237,20 @@ function isValidRedirectUri(uri: string): boolean {
     return false;
   }
 
-  if (parsed.protocol === 'https:') return true;
+  // Always allow http://localhost for local development
   if (parsed.protocol === 'http:' && parsed.hostname === 'localhost') return true;
 
-  return false;
+  // Reject anything that isn't https://
+  if (parsed.protocol !== 'https:') return false;
+
+  // Build effective allowlist from explicit config + server redirect URI
+  const allowlist = [...config.oauthRedirectAllowlist];
+  if (config.xOAuthRedirectUri && !allowlist.includes(config.xOAuthRedirectUri)) {
+    allowlist.push(config.xOAuthRedirectUri);
+  }
+
+  // Must match an entry exactly
+  return allowlist.length > 0 && allowlist.includes(uri);
 }
 
 function portalLikePage(title: string, body: string, actionsHtml: string, extraScript = '') {
@@ -368,64 +386,67 @@ const oauthCallbackQuerySchema = {
 } as const;
 
 export async function oauthRoutes(app: FastifyInstance) {
-  app.post(
-    '/oauth/x/start',
-    { config: { rateLimit: { max: 12, timeWindow: '1 minute' } }, schema: oauthStartBodySchema },
-    async (request, reply) => {
-      if (!config.xOAuthClientId) return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
+  if (config.xOAuthClientId && config.oauthRedirectAllowlist.length === 0 && !config.xOAuthRedirectUri) {
+    logger.warn({ component: 'oauth' }, 'OAUTH_REDIRECT_ALLOWLIST and X_OAUTH_REDIRECT_URI are both empty — all non-localhost OAuth starts will be rejected');
+  }
 
-      const body = (request.body || {}) as { redirect_uri?: string; workspace_id?: string };
-      const redirectUri = (body.redirect_uri || config.xOAuthRedirectUri || '').trim();
-      const workspaceId = String(body.workspace_id || config.defaultWorkspaceId)
-        .trim()
-        .toLowerCase();
+  app.post('/oauth/x/start', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } }, schema: oauthStartBodySchema }, async (request, reply) => {
+    if (!config.xOAuthClientId) return reply.code(503).send({ success: false, error: 'oauth_not_configured' });
 
-      if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
-      if (!isValidRedirectUri(redirectUri))
-        return reply.code(400).send({ success: false, error: 'invalid_redirect_uri' });
+    const body = (request.body || {}) as { redirect_uri?: string; workspace_id?: string };
+    const redirectUri = (body.redirect_uri || config.xOAuthRedirectUri || '').trim();
+    const workspaceId = String(body.workspace_id || config.defaultWorkspaceId).trim().toLowerCase();
 
-      purgeExpiredStates(config.oauthStateTtlSec * 1000);
+    if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
+    if (!isAllowedRedirectUri(redirectUri)) return reply.code(400).send({ success: false, error: 'invalid_redirect_uri' });
 
-      const state = base64Url(randomBytes(24));
-      const codeVerifier = base64Url(randomBytes(64));
-      const codeChallenge = codeChallengeFromVerifier(codeVerifier);
+    purgeExpiredStates(config.oauthStateTtlSec * 1000);
 
-      await storeState(state, {
-        state,
-        codeVerifier,
-        redirectUri,
-        workspaceId,
-        createdAt: Date.now(),
-      });
+    const state = base64Url(randomBytes(24));
+    const codeVerifier = base64Url(randomBytes(64));
+    const codeChallenge = codeChallengeFromVerifier(codeVerifier);
+    const pollToken = base64Url(randomBytes(24));
+    const pollTokenHash = createHash('sha256').update(pollToken, 'utf8').digest('hex');
 
-      const authUrl = new URL(config.xOAuthAuthorizeUrl);
-      authUrl.searchParams.set('response_type', 'code');
-      authUrl.searchParams.set('client_id', config.xOAuthClientId);
-      authUrl.searchParams.set('redirect_uri', redirectUri);
-      authUrl.searchParams.set('scope', config.xOAuthScopes.join(' '));
-      authUrl.searchParams.set('state', state);
-      authUrl.searchParams.set('code_challenge', codeChallenge);
-      authUrl.searchParams.set('code_challenge_method', 'S256');
+    await storeState(state, {
+      state,
+      codeVerifier,
+      redirectUri,
+      workspaceId,
+      pollTokenHash,
+      createdAt: Date.now(),
+    });
 
-      return { success: true, provider: 'x', authorize_url: authUrl.toString(), state };
-    },
-  );
+    const authUrl = new URL(config.xOAuthAuthorizeUrl);
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('client_id', config.xOAuthClientId);
+    authUrl.searchParams.set('redirect_uri', redirectUri);
+    authUrl.searchParams.set('scope', config.xOAuthScopes.join(' '));
+    authUrl.searchParams.set('state', state);
+    authUrl.searchParams.set('code_challenge', codeChallenge);
+    authUrl.searchParams.set('code_challenge_method', 'S256');
 
-  // CLI polling endpoint — returns JSON with API key after callback completes
+    return { success: true, provider: 'x', authorize_url: authUrl.toString(), poll_token: pollToken };
+  });
+
+  // CLI polling endpoint — returns JSON with API key after callback completes.
+  // Requires poll_token (returned from /start), NOT the OAuth state parameter.
+  // This prevents key theft by anyone who only intercepts the state from redirect URLs.
   app.get('/oauth/x/poll', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request, reply) => {
     const query = (request.query || {}) as Record<string, string | undefined>;
-    const state = (query.state || '').trim();
-    if (!state || state.length < 10 || state.length > 500) {
-      return reply.code(400).send({ success: false, error: 'invalid_state' });
+    const pollToken = (query.poll_token || '').trim();
+    if (!pollToken || pollToken.length < 10 || pollToken.length > 500) {
+      return reply.code(400).send({ success: false, error: 'invalid_poll_token' });
     }
 
-    const result = await getResult(state);
+    const pollTokenHash = createHash('sha256').update(pollToken, 'utf8').digest('hex');
+    const result = await getResult(pollTokenHash);
     if (!result) {
       return { success: true, status: 'pending' };
     }
 
     // Clean up after delivery to avoid memory leaks
-    oauthResults.delete(state);
+    oauthResults.delete(pollTokenHash);
 
     if (result.status === 'error') {
       return { success: false, status: 'error', error: result.error };
@@ -440,54 +461,68 @@ export async function oauthRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get(
-    '/oauth/x/callback',
-    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, schema: oauthCallbackQuerySchema },
-    async (request, reply) => {
-      const query = (request.query || {}) as Record<string, string | undefined>;
-      const state = (query.state || '').trim();
-      const code = (query.code || '').trim();
+  app.get('/oauth/x/callback', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, schema: oauthCallbackQuerySchema }, async (request, reply) => {
+    const query = (request.query || {}) as Record<string, string | undefined>;
+    const state = (query.state || '').trim();
+    const code = (query.code || '').trim();
 
-      if (!state) {
-        return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing state parameter.'));
-      }
+    if (!state) {
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing state parameter.'));
+    }
 
-      const pending = await consumeState(state);
-      if (!pending) {
-        return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Invalid or already used OAuth state.'));
-      }
+    const pending = await consumeState(state);
+    if (!pending) {
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Invalid or already used OAuth state.'));
+    }
 
-      if (Date.now() - pending.createdAt > config.oauthStateTtlSec * 1000) {
-        return reply
-          .code(400)
-          .type('text/html; charset=utf-8')
-          .send(errorPage('OAuth state expired. Please try again.'));
-      }
+    if (Date.now() - pending.createdAt > config.oauthStateTtlSec * 1000) {
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('OAuth state expired. Please try again.'));
+    }
 
-      if (!code) {
-        return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing authorization code.'));
-      }
+    if (!code) {
+      return reply.code(400).type('text/html; charset=utf-8').send(errorPage('Missing authorization code.'));
+    }
 
-      try {
-        const tokenData = await getTokenExchanger()({
-          code,
-          codeVerifier: pending.codeVerifier,
-          redirectUri: pending.redirectUri,
-        });
+    try {
+      const tokenData = await getTokenExchanger()({
+        code,
+        codeVerifier: pending.codeVerifier,
+        redirectUri: pending.redirectUri,
+      });
 
-        if (!tokenData.access_token) throw new Error('token_exchange_missing_access_token');
+      if (!tokenData.access_token) throw new Error('token_exchange_missing_access_token');
 
-        const me = await getUserInfoFetcher()({ accessToken: tokenData.access_token });
-        const userKey = userKeyFromXIdentity(me.id, pending.workspaceId);
+      const me = await getUserInfoFetcher()({ accessToken: tokenData.access_token });
+      const userKey = userKeyFromXIdentity(me.id, pending.workspaceId);
 
-        const now = Date.now();
-        const expiresAt = tokenData.expires_in ? new Date(now + tokenData.expires_in * 1000) : null;
-        const refreshExpiresAt = tokenData.refresh_token_expires_in
-          ? new Date(now + tokenData.refresh_token_expires_in * 1000)
-          : null;
+      const now = Date.now();
+      const expiresAt = tokenData.expires_in ? new Date(now + tokenData.expires_in * 1000) : null;
+      const refreshExpiresAt = tokenData.refresh_token_expires_in
+        ? new Date(now + tokenData.refresh_token_expires_in * 1000)
+        : null;
 
+      await upsertXOAuthTokens({
+        userKey,
+        accessToken: tokenData.access_token,
+        refreshToken: tokenData.refresh_token,
+        tokenType: tokenData.token_type,
+        scope: tokenData.scope,
+        expiresAt,
+        refreshExpiresAt,
+      });
+
+      const created = await provisionDynamicApiKeyForIdentity({
+        workspaceId: pending.workspaceId,
+        userKey,
+        name: me.username ? `selfserve-x-${me.username}` : 'selfserve-x',
+      });
+
+      // Backward-compatible mapping: runtime routes often derive userKey from the presented bearer.
+      // Keep token available for both identity-based and bearer-derived user keys.
+      const bearerDerivedUserKey = userKeyFromAuth(created.key, pending.workspaceId);
+      if (bearerDerivedUserKey !== userKey) {
         await upsertXOAuthTokens({
-          userKey,
+          userKey: bearerDerivedUserKey,
           accessToken: tokenData.access_token,
           refreshToken: tokenData.refresh_token,
           tokenType: tokenData.token_type,
@@ -495,79 +530,52 @@ export async function oauthRoutes(app: FastifyInstance) {
           expiresAt,
           refreshExpiresAt,
         });
-
-        const created = await provisionDynamicApiKeyForIdentity({
-          workspaceId: pending.workspaceId,
-          userKey,
-          name: me.username ? `selfserve-x-${me.username}` : 'selfserve-x',
-        });
-
-        // Backward-compatible mapping: runtime routes often derive userKey from the presented bearer.
-        // Keep token available for both identity-based and bearer-derived user keys.
-        const bearerDerivedUserKey = userKeyFromAuth(created.key, pending.workspaceId);
-        if (bearerDerivedUserKey !== userKey) {
-          await upsertXOAuthTokens({
-            userKey: bearerDerivedUserKey,
-            accessToken: tokenData.access_token,
-            refreshToken: tokenData.refresh_token,
-            tokenType: tokenData.token_type,
-            scope: tokenData.scope,
-            expiresAt,
-            refreshExpiresAt,
-          });
-        }
-
-        // Link X identity to both user_key variants so x-api sync works
-        for (const key of [userKey, bearerDerivedUserKey]) {
-          linkXIdentityToProfile(key, me.id, me.username).catch(() => {});
-        }
-
-        // Fire-and-forget: sync following list for both userKey variants
-        const keysToSync = [userKey];
-        if (bearerDerivedUserKey !== userKey) keysToSync.push(bearerDerivedUserKey);
-
-        for (const syncKey of keysToSync) {
-          syncProfile(syncKey, { mode: 'x-api', x_username: me.username }).catch((err) => {
-            request.log.warn(
-              { code: 'auto_sync_failed', userKey: syncKey, error: String(err?.message) },
-              'auto_sync_failed',
-            );
-          });
-        }
-
-        // Store result for CLI polling
-        await storeResult(state, {
-          status: 'completed',
-          api_key: created.key,
-          username: me.username,
-          workspace_id: pending.workspaceId,
-          completedAt: Date.now(),
-        });
-
-        return reply
-          .type('text/html; charset=utf-8')
-          .send(successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }));
-      } catch (error: any) {
-        request.log.error(
-          {
-            code: 'x_oauth_callback_failed',
-            reason: String(error?.message || 'unknown_error').slice(0, 140),
-          },
-          'x_oauth_callback_failed',
-        );
-
-        // Store error result for CLI polling
-        await storeResult(state, {
-          status: 'error',
-          error: 'authorization_failed',
-          completedAt: Date.now(),
-        });
-
-        return reply
-          .code(502)
-          .type('text/html; charset=utf-8')
-          .send(errorPage('Could not complete X authorization. Please retry.'));
       }
-    },
-  );
+
+      // Link X identity to both user_key variants so x-api sync works
+      for (const key of [userKey, bearerDerivedUserKey]) {
+        linkXIdentityToProfile(key, me.id, me.username).catch(() => {});
+      }
+
+      // Fire-and-forget: sync following list for both userKey variants
+      const keysToSync = [userKey];
+      if (bearerDerivedUserKey !== userKey) keysToSync.push(bearerDerivedUserKey);
+
+      for (const syncKey of keysToSync) {
+        syncProfile(syncKey, { mode: 'x-api', x_username: me.username }).catch((err) => {
+          request.log.warn({ code: 'auto_sync_failed', userKey: syncKey, error: String(err?.message) }, 'auto_sync_failed');
+        });
+      }
+
+      // Store result for CLI polling — keyed by pollTokenHash so only the /start caller can retrieve it
+      await storeResult(pending.pollTokenHash, {
+        status: 'completed',
+        api_key: created.key,
+        username: me.username,
+        workspace_id: pending.workspaceId,
+        completedAt: Date.now(),
+      });
+
+      return reply.type('text/html; charset=utf-8').send(
+        successPage({ key: created.key, username: me.username, workspaceId: pending.workspaceId }),
+      );
+    } catch (error: any) {
+      request.log.error(
+        {
+          code: 'x_oauth_callback_failed',
+          reason: String(error?.message || 'unknown_error').slice(0, 140),
+        },
+        'x_oauth_callback_failed',
+      );
+
+      // Store error result for CLI polling — keyed by pollTokenHash
+      await storeResult(pending.pollTokenHash, {
+        status: 'error',
+        error: 'authorization_failed',
+        completedAt: Date.now(),
+      });
+
+      return reply.code(502).type('text/html; charset=utf-8').send(errorPage('Could not complete X authorization. Please retry.'));
+    }
+  });
 }
