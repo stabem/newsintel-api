@@ -12,6 +12,7 @@ type PendingState = {
   codeVerifier: string;
   redirectUri: string;
   workspaceId: string;
+  pollTokenHash: string;
   createdAt: number;
 };
 
@@ -222,11 +223,12 @@ function purgeExpiredStates(ttlMs: number) {
 }
 
 /**
- * Validate that a redirect URI is safe against open-redirect attacks.
- * Allows https:// origins (and http://localhost for local development).
- * Rejects javascript:, data:, protocol-relative, and non-URL strings.
+ * Validate that a redirect URI is in the server-side allowlist.
+ * Prevents open-redirect attacks by requiring exact match against
+ * OAUTH_REDIRECT_ALLOWLIST / X_OAUTH_REDIRECT_URI config values.
+ * http://localhost is always allowed for local development.
  */
-function isValidRedirectUri(uri: string): boolean {
+function isAllowedRedirectUri(uri: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(uri);
@@ -234,10 +236,20 @@ function isValidRedirectUri(uri: string): boolean {
     return false;
   }
 
-  if (parsed.protocol === 'https:') return true;
+  // Always allow http://localhost for local development
   if (parsed.protocol === 'http:' && parsed.hostname === 'localhost') return true;
 
-  return false;
+  // Reject anything that isn't https://
+  if (parsed.protocol !== 'https:') return false;
+
+  // Build effective allowlist from explicit config + server redirect URI
+  const allowlist = [...config.oauthRedirectAllowlist];
+  if (config.xOAuthRedirectUri && !allowlist.includes(config.xOAuthRedirectUri)) {
+    allowlist.push(config.xOAuthRedirectUri);
+  }
+
+  // Must match an entry exactly
+  return allowlist.length > 0 && allowlist.includes(uri);
 }
 
 function portalLikePage(title: string, body: string, actionsHtml: string, extraScript = '') {
@@ -381,19 +393,22 @@ export async function oauthRoutes(app: FastifyInstance) {
     const workspaceId = String(body.workspace_id || config.defaultWorkspaceId).trim().toLowerCase();
 
     if (!redirectUri) return reply.code(400).send({ success: false, error: 'missing_redirect_uri' });
-    if (!isValidRedirectUri(redirectUri)) return reply.code(400).send({ success: false, error: 'invalid_redirect_uri' });
+    if (!isAllowedRedirectUri(redirectUri)) return reply.code(400).send({ success: false, error: 'invalid_redirect_uri' });
 
     purgeExpiredStates(config.oauthStateTtlSec * 1000);
 
     const state = base64Url(randomBytes(24));
     const codeVerifier = base64Url(randomBytes(64));
     const codeChallenge = codeChallengeFromVerifier(codeVerifier);
+    const pollToken = base64Url(randomBytes(24));
+    const pollTokenHash = createHash('sha256').update(pollToken, 'utf8').digest('hex');
 
     await storeState(state, {
       state,
       codeVerifier,
       redirectUri,
       workspaceId,
+      pollTokenHash,
       createdAt: Date.now(),
     });
 
@@ -406,24 +421,27 @@ export async function oauthRoutes(app: FastifyInstance) {
     authUrl.searchParams.set('code_challenge', codeChallenge);
     authUrl.searchParams.set('code_challenge_method', 'S256');
 
-    return { success: true, provider: 'x', authorize_url: authUrl.toString(), state };
+    return { success: true, provider: 'x', authorize_url: authUrl.toString(), poll_token: pollToken };
   });
 
-  // CLI polling endpoint — returns JSON with API key after callback completes
+  // CLI polling endpoint — returns JSON with API key after callback completes.
+  // Requires poll_token (returned from /start), NOT the OAuth state parameter.
+  // This prevents key theft by anyone who only intercepts the state from redirect URLs.
   app.get('/oauth/x/poll', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request, reply) => {
     const query = (request.query || {}) as Record<string, string | undefined>;
-    const state = (query.state || '').trim();
-    if (!state || state.length < 10 || state.length > 500) {
-      return reply.code(400).send({ success: false, error: 'invalid_state' });
+    const pollToken = (query.poll_token || '').trim();
+    if (!pollToken || pollToken.length < 10 || pollToken.length > 500) {
+      return reply.code(400).send({ success: false, error: 'invalid_poll_token' });
     }
 
-    const result = await getResult(state);
+    const pollTokenHash = createHash('sha256').update(pollToken, 'utf8').digest('hex');
+    const result = await getResult(pollTokenHash);
     if (!result) {
       return { success: true, status: 'pending' };
     }
 
     // Clean up after delivery to avoid memory leaks
-    oauthResults.delete(state);
+    oauthResults.delete(pollTokenHash);
 
     if (result.status === 'error') {
       return { success: false, status: 'error', error: result.error };
@@ -524,8 +542,8 @@ export async function oauthRoutes(app: FastifyInstance) {
         });
       }
 
-      // Store result for CLI polling
-      await storeResult(state, {
+      // Store result for CLI polling — keyed by pollTokenHash so only the /start caller can retrieve it
+      await storeResult(pending.pollTokenHash, {
         status: 'completed',
         api_key: created.key,
         username: me.username,
@@ -545,8 +563,8 @@ export async function oauthRoutes(app: FastifyInstance) {
         'x_oauth_callback_failed',
       );
 
-      // Store error result for CLI polling
-      await storeResult(state, {
+      // Store error result for CLI polling — keyed by pollTokenHash
+      await storeResult(pending.pollTokenHash, {
         status: 'error',
         error: 'authorization_failed',
         completedAt: Date.now(),
