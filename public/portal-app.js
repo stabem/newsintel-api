@@ -92,6 +92,20 @@
     return String(input || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
   }
 
+  function isSafeUrl(url) {
+    if (!url || url === '#') return false;
+    try {
+      const parsed = new URL(String(url), window.location.origin);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }
+
+  function sanitizeHref(url) {
+    return isSafeUrl(url) ? String(url) : '#';
+  }
+
   function timeAgo(value) {
     if (!value) return '';
     const d = new Date(value);
@@ -112,40 +126,171 @@
 
   function renderSkeletonPosts() {
     if (!dashboardGrid) return;
-    dashboardGrid.innerHTML = Array(6).fill(0).map(() =>
-      '<div class="post skeleton">' +
-        '<div class="skeleton-avatar"></div>' +
-        '<div class="post-body" style="flex:1">' +
-          '<div class="skeleton-line short"></div>' +
-          '<div class="skeleton-line medium"></div>' +
-          '<div class="skeleton-line long"></div>' +
-          '<div class="skeleton-line image"></div>' +
-        '</div>' +
-      '</div>'
-    ).join('');
+    dashboardGrid.textContent = '';
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < 6; i++) {
+      const post = document.createElement('div');
+      post.className = 'post skeleton';
+      const av = document.createElement('div');
+      av.className = 'skeleton-avatar';
+      const bd = document.createElement('div');
+      bd.className = 'post-body';
+      bd.style.flex = '1';
+      ['short', 'medium', 'long', 'image'].forEach(cls => {
+        const line = document.createElement('div');
+        line.className = 'skeleton-line ' + cls;
+        bd.appendChild(line);
+      });
+      post.appendChild(av);
+      post.appendChild(bd);
+      fragment.appendChild(post);
+    }
+    dashboardGrid.appendChild(fragment);
   }
 
   function renderStatusCard(title, helpText) {
     if (!dashboardGrid) return;
-    dashboardGrid.innerHTML =
-      '<div class="status-card">' +
-        '<div class="status-title">' + escapeHtml(title) + '</div>' +
-        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
-      '</div>';
+    dashboardGrid.textContent = '';
+    const card = document.createElement('div');
+    card.className = 'status-card';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'status-title';
+    titleEl.textContent = title;
+    const helpEl = document.createElement('div');
+    helpEl.className = 'status-help';
+    helpEl.textContent = helpText;
+    card.appendChild(titleEl);
+    card.appendChild(helpEl);
+    dashboardGrid.appendChild(card);
   }
 
   function renderConnectCard(title, helpText) {
     if (!dashboardGrid) return;
-    dashboardGrid.innerHTML =
-      '<div class="status-card">' +
-        '<div class="status-title">' + escapeHtml(title) + '</div>' +
-        '<div class="status-help">' + escapeHtml(helpText) + '</div>' +
-        '<div style="margin-top:12px"><button id="reconnectBtn" class="btn primary">Connect with X</button></div>' +
-      '</div>';
-    document.getElementById('reconnectBtn')?.addEventListener('click', () => {
+    dashboardGrid.textContent = '';
+    const card = document.createElement('div');
+    card.className = 'status-card';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'status-title';
+    titleEl.textContent = title;
+    const helpEl = document.createElement('div');
+    helpEl.className = 'status-help';
+    helpEl.textContent = helpText;
+    const btnWrap = document.createElement('div');
+    btnWrap.style.marginTop = '12px';
+    const btn = document.createElement('button');
+    btn.id = 'reconnectBtn';
+    btn.className = 'btn primary';
+    btn.textContent = 'Connect with X';
+    btn.addEventListener('click', () => {
       setActiveView('connect');
       setTimeout(() => startConnect().catch(() => {}), 120);
     });
+    btnWrap.appendChild(btn);
+    card.appendChild(titleEl);
+    card.appendChild(helpEl);
+    card.appendChild(btnWrap);
+    dashboardGrid.appendChild(card);
+  }
+
+  function createSvg(pathD) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathD);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function buildPostElement(item) {
+    const href = sanitizeHref(item.url);
+    const a = document.createElement('a');
+    a.className = 'post';
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'post-avatar';
+    avatar.textContent = sourceInitial(item.source_name || item.source);
+
+    const body = document.createElement('div');
+    body.className = 'post-body';
+
+    // Header: source · country · time
+    const header = document.createElement('div');
+    header.className = 'post-header';
+    const sourceSpan = document.createElement('span');
+    sourceSpan.className = 'post-source';
+    sourceSpan.textContent = item.source_name || item.source || 'News';
+    header.appendChild(sourceSpan);
+
+    const country = item.country_code || item.country || '';
+    if (country) {
+      const sep1 = document.createElement('span');
+      sep1.className = 'post-sep';
+      sep1.textContent = ' · ';
+      const handle = document.createElement('span');
+      handle.className = 'post-handle';
+      handle.textContent = country;
+      header.appendChild(sep1);
+      header.appendChild(handle);
+    }
+
+    const time = timeAgo(item.published_at || item.fetched_at);
+    if (time) {
+      const sep2 = document.createElement('span');
+      sep2.className = 'post-sep';
+      sep2.textContent = ' · ';
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'post-time';
+      timeSpan.textContent = time;
+      header.appendChild(sep2);
+      header.appendChild(timeSpan);
+    }
+
+    const titleDiv = document.createElement('div');
+    titleDiv.className = 'post-title';
+    titleDiv.textContent = item.title || 'Untitled';
+
+    body.appendChild(header);
+    body.appendChild(titleDiv);
+
+    // Image
+    const rawImage = item.image_url || item.thumbnail_url || null;
+    if (rawImage && isSafeUrl(rawImage)) {
+      const img = document.createElement('img');
+      img.className = 'post-image';
+      img.src = rawImage;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      body.appendChild(img);
+    }
+
+    // Actions
+    const actions = document.createElement('div');
+    actions.className = 'post-actions';
+
+    const scoreAction = document.createElement('span');
+    scoreAction.className = 'post-action';
+    scoreAction.appendChild(createSvg('M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'));
+    scoreAction.appendChild(document.createTextNode(' ' + (Number(item.focus_score || 0) * 100).toFixed(0) + '%'));
+
+    const linkAction = document.createElement('span');
+    linkAction.className = 'post-action';
+    linkAction.appendChild(createSvg('M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14'));
+    linkAction.appendChild(document.createTextNode(' Source'));
+
+    actions.appendChild(scoreAction);
+    actions.appendChild(linkAction);
+    body.appendChild(actions);
+
+    a.appendChild(avatar);
+    a.appendChild(body);
+    return a;
   }
 
   function renderPosts(items, append) {
@@ -154,71 +299,61 @@
       renderStatusCard('No stories found', 'Try refreshing in a minute.');
       return;
     }
-    const html = items.map(item => {
-      const title = escapeHtml(item.title || 'Untitled');
-      const source = escapeHtml(item.source_name || item.source || 'News');
-      const score = Number(item.focus_score || 0);
-      const scoreLabel = (score * 100).toFixed(0) + '%';
-      const image = item.image_url || item.thumbnail_url || null;
-      const href = item.url ? escapeHtml(String(item.url)) : '#';
-      const time = timeAgo(item.published_at || item.fetched_at);
-      const country = escapeHtml(item.country_code || item.country || '');
-      const initial = sourceInitial(item.source_name || item.source);
 
-      const imageHtml = image
-        ? '<img class="post-image" src="' + escapeHtml(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />'
-        : '';
-
-      return (
-        '<a class="post" href="' + href + '" target="_blank" rel="noopener noreferrer">' +
-          '<div class="post-avatar">' + initial + '</div>' +
-          '<div class="post-body">' +
-            '<div class="post-header">' +
-              '<span class="post-source">' + source + '</span>' +
-              (country ? '<span class="post-sep"> · </span><span class="post-handle">' + country + '</span>' : '') +
-              (time ? '<span class="post-sep"> · </span><span class="post-time">' + time + '</span>' : '') +
-            '</div>' +
-            '<div class="post-title">' + title + '</div>' +
-            imageHtml +
-            '<div class="post-actions">' +
-              '<span class="post-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg> ' + scoreLabel + '</span>' +
-              '<span class="post-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg> Source</span>' +
-            '</div>' +
-          '</div>' +
-        '</a>'
-      );
-    }).join('');
-
-    if (append) {
-      dashboardGrid.insertAdjacentHTML('beforeend', html);
-    } else {
-      dashboardGrid.innerHTML = html;
-    }
+    if (!append) dashboardGrid.textContent = '';
+    const fragment = document.createDocumentFragment();
+    items.forEach(item => fragment.appendChild(buildPostElement(item)));
+    dashboardGrid.appendChild(fragment);
   }
 
   function renderTrending(items) {
     if (!trendingList) return;
     const topItems = items.slice(0, 6);
+    trendingList.textContent = '';
     if (!topItems.length) {
-      trendingList.innerHTML = '<div style="padding:12px 16px; color:var(--muted); font-size:13px;">No trending stories yet</div>';
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:12px 16px; color:var(--muted); font-size:13px;';
+      empty.textContent = 'No trending stories yet';
+      trendingList.appendChild(empty);
       return;
     }
     const maxScore = Math.max(...topItems.map(item => Number(item.focus_score || 0)), 0.01);
-    trendingList.innerHTML = topItems.map((item, i) => {
-      const source = escapeHtml(item.source_name || item.source || 'News');
-      const title = escapeHtml((item.title || '').slice(0, 55));
+    topItems.forEach((item, i) => {
       const rawScore = Number(item.focus_score || 0);
-      const score = (rawScore * 100).toFixed(0);
       const barWidth = Math.max(8, (rawScore / maxScore) * 100).toFixed(0);
-      return (
-        '<div class="trending-item" onclick="window.open(\'' + escapeHtml(item.url || '#') + '\',\'_blank\')">' +
-          '<span class="trending-label">' + (i + 1) + ' · ' + source + '</span>' +
-          '<span class="trending-title">' + title + '</span>' +
-          '<div class="trending-score-bar"><div class="trending-score-fill" style="width:' + barWidth + '%"></div></div>' +
-          '<span class="trending-count">' + score + '% relevance</span>' +
-        '</div>'
-      );
-    }).join('');
+      const url = sanitizeHref(item.url);
+
+      const div = document.createElement('div');
+      div.className = 'trending-item';
+      if (url !== '#') {
+        div.addEventListener('click', () => { window.open(url, '_blank', 'noopener'); });
+      }
+
+      const label = document.createElement('span');
+      label.className = 'trending-label';
+      label.textContent = (i + 1) + ' \u00b7 ' + (item.source_name || item.source || 'News');
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'trending-title';
+      titleSpan.textContent = (item.title || '').slice(0, 55);
+
+      const barContainer = document.createElement('div');
+      barContainer.className = 'trending-score-bar';
+      const barFill = document.createElement('div');
+      barFill.className = 'trending-score-fill';
+      barFill.style.width = barWidth + '%';
+      barContainer.appendChild(barFill);
+
+      const count = document.createElement('span');
+      count.className = 'trending-count';
+      count.textContent = (rawScore * 100).toFixed(0) + '% relevance';
+
+      div.appendChild(label);
+      div.appendChild(titleSpan);
+      div.appendChild(barContainer);
+      div.appendChild(count);
+      trendingList.appendChild(div);
+    });
   }
 
   function filterPosts(query) {
@@ -386,6 +521,9 @@
     if (!res.ok || !(body && body.authorize_url)) {
       throw new Error((body && body.error) || 'oauth_start_failed');
     }
+    if (!isSafeUrl(body.authorize_url)) {
+      throw new Error('oauth_unsafe_redirect');
+    }
     window.location.href = body.authorize_url;
   }
 
@@ -474,6 +612,12 @@
       if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 900) loadMoreNews().catch(() => {});
     }, { passive: true });
   }
+
+  // Brand nav
+  document.getElementById('brandNav')?.addEventListener('click', () => {
+    const dashBtn = document.querySelector('[data-view=dashboard]');
+    if (dashBtn) dashBtn.click();
+  });
 
   // Init
   checkHealth().catch(() => {});
