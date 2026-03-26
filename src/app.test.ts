@@ -35,6 +35,16 @@ async function request(req: Req, token?: string, workspaceId?: string, opsAdminK
   return res;
 }
 
+test('GET / serves a minimal public landing page', async () => {
+  const res = await request({ method: 'GET', url: '/' });
+  assert.equal(res.statusCode, 200);
+  assert.match(String(res.headers['content-type']), /text\/html/);
+  assert.match(res.body, /NewsIntel API/);
+  assert.match(res.body, /href="\/portal"/);
+  assert.match(res.body, /href="\/docs"/);
+  assert.match(res.body, /github.com\/stabem\/newsintel-api/);
+});
+
 test('GET /portal and /portal.js serve one-click self-serve portal assets', async () => {
   const portal = await request({ method: 'GET', url: '/portal' });
   assert.equal(portal.statusCode, 200);

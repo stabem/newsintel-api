@@ -118,6 +118,43 @@ export function buildApp() {
   });
 
   // Infrastructure / UI / user-facing routes — no version prefix
+  app.get('/', async (_request, reply) => {
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NewsIntel API</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #0b1020; color: #e5e7eb; }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 72px 24px; }
+    h1 { font-size: 44px; line-height: 1.1; margin: 0 0 16px; }
+    p { color: #a5b4fc; font-size: 18px; line-height: 1.7; max-width: 60ch; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+    a.btn { display: inline-flex; align-items: center; justify-content: center; padding: 12px 18px; border-radius: 12px; text-decoration: none; font-weight: 600; }
+    a.primary { background: #6366f1; color: white; }
+    a.secondary { border: 1px solid #334155; color: #e5e7eb; }
+    .meta { margin-top: 28px; color: #94a3b8; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>NewsIntel API</h1>
+    <p>Free-first personalized news briefing API with a self-serve portal, docs, and OpenAPI schema.</p>
+    <div class="actions">
+      <a class="btn primary" href="/portal">Open Portal</a>
+      <a class="btn secondary" href="/docs">Read Docs</a>
+      <a class="btn secondary" href="https://github.com/stabem/newsintel-api">GitHub</a>
+    </div>
+    <div class="meta">Health: <a href="/healthz">/healthz</a> · OpenAPI: <a href="/openapi.json">/openapi.json</a></div>
+  </main>
+</body>
+</html>`;
+    reply.header('cache-control', 'no-store');
+    return reply.type('text/html; charset=utf-8').send(html);
+  });
+
   app.register(healthzRoutes);
   app.register(openapiRoutes);
   app.register(portalRoutes);
