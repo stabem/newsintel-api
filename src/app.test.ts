@@ -35,6 +35,12 @@ async function request(req: Req, token?: string, workspaceId?: string, opsAdminK
   return res;
 }
 
+test('GET / redirects to /portal', async () => {
+  const res = await request({ method: 'GET', url: '/' });
+  assert.equal(res.statusCode, 302);
+  assert.equal(res.headers.location, '/portal');
+});
+
 test('GET /portal and /portal.js serve one-click self-serve portal assets', async () => {
   const portal = await request({ method: 'GET', url: '/portal' });
   assert.equal(portal.statusCode, 200);

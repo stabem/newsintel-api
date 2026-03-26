@@ -118,6 +118,8 @@ export function buildApp() {
   });
 
   // Infrastructure / UI / user-facing routes — no version prefix
+  app.get('/', async (_request, reply) => reply.redirect('/portal'));
+
   app.register(healthzRoutes);
   app.register(openapiRoutes);
   app.register(portalRoutes);
